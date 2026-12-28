@@ -1,8 +1,11 @@
+// Keeps a number and its unit on one line.
+const SPACE = "\u00a0";
+
 /** Formats a size with the units of the registry: 1 KB is 1000 bytes. */
 export function formatSize(bytes: number): string {
   return bytes < 1_000_000
-    ? `${Math.round(bytes / 1000)} KB`
-    : `${(bytes / 1_000_000).toFixed(1)} MB`;
+    ? `${Math.round(bytes / 1000)}${SPACE}KB`
+    : `${(bytes / 1_000_000).toFixed(1)}${SPACE}MB`;
 }
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
