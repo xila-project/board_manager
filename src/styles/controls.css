@@ -34,16 +34,15 @@
   background: var(--xila-hover);
 }
 
-/* White has a contrast of at least 4.5 on this red in both themes. */
 .button.danger {
-  border-color: #b3261e;
-  background: #b3261e;
+  border-color: var(--xila-danger-fill);
+  background: var(--xila-danger-fill);
   color: #fff;
 }
 
 .button.danger:hover {
   border-color: transparent;
-  background: color-mix(in oklab, #b3261e 90%, #000);
+  background: color-mix(in oklab, var(--xila-danger-fill) 90%, #000);
 }
 
 .button.short {

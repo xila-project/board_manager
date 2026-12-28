@@ -1,8 +1,8 @@
 /*
  * The design tokens of the website: the names and the values come from
  * src/styles/xila.css of xila-project/website. Change them there first, then
- * here and in tests/unit/tokens.test.ts. --xila-danger is the exception: the
- * website has this colour in its flasher, without a token.
+ * here and in tests/unit/tokens.test.ts. The two colours of danger are
+ * the exception: the website has them in its flasher, without a token.
  */
 :root {
   color-scheme: light dark;
@@ -17,6 +17,8 @@
   --xila-signal-text: light-dark(#ac3010, #ff8059);
   --xila-passed: light-dark(#15803d, #3ecf8e);
   --xila-danger: light-dark(#b3261e, #ff8a80);
+  /* White has a contrast of at least 4.5 on this red in both themes. */
+  --xila-danger-fill: #b3261e;
   --xila-hover: color-mix(in oklab, var(--muted) 80%, transparent);
   --xila-button-border: color-mix(in oklab, currentColor 38%, transparent);
 
