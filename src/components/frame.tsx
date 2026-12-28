@@ -67,7 +67,7 @@ export function Footer() {
     <footer class="foot">
       <div class="wrap">
         <p>
-          {text.footer.build}{" "}
+          {text.footer.page}{" "}
           <a class="mono" href={`${REPOSITORY}/commit/${COMMIT}`}>
             {COMMIT.slice(0, 10)}
           </a>

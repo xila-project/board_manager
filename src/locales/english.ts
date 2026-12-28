@@ -11,7 +11,7 @@ export const english = {
     theme: { light: "Use the light theme", dark: "Use the dark theme" },
   },
   footer: {
-    build: "Build",
+    page: "Page",
     source: "Source code",
     problem: "Report a problem",
     website: "xila.dev",
