@@ -33,13 +33,108 @@ export const english = {
   },
   start: {
     title: "Manage your Xila board",
-    demonstration:
-      "Look at a simulated board, and change its applications and settings. You need no hardware.",
+    introduction:
+      "Install Xila on a board through a USB cable, or look at a simulated board first. You need no account.",
+    install: "Install Xila",
     explore: "Explore the demonstration",
     screen: "Simulated screen",
-    development:
-      "This page is in development and does not manage a real board yet. The board flasher of the website installs Xila on a board.",
-    flasher: "Open the board flasher",
+    limits:
+      "On a real board, this page installs the firmware. The demonstration also shows applications and settings.",
+  },
+  firmware: {
+    title: "Install Xila",
+    introduction: (day: string) =>
+      `This page writes the development build of ${day} to your board.`,
+    boards: "Your board",
+    notes: {
+      "wt32-sc01-plus": [
+        'An installation over a build from before 20 December 2026 can leave old password hashes and the Wi-Fi password in the flash memory. Before you give such a board away, erase its complete flash memory: see "Look after a panel" on xila.dev.',
+      ],
+      "nano-33-ble": [
+        "The board changes its port during the installation. After about 15 seconds, the page asks for the port a second time.",
+      ],
+      "esp32-generic": ["The chip must have revision 1.0 or later."],
+      "esp32-s3-generic": [
+        "Modules with octal flash memory, for example the ESP32-S3-WROOM-2, do not work.",
+      ],
+      "esp32-c3-generic": [
+        "The chip must have revision 0.3 or later. An older chip accepts the installation, but Xila does not start.",
+      ],
+    } as Partial<Record<string, readonly string[]>>,
+    generic: [
+      "This image is for development boards with this chip and at least 4 MB of flash memory. It is not tested on a board yet.",
+      "Use the UART port of the board, which has a USB-to-UART bridge. A board that has only the USB port of the chip does not work yet.",
+    ],
+    chip: "Chip",
+    build: "Build",
+    download: "Download",
+    erased: "Erased",
+    erasedValue: "accounts, applications, files, settings",
+    stays: "Stays",
+    staysValue: "none of your data",
+    staysWithScreen: "the files on a microSD card",
+    duration: "Duration",
+    durationValue: "some minutes",
+    update:
+      "This page cannot update a board and keep its files, because it cannot compare the layout of the flash memory yet.",
+    select:
+      "Select your board to see its files and what the installation erases.",
+    action: "Erase and install",
+    unsupported:
+      "This browser cannot open a USB port. Open this page in Chrome, Edge or Opera on a computer. You can still explore the demonstration.",
+    question: (name: string) => `Erase the ${name} and install Xila?`,
+    working: (name: string) => `Install Xila on the ${name}`,
+    warning:
+      "You cannot undo this. After you continue, the browser asks which port this page can use.",
+    note: "Do not disconnect the cable, and keep this page open.",
+    steps: {
+      download: "Read the files",
+      connection: "Connect to the board",
+      writing: "Erase the board and write the files",
+      verification: "Compare the content of the board",
+      restart: "Restart the board",
+    },
+    bootloader: {
+      message:
+        "The board is now in its boot loader, and has another port. Select this port in the window of the browser.",
+      action: "Select the port",
+    },
+    done: (name: string) => `Xila is installed on the ${name}.`,
+    next: "Create the first account on the screen of the board, or on its serial console.",
+    nextWithoutScreen:
+      "Create the first account on the serial console of the board.",
+    guide: "Installation guide and recovery",
+    reset: "The board did not restart. Press its reset button.",
+    limits:
+      "This page cannot manage the applications and the settings of the board yet.",
+    unwritten: "Nothing is changed on the board.",
+    written:
+      "The board possibly does not start before an installation is complete.",
+    errors: {
+      "no-port-chosen": "No port is selected.",
+      "port-request-refused": "The browser did not show the list of ports.",
+      io: "The browser cannot use the port. Close each program that uses it, connect the board again and try again.",
+      disconnected:
+        "The connection to the board stopped. Connect the board again and try again.",
+      "wrong-chip":
+        "The board on this port has another chip. Select the correct board or the correct port.",
+      "no-sync":
+        "The board does not answer. Use a USB cable that carries data, connect the board again and try again.",
+      "no-response":
+        "The board does not answer. Use a USB cable that carries data, connect the board again and try again.",
+      "not-in-download-mode":
+        "The boot loader of the board did not start. Connect the board again and try again.",
+      "no-bootloader":
+        "The boot loader of the board does not answer. Press the reset button of the board two times quickly, then try again.",
+      "flash-too-small": "The flash memory of the board is too small for Xila.",
+      "checksum-mismatch":
+        "A downloaded file is not correct. Load this page again and try again.",
+      "image-source":
+        "The page cannot download the files. Check the network, load this page again and try again.",
+      "verification-failed":
+        "The content of the board is not correct. Try again.",
+      unknown: "The installation stopped. Load this page again and try again.",
+    } as Partial<Record<string, string>> & { readonly unknown: string },
   },
   board: {
     screen: (names: string) => `Screen of the simulated board: ${names}`,

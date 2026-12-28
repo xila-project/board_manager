@@ -10,6 +10,11 @@ interface Group {
   readonly holds: (file: string) => boolean;
 }
 
+/** GitHub Pages sends these files with gzip. */
+function isCompressed(file: string): boolean {
+  return /\.(html|css|js|svg|wasm)$/.test(file);
+}
+
 // The first group that holds a file counts it.
 const GROUPS: readonly Group[] = [
   { name: "fonts", limit: 41_000, holds: (file) => file.endsWith(".woff2") },
@@ -24,9 +29,14 @@ const GROUPS: readonly Group[] = [
     holds: (file) => file.endsWith(".webp"),
   },
   {
+    name: "nanoflash",
+    limit: 520_000,
+    holds: (file) => /nanoflash.*\.(wasm|js)$/.test(file),
+  },
+  {
     name: "page and styles",
     limit: 60_000,
-    holds: (file) => /\.(html|css|js|svg)$/.test(file),
+    holds: isCompressed,
   },
 ];
 
@@ -40,9 +50,7 @@ for (const file of files) {
   const group = GROUPS.find((candidate) => candidate.holds(file));
   if (group === undefined) throw new Error(`${file} has no size limit`);
   const bytes = fs.readFileSync(path.join(directory, file));
-  const size = /\.(html|css|js|svg)$/.test(file)
-    ? gzipSync(bytes).length
-    : bytes.length;
+  const size = isCompressed(file) ? gzipSync(bytes).length : bytes.length;
   sizes.set(group, (sizes.get(group) ?? 0) + size);
 }
 

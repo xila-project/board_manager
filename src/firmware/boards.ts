@@ -5,7 +5,12 @@ export interface SupportedBoard {
   /** The chip name of the manifests and of nanoflash. */
   readonly chip: string;
   readonly chipName: string;
-  /** An image for each development board with this chip, without a screen. */
+  /** Xila shows its interface on the screen of the board. */
+  readonly screen?: boolean;
+  /**
+   * An image for each development board with this chip. The website records no
+   * test of these images on a board.
+   */
   readonly generic?: boolean;
 }
 
@@ -19,12 +24,14 @@ export const BOARDS: readonly SupportedBoard[] = [
     name: "WT32-SC01 Plus",
     chip: "esp32-s3",
     chipName: "ESP32-S3",
+    screen: true,
   },
   {
     identifier: "wt32-sc01",
     name: "WT32-SC01",
     chip: "esp32",
     chipName: "ESP32",
+    screen: true,
   },
   {
     identifier: "nano-33-ble",

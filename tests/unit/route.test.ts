@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addressOf, readRoute } from "../../src/route.ts";
+import { addressOf, FIRMWARE_ADDRESS, readRoute } from "../../src/route.ts";
 
 test("an address selects a view of the demonstration", () => {
   assert.deepEqual(readRoute(addressOf("applications"), "complete"), {
     page: "demonstration",
     view: "applications",
   });
+});
+
+test("the address of the firmware shows the demonstration in a frame", () => {
+  assert.deepEqual(readRoute(FIRMWARE_ADDRESS, "complete"), {
+    page: "firmware",
+  });
+  assert.equal(readRoute(FIRMWARE_ADDRESS, "framed").page, "demonstration");
 });
 
 test("an unknown address shows the start view, or the demonstration in a frame", () => {
