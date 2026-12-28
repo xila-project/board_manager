@@ -1,5 +1,5 @@
 import { render, type ComponentType } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { Page } from "./components/frame.tsx";
 import type { Mode } from "./environment.ts";
@@ -27,7 +27,8 @@ interface SerialViews {
 function Application({ mode, Firmware }: { mode: Mode } & SerialViews) {
   const [route, setRoute] = useState(() => readRoute(location.hash, mode));
 
-  useEffect(() => {
+  // Before the first paint, so that no change of the address is missed.
+  useLayoutEffect(() => {
     const change = () => {
       if (!restoreView()) setRoute(readRoute(location.hash, mode));
     };
