@@ -10,6 +10,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 | -------------------------- | ------------------------------------------------------------------------------------- |
 | `src/`                     | The page: TypeScript and Preact                                                       |
 | `src/locales/`             | Each text of the page                                                                 |
+| `src/board/`               | The `Board` interface and the simulated board                                         |
 | `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
 | `src/styles/tokens.css`    | The design tokens of the website                                                      |
 | `configuration/`           | Plugins of the build                                                                  |
