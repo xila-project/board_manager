@@ -10,14 +10,20 @@ import type {
 const BAUD_RATE = 115_200;
 /** A board needs some seconds to start after the port opens. */
 const START_MILLISECONDS = 30_000;
-/** The time for the board to answer the end of a session. */
+/** The time for the last output, and for the board to answer the end. */
 const END_MILLISECONDS = 1_000;
 /** A signed-in session ends on the board after this time without a request. */
 const SESSION_MILLISECONDS = 10_000;
 
 /** A request or a connection stopped. */
 export class ConnectionError extends Error {
-  readonly code: ErrorCode | "port-not-open" | "disconnected" | "unknown";
+  readonly code:
+    | ErrorCode
+    | "port-not-open"
+    | "disconnected"
+    /** Another board answers on the port. */
+    | "board-changed"
+    | "unknown";
 
   constructor(code: ConnectionError["code"], message: string = code) {
     super(message);
@@ -94,15 +100,18 @@ export class Connection {
     listener: ConnectionListener,
     signal: AbortSignal,
   ): Promise<{ connection: Connection; status: Status }> {
+    // Before the port opens: an error of the module must not lock the port.
+    const session = new ConsoleSession();
     try {
       await port.open({ baudRate: BAUD_RATE });
     } catch (error) {
+      session.free();
       throw new ConnectionError(
         "port-not-open",
         connectionErrorOf(error).message,
       );
     }
-    const connection = new Connection(port, new ConsoleSession(), listener);
+    const connection = new Connection(port, session, listener);
     const stop = () => void connection.#finish();
     signal.addEventListener("abort", stop);
     try {
@@ -177,14 +186,7 @@ export class Connection {
     const ending = this.#ask(() =>
       this.#request ? this.#session.interrupt() : this.#session.end(),
     ).catch(() => undefined);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      ending,
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, END_MILLISECONDS);
-      }),
-    ]);
-    clearTimeout(timer);
+    await withinLimit(ending);
     await this.#finish();
   }
 
@@ -313,11 +315,28 @@ export class Connection {
     // `#read` calls this function, so `#end` must have its value first.
     await this.#reader?.cancel().catch(() => undefined);
     await this.#reading;
-    await this.#writer?.abort().catch(() => undefined);
-    this.#writer?.releaseLock();
+    if (this.#writer) {
+      // `close` sends what waits, for example the Control+C of `interrupt`.
+      // `abort` discards it.
+      await withinLimit(this.#writer.close().catch(() => undefined));
+      await this.#writer.abort().catch(() => undefined);
+      this.#writer.releaseLock();
+    }
     await this.#port.close().catch(() => undefined);
     if (this.#isOpen) this.#listener.onEnd(error);
   }
+}
+
+/** Waits for a promise that does not fail, but not longer than the limit. */
+async function withinLimit(promise: Promise<unknown>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    promise,
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, END_MILLISECONDS);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 function statusOf(result: Result): Status {

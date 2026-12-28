@@ -18,6 +18,8 @@ export interface FalseBoardOptions {
   readonly startTime?: number;
   /** Does not answer this request. */
   readonly ignored?: string;
+  /** The milliseconds that the port needs for each block of output. */
+  readonly writeTime?: number;
   /** Another program uses the port. */
   readonly busy?: boolean;
   /** The board refuses each sign-in and each new account with this error. */
@@ -31,11 +33,24 @@ export interface FalseBoardControls {
   /** Does not answer any more. The cable stays. */
   silence(): void;
   restart(): void;
+  /** Another board is on the same USB bridge now. The port stays open. */
+  replace(identity: Identity): void;
   /** A damaged byte: the stream of the port ends, and a new one starts. */
   damage(): void;
+  /** A person changes the accounts on the screen of the board. */
+  setAccounts(accounts: NonNullable<FalseBoardOptions["accounts"]>): void;
+  /** How many times Control+C arrived. */
+  interrupts(): number;
   /** Each request that arrived, without the time signs of the session. */
   requests(): string[];
-  state(): { open: boolean; opened: number; signals: unknown[]; rate: number };
+  state(): {
+    open: boolean;
+    opened: number;
+    /** How many times the page asked for a port. */
+    asked: number;
+    signals: unknown[];
+    rate: number;
+  };
 }
 
 /**
@@ -63,7 +78,10 @@ export function createFalseBoard(options: FalseBoardOptions): {
   let isPresent = true;
   let isOpen = false;
   let opened = 0;
+  let asked = 0;
   let line = "";
+  let identity = options.identity ?? {};
+  let interrupts = 0;
   const signals: unknown[] = [];
   const requests: string[] = [];
   let rate = 0;
@@ -94,11 +112,8 @@ export function createFalseBoard(options: FalseBoardOptions): {
     if (request.kind === "hello") return welcome();
     if (request.kind === "describe") {
       if (user && !enabled) return failure("permission-denied");
-      const { storageSize, storageFree, ...identity } = options.identity ?? {};
-      return {
-        kind: "identity",
-        identity: user ? (options.identity ?? {}) : identity,
-      };
+      const { storageSize, storageFree, ...open } = identity;
+      return { kind: "identity", identity: user ? identity : open };
     }
     if (request.kind === "end") {
       user = undefined;
@@ -177,7 +192,19 @@ export function createFalseBoard(options: FalseBoardOptions): {
       port.readable = createInput();
       port.writable = new WritableStream({
         start: (controller) => void (output = controller),
-        write(bytes: Uint8Array) {
+        async write(bytes: Uint8Array, { signal }) {
+          if (options.writeTime)
+            await new Promise((resolve, reject) => {
+              setTimeout(resolve, options.writeTime);
+              // An abort of the stream discards what the port did not send.
+              signal.addEventListener("abort", () => reject(signal.reason));
+            });
+          if (bytes[0] === 3) {
+            interrupts += 1;
+            user = undefined;
+            line = "";
+            return;
+          }
           const lines = (line + decoder.decode(bytes)).split("\n");
           line = lines.pop() ?? "";
           lines.forEach(receive);
@@ -202,7 +229,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
 
   const serial = Object.assign(new EventTarget(), {
     requestPort: () =>
-      isPresent
+      ++asked && isPresent
         ? Promise.resolve(port)
         : Promise.reject(
             new DOMException("No port selected by the user.", "NotFoundError"),
@@ -222,13 +249,22 @@ export function createFalseBoard(options: FalseBoardOptions): {
       },
       silence: () => void (isSilent = true),
       restart: () => void (user = undefined),
+      replace(other) {
+        identity = other;
+        user = undefined;
+      },
       damage() {
         const reader = input;
         port.readable = createInput();
         reader?.error(new DOMException("A damaged byte.", "FramingError"));
       },
+      setAccounts(others) {
+        accounts.splice(0, accounts.length, ...others);
+        user = undefined;
+      },
+      interrupts: () => interrupts,
       requests: () => requests,
-      state: () => ({ open: isOpen, opened, signals, rate }),
+      state: () => ({ open: isOpen, opened, asked, signals, rate }),
     },
   };
 }

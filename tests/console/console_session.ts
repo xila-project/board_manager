@@ -12,6 +12,7 @@ import type {
 const PROTOCOL = 5;
 const REPEAT_MILLISECONDS = 3_000;
 const ANSWER_MILLISECONDS = 10_000;
+const CONTROL_C = 3;
 /** The longest user name and password that fit through a serial bridge. */
 const CREDENTIAL_BYTES = 175;
 
@@ -133,7 +134,7 @@ class ConsoleSession implements Session {
 
   interrupt(): void {
     this.#use(performance.now());
-    this.#waiting = undefined;
+    this.#output.push(Uint8Array.of(CONTROL_C));
     this.#close();
   }
 

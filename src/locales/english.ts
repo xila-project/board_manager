@@ -1,5 +1,7 @@
 const LOST =
   "The connection to the board stopped. Connect the board again and try again.";
+const PORT_NOT_OPEN =
+  "The browser cannot open the port. Close each program and each other tab of this page that uses it, then try again. On Linux, your account needs the right to use serial ports.";
 const NO_DOWNLOAD =
   "The page cannot download the files. Check the network, load this page again and try again.";
 
@@ -27,6 +29,8 @@ export const english = {
     problem: "Report a problem",
     website: "xila.dev",
   },
+  unsupported:
+    "This browser cannot open a USB port. Open this page in Chrome, Edge or Opera on a computer. You can still explore the demonstration.",
   navigation: "Board",
   cancel: "Cancel",
   close: "Close",
@@ -125,8 +129,6 @@ export const english = {
     select:
       "Select your board to see its files and what the installation erases.",
     action: "Erase and install",
-    unsupported:
-      "This browser cannot open a USB port. Open this page in Chrome, Edge or Opera on a computer. You can still explore the demonstration.",
     question: (name: string) => `Erase the ${name} and install Xila?`,
     working: (name: string) => `Install Xila on the ${name}`,
     warning:
@@ -168,8 +170,7 @@ export const english = {
       "no-port-chosen": "No port is selected.",
       "port-request-refused": "The browser did not show the list of ports.",
       io: "The browser cannot use the port. Close each program that uses it, connect the board again and try again.",
-      "port-not-open":
-        "The browser cannot open the port. Close each program that uses it, then try again. On Linux, your account needs the right to use serial ports.",
+      "port-not-open": PORT_NOT_OPEN,
       disconnected: LOST,
       "not-granted": LOST,
       "wrong-chip":
@@ -200,6 +201,7 @@ export const english = {
     again: "Connect again",
     port: "The browser asks which port this page can use.",
     waiting: "The page waits for the board. This can take 30 seconds.",
+    disconnected: "The board is disconnected.",
     leave: "Disconnect",
     signOut: "Sign out and disconnect",
     unknownBoard: "Xila board",
@@ -222,37 +224,39 @@ export const english = {
     account: {
       title: "Create the first account",
       introduction:
-        "This board has no account. The first account is an administrator.",
+        "This board has no account. The first account is an administrator. Keep its password: this page cannot replace a lost password.",
       repeat: "Password again",
       different: "The two passwords are different.",
       action: "Create the account",
       working: "The board creates the account.",
+      refused:
+        "The board did not create the account. Use another user name or another password. The board gives this reason:",
     },
     enable: {
       title: "Allow management",
       introduction:
-        "This board does not permit its management through the cable. After you allow it, an administrator who signs in through the cable can read and change the files of the board. The board keeps this setting after a restart. To stop it, an administrator removes this file:",
-      file: "/configuration/system/device_transfer_enabled",
+        "This board does not permit its management through the cable. After you allow it, an administrator who signs in through the cable can read and change the files of the board. The board keeps this setting after a restart, and this page cannot change it back.",
       administrator: "Only an administrator can do this.",
       action: "Allow management",
       working: "The board writes the setting.",
     },
     signedIn: {
       title: (name: string) => `Signed in as ${name}`,
-      onConsole: "Signed in on the console of the board",
+      unknownUser: "This board is already signed in",
       privileged: "This account is an administrator.",
       unprivileged: "This account cannot change the board.",
       limits:
         "This page cannot manage the applications and the settings of the board yet.",
     },
     errors: {
-      "port-not-open":
-        "The browser cannot open the port. Close each program that uses it, then try again. On Linux, your account needs the right to use serial ports.",
+      "port-not-open": PORT_NOT_OPEN,
       disconnected:
         "The connection to the board stopped. Connect the cable, then connect again.",
       busy: "The board does another operation. Wait until it is complete.",
       "credentials-too-long":
-        "The user name and the password are too long for the cable. Log in on the screen or on the serial console of the board.",
+        "The user name and the password are too long for the cable. Sign in on the screen or on the serial console of the board.",
+      "board-changed":
+        "Another board, or another firmware, is on this port now. The page did not send the password. Check the name and the firmware of the board, then try again.",
       "authentication-failed":
         "The board refused the sign-in. Check the user name and the password. After some attempts, the board refuses each one for some time: wait, then try again.",
       "permission-denied":
@@ -267,7 +271,7 @@ export const english = {
       "module-older":
         "The firmware of the board is newer than this page. Load this page again.",
       "not-available":
-        "A person is logged in on the console of the board, but the session does not start. The last line of the console is:",
+        "A person is signed in on the console of the board, but the session does not start. The last line of the console is:",
       protocol:
         "The board sent an answer that this page cannot read. Connect again. If this occurs again, report the problem.",
       unknown: "The operation stopped. Load this page again and try again.",

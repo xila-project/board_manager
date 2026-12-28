@@ -9,12 +9,19 @@ addEventListener("hashchange", () => {
 /**
  * The title of a view. After a change of the view it takes the focus, so that a
  * screen reader reads it. The first view does not take the focus from the page
- * around a frame.
+ * around a frame. `replaces` tells that this title replaces another part of the
+ * same view, which possibly had the focus.
  */
-export function Title({ children }: { children: ComponentChildren }) {
+export function Title({
+  replaces = false,
+  children,
+}: {
+  replaces?: boolean;
+  children: ComponentChildren;
+}) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!navigated) return;
+    if (!navigated && !replaces) return;
     scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, []);

@@ -47,15 +47,15 @@ async function signIn(page: Page, name = "alix", password = PASSWORD) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+const status = (page: Page) => page.getByRole("status").first();
 const control = (page: Page, action: "unplug" | "restart" | "silence") =>
   page.evaluate(
     (name) => (window as unknown as ControlledWindow).board[name](),
     action,
   );
-const isPortOpen = (page: Page) =>
-  page.evaluate(
-    () => (window as unknown as ControlledWindow).board.state().open,
-  );
+const stateOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as ControlledWindow).board.state());
+const isPortOpen = async (page: Page) => (await stateOf(page)).open;
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { name, exact: true });
 
@@ -91,7 +91,8 @@ test("the start view leads to a board, its version and its sign-in", async ({
   await checkView(page);
 
   await page.getByRole("button", { name: "Sign out and disconnect" }).click();
-  await expect(heading(page, "Your board")).toBeVisible();
+  await expect(heading(page, "Your board")).toBeFocused();
+  await expect(status(page)).toHaveText("The board is disconnected.");
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await isPortOpen(page)).toBe(false);
   expect(errors).toEqual([]);
@@ -125,12 +126,7 @@ test("a password stays in no part of the page", async ({ page }) => {
   const field = page.getByLabel("Password", { exact: true });
   await expect(field).toHaveAttribute("type", "password");
   await field.fill(PASSWORD);
-  // The input is empty before the board can answer.
-  const value = await page.evaluate(() => {
-    document.querySelector("form")?.requestSubmit();
-    return document.querySelector<HTMLInputElement>("#password")?.value;
-  });
-  expect(value).toBe("");
+  await page.keyboard.press("Enter");
   await expect(heading(page, "Signed in as alix")).toBeVisible();
   const kept = await page.evaluate(async () => [
     location.href,
@@ -146,9 +142,97 @@ test("a password stays in no part of the page", async ({ page }) => {
     expect(decodeURIComponent(text)).not.toContain(PASSWORD);
 });
 
+test("the input is empty before the board answers to the password", async ({
+  page,
+}) => {
+  await connect(page, { ignored: "authenticate" });
+  await signIn(page);
+  await expect(page.getByText("The board checks the password.")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+});
+
+test("another board on the port does not get the password", async ({
+  page,
+}) => {
+  await connect(page);
+  await expect(heading(page, "WT32-SC01 Plus")).toBeVisible();
+  await page.evaluate(() =>
+    (window as unknown as ControlledWindow).board.replace({
+      board: "wt32-sc01",
+    }),
+  );
+  await signIn(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "The page did not send the password.",
+  );
+  await expect(heading(page, "WT32-SC01")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+  await signIn(page);
+  await expect(heading(page, "Signed in as alix")).toBeVisible();
+});
+
+test("a second click on Connect does nothing", async ({ page }) => {
+  await open(page);
+  await page
+    .getByRole("button", { name: "Connect", exact: true })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(heading(page, "WT32-SC01 Plus")).toBeVisible();
+  expect(await stateOf(page)).toMatchObject({ asked: 1, opened: 1 });
+  await page.goto("/#firmware");
+  await expect.poll(() => isPortOpen(page)).toBe(false);
+});
+
+test("an error without a text shows what the module tells", async ({
+  page,
+}) => {
+  await connect(page, { refusal: { code: "strange", message: "a reason" } });
+  await signIn(page);
+  await expect(page.getByRole("alert")).toContainText("The operation stopped.");
+  await expect(page.getByRole("alert")).toContainText("a reason");
+});
+
+test("a refused first account gives the reason of the board", async ({
+  page,
+}) => {
+  const refusal = { code: "failed", message: "The name is too long." };
+  await connect(page, { accounts: [], refusal });
+  await page.getByLabel("User name").fill("alix");
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Password again").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create the account" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Use another user name");
+  await expect(alert).toContainText("The name is too long.");
+  await expect(page.getByLabel("Password again")).toHaveValue("");
+});
+
+test("a session of another person has no name", async ({ page }) => {
+  await connect(page, { console: "privileged" });
+  await expect(heading(page, "This board is already signed in")).toBeVisible();
+});
+
+test("a busy port names the other tabs, and the title has the focus", async ({
+  page,
+}) => {
+  await connect(page, { busy: true });
+  await expect(page.getByRole("alert")).toContainText(
+    "each other tab of this page",
+  );
+  await expect(heading(page, "Your board")).toBeFocused();
+});
+
 test("a board without an account gets its first one", async ({ page }) => {
   await connect(page, { accounts: [] });
   await expect(heading(page, "Create the first account")).toBeVisible();
+  await expect(page.getByText("Keep its password")).toBeVisible();
+  for (const label of ["Password", "Password again"])
+    await expect(page.getByLabel(label, { exact: true })).toHaveAttribute(
+      "autocomplete",
+      "new-password",
+    );
   await checkView(page);
   await page.getByLabel("User name").fill("alix");
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
@@ -193,6 +277,7 @@ test("a cable that is pulled out ends the session", async ({ page }) => {
     "The connection to the board stopped.",
   );
   await expect(heading(page, "Signed in as alix")).toHaveCount(0);
+  await expect(heading(page, "Your board")).toBeFocused();
   await expect(
     page.getByRole("button", { name: "Connect again" }),
   ).toBeVisible();
@@ -226,7 +311,10 @@ test("a page that slept shows no old state while the board does not answer", asy
   await expect(heading(page, "Signed in as alix")).toBeVisible();
   await control(page, "silence");
   await page.clock.fastForward(60_000);
-  await expect(page.getByText("The page did not run")).toBeVisible();
+  await expect(status(page)).toContainText("The page did not run");
+  await expect(
+    page.locator("main p:not([role])", { hasText: "The page did not run" }),
+  ).toBeVisible();
   await expect(heading(page, "Signed in as alix")).toBeHidden();
   await page.clock.runFor(11_000);
   await expect(page.getByRole("alert")).toContainText(
@@ -236,8 +324,12 @@ test("a page that slept shows no old state while the board does not answer", asy
 
 test("the user stops the wait for a silent board", async ({ page }) => {
   await page.clock.install();
-  await connect(page, { startTime: 3_600_000 });
-  await expect(page.getByText("The page waits for the board.")).toBeVisible();
+  await open(page, { startTime: 3_600_000 });
+  // A screen reader reads a change only in an element that exists before it.
+  await expect(status(page)).toBeEmpty();
+  await status(page).evaluate((element) => (element.id = "kept"));
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.locator("#kept")).toContainText("The page waits");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(
     page.getByRole("button", { name: "Connect", exact: true }),

@@ -1,7 +1,7 @@
 import {
   Connection,
+  ConnectionError,
   connectionErrorOf,
-  type ConnectionError,
 } from "./connection.ts";
 import type { ConsoleModule, Identity, Status } from "./console_module.ts";
 
@@ -9,9 +9,9 @@ import type { ConsoleModule, Identity, Status } from "./console_module.ts";
 export interface BoardSnapshot {
   readonly identity: Identity;
   readonly status: Status;
-  /** Empty when nobody signed in on this page. */
+  /** Empty when nobody is signed in, or when the page does not know who. */
   readonly userName: string;
-  /** The board ended the session, and the user must sign in again. */
+  /** The board ended a session, and nobody signed in after that. */
   readonly hasEnded: boolean;
   /** The page slept, so the other values are possibly old. */
   readonly isAsleep: boolean;
@@ -23,9 +23,31 @@ export interface BoardSessionListener {
   onEnd(error: ConnectionError | undefined): void;
 }
 
+export interface Credentials {
+  readonly userName: string;
+  readonly password: string;
+}
+
 /** Whether a user is signed in. */
 export function isSignedIn({ state }: Status): boolean {
   return state !== "sign-in-required" && state !== "account-required";
+}
+
+/**
+ * What does not change while a board runs. Two boards of the same model with the
+ * same firmware are equal here, because the interface has no serial number.
+ */
+function isSameBoard(one: Identity, other: Identity): boolean {
+  return (
+    [
+      "board",
+      "version",
+      "commit",
+      "buildDate",
+      "target",
+      "flashLayout",
+    ] as const
+  ).every((name) => one[name] === other[name]);
 }
 
 /** One connected board: its identity, and the account that uses it. */
@@ -59,12 +81,14 @@ export class BoardSession {
         onStatus: (status) => {
           if (session === undefined) return;
           // The storage and the version are the ones of the earlier session.
-          const { storageSize, storageFree, ...identity } =
-            session.#snapshot.identity;
+          const { identity: before, ...last } = session.#snapshot;
+          const { storageSize, storageFree, ...identity } = before;
+          const isOpen = isSignedIn(status);
           session.#change({
             identity,
             status,
-            hasEnded: !isSignedIn(status),
+            userName: isOpen ? last.userName : "",
+            hasEnded: !isOpen && (last.hasEnded || isSignedIn(last.status)),
             isAsleep: false,
           });
           void session.#describe();
@@ -103,20 +127,18 @@ export class BoardSession {
     return this.#snapshot;
   }
 
-  /** Gives the password to the connection before it returns. */
-  signIn(userName: string, password: string): Promise<void> {
-    return this.#enter(
-      userName,
-      this.#connection.authenticate(userName, password),
-    );
+  /**
+   * Compares the board first: another one can be on the same USB bridge, and it
+   * must not get the password. `read` gives the password after that, and the
+   * connection has it at once.
+   */
+  signIn(read: () => Credentials): Promise<void> {
+    return this.#enter(read, "authenticate");
   }
 
-  /** The same rule for the password as `signIn`. */
-  createFirstAccount(userName: string, password: string): Promise<void> {
-    return this.#enter(
-      userName,
-      this.#connection.createFirstAccount(userName, password),
-    );
+  /** The same rules as `signIn`. */
+  createFirstAccount(read: () => Credentials): Promise<void> {
+    return this.#enter(read, "createFirstAccount");
   }
 
   /** Permits the management of the board. The board keeps this setting. */
@@ -134,10 +156,28 @@ export class BoardSession {
     return this.#connection.disconnect();
   }
 
-  async #enter(userName: string, request: Promise<Status>): Promise<void> {
+  async #enter(
+    read: () => Credentials,
+    method: "authenticate" | "createFirstAccount",
+  ): Promise<void> {
+    const shown = this.#snapshot.identity;
+    const identity = await this.#connection.describe();
+    this.#change({ identity });
+    if (!isSameBoard(shown, identity))
+      throw new ConnectionError("board-changed");
+    const { userName, request } = this.#send(read, method);
     this.#change({ status: await request, userName, hasEnded: false });
     // The board gives the storage only to a signed-in user.
     await this.#describe();
+  }
+
+  /** A function that waits would keep the password until the answer. */
+  #send(
+    read: () => Credentials,
+    method: "authenticate" | "createFirstAccount",
+  ): { userName: string; request: Promise<Status> } {
+    const { userName, password } = read();
+    return { userName, request: this.#connection[method](userName, password) };
   }
 
   /**

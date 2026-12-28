@@ -274,7 +274,7 @@ test("a port that another program uses has its own text", async ({ page }) => {
   ]);
   await install(dialog, "WT32-SC01 Plus");
   const alert = dialog.getByRole("alert");
-  await expect(alert).toContainText("Close each program that uses it");
+  await expect(alert).toContainText("each other tab of this page");
   await expect(alert).toContainText("Nothing is changed on the board.");
 });
 

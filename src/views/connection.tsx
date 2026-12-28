@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Facts } from "../components/facts.tsx";
 import { Title } from "../components/title.tsx";
+import { Unsupported } from "../components/unsupported.tsx";
 import { BOARDS } from "../firmware/boards.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english } from "../locales/english.ts";
-import { addressOf } from "../route.ts";
 import {
   BoardSession,
   isSignedIn,
   type BoardSnapshot,
+  type Credentials,
 } from "../serial/board_session.ts";
 import {
   connectionErrorOf,
@@ -25,6 +26,8 @@ import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.connection;
 
+type Texts = Partial<Record<string, string>>;
+
 /** The errors with a text of the board, or for a report of the problem. */
 const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
   "failed",
@@ -33,13 +36,27 @@ const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
   "unknown",
 ]);
 
-function Failure({ error }: { error: ConnectionError }) {
+/** The board uses these codes for a name or a password that it does not accept. */
+const ACCOUNT_ERRORS: Texts = {
+  failed: text.account.refused,
+  "invalid-argument": text.account.refused,
+};
+
+/** `texts` has the texts of one request, which are better than the general ones. */
+function Failure({
+  error: { code, message },
+  texts = {},
+}: {
+  error: ConnectionError;
+  texts?: Texts | undefined;
+}) {
+  const known = texts[code] ?? text.errors[code];
+  const hasDetail =
+    CODES_WITH_DETAIL.has(code) || code in texts || known === undefined;
   return (
     <div class="stack" role="alert">
-      <p class="error">{text.errors[error.code] ?? text.errors.unknown}</p>
-      {CODES_WITH_DETAIL.has(error.code) && error.message && (
-        <p class="mono dim detail">{error.message}</p>
-      )}
+      <p class="error">{known ?? text.errors.unknown}</p>
+      {hasDetail && <p class="mono dim detail">{message || code}</p>}
     </div>
   );
 }
@@ -76,15 +93,17 @@ function Field({
   id,
   label,
   type = "text",
+  autocomplete = "off",
 }: {
   id: string;
   label: string;
   type?: "text" | "password";
+  autocomplete?: "off" | "new-password";
 }) {
   const properties = {
     id,
     name: id,
-    autocomplete: "off",
+    autocomplete,
     autocapitalize: "none",
     spellcheck: false,
     required: true,
@@ -110,6 +129,7 @@ function Form({
   introduction,
   action,
   working,
+  errors,
   onSubmit,
   onInput,
   children,
@@ -118,8 +138,8 @@ function Form({
   introduction: ComponentChildren;
   action: string;
   working: string;
-  /** Uses the values before it returns, and gives the end of the request. */
-  onSubmit: (inputs: HTMLFormControlsCollection) => Promise<void>;
+  errors?: Texts;
+  onSubmit: (form: HTMLFormElement) => Promise<void>;
   onInput?: (event: { currentTarget: HTMLElement }) => void;
   children?: ComponentChildren;
 }) {
@@ -135,11 +155,9 @@ function Form({
     setError(undefined);
     setWorking(true);
     try {
-      const request = onSubmit(form.elements);
-      for (const input of form.querySelectorAll("input"))
-        if (input.type === "password") input.value = "";
-      await request;
+      await onSubmit(form);
     } catch (cause) {
+      emptyPasswords(form);
       setError(connectionErrorOf(cause));
       form.querySelector<HTMLInputElement>("input[type=password]")?.focus();
     } finally {
@@ -161,7 +179,7 @@ function Form({
         {title}
       </h2>
       {introduction}
-      {error && <Failure error={error} />}
+      {error && <Failure error={error} texts={errors} />}
       {children}
       {/* A disabled button loses the focus. */}
       <button type="submit" class="button" aria-disabled={isWorking}>
@@ -174,9 +192,24 @@ function Form({
   );
 }
 
-function valueOf(inputs: HTMLFormControlsCollection, name: string): string {
-  const input = inputs.namedItem(name);
+function valueOf({ elements }: HTMLFormElement, name: string): string {
+  const input = elements.namedItem(name);
   return input instanceof HTMLInputElement ? input.value : "";
+}
+
+function emptyPasswords(form: HTMLFormElement): void {
+  for (const input of form.querySelectorAll("input"))
+    if (input.type === "password") input.value = "";
+}
+
+/** Reads the inputs one time: the password is not in the page after that. */
+function takeCredentials(form: HTMLFormElement): Credentials {
+  const credentials = {
+    userName: valueOf(form, "user-name"),
+    password: valueOf(form, "password"),
+  };
+  emptyPasswords(form);
+  return credentials;
 }
 
 /** Compares the two inputs. The state of the page never has a password. */
@@ -195,7 +228,7 @@ function SignedIn({ status, userName }: { status: Status; userName: string }) {
   return (
     <div class="stack">
       <h2 ref={heading} tabIndex={-1}>
-        {userName ? text.signedIn.title(userName) : text.signedIn.onConsole}
+        {userName ? text.signedIn.title(userName) : text.signedIn.unknownUser}
       </h2>
       <p>
         {status.state === "privileged"
@@ -230,12 +263,7 @@ function Access({
           }
           action={text.signIn.action}
           working={text.signIn.working}
-          onSubmit={(inputs) =>
-            session.signIn(
-              valueOf(inputs, "user-name"),
-              valueOf(inputs, "password"),
-            )
-          }
+          onSubmit={(form) => session.signIn(() => takeCredentials(form))}
         >
           <Field id="user-name" label={text.signIn.userName} />
           <Field id="password" label={text.signIn.password} type="password" />
@@ -250,16 +278,24 @@ function Access({
           action={text.account.action}
           working={text.account.working}
           onInput={comparePasswords}
-          onSubmit={(inputs) =>
-            session.createFirstAccount(
-              valueOf(inputs, "user-name"),
-              valueOf(inputs, "password"),
-            )
+          errors={ACCOUNT_ERRORS}
+          onSubmit={(form) =>
+            session.createFirstAccount(() => takeCredentials(form))
           }
         >
           <Field id="user-name" label={text.signIn.userName} />
-          <Field id="password" label={text.signIn.password} type="password" />
-          <Field id="repeat" label={text.account.repeat} type="password" />
+          <Field
+            id="password"
+            label={text.signIn.password}
+            type="password"
+            autocomplete="new-password"
+          />
+          <Field
+            id="repeat"
+            label={text.account.repeat}
+            type="password"
+            autocomplete="new-password"
+          />
         </Form>
       );
     case "disabled":
@@ -270,7 +306,6 @@ function Access({
           introduction={
             <>
               <p>{text.enable.introduction}</p>
-              <p class="mono dim detail">{text.enable.file}</p>
               <p>{text.enable.administrator}</p>
             </>
           }
@@ -295,7 +330,7 @@ function ConnectedBoard({
   return (
     <div class="two">
       <div class="stack">
-        <Title>{nameOf(identity)}</Title>
+        <Title replaces>{nameOf(identity)}</Title>
         <Facts rows={factsOf(identity)} />
         <button
           type="button"
@@ -307,7 +342,7 @@ function ConnectedBoard({
       </div>
       <div>
         {/* The state is possibly old, so the page does not show it. */}
-        {isAsleep && <p role="status">{text.asleep}</p>}
+        {isAsleep && <p>{text.asleep}</p>}
         <div hidden={isAsleep}>
           <Access session={session} snapshot={snapshot} />
         </div>
@@ -317,17 +352,68 @@ function ConnectedBoard({
 }
 
 type State =
-  | { readonly name: "start"; readonly error?: ConnectionError | undefined }
+  | { readonly name: "start" }
   | { readonly name: "waiting" }
   | {
       readonly name: "connected";
       readonly session: BoardSession;
       readonly snapshot: BoardSnapshot;
-    };
+    }
+  /** After a connection. Without an error, the user ended it. */
+  | { readonly name: "end"; readonly error: ConnectionError | undefined };
+
+/** What a screen reader reads when the state changes. An error is an alert. */
+function announcementOf(state: State): string {
+  if (state.name === "waiting") return text.waiting;
+  if (state.name === "connected" && state.snapshot.isAsleep) return text.asleep;
+  if (state.name === "end" && !state.error) return text.disconnected;
+  return "";
+}
+
+function Disconnected({
+  state,
+  onConnect,
+  onCancel,
+}: {
+  state: Exclude<State, { name: "connected" }>;
+  onConnect: () => void;
+  onCancel: () => void;
+}) {
+  const error = state.name === "end" ? state.error : undefined;
+  return (
+    <div class="stack">
+      {/* The key makes a new title, which takes the focus of the old button. */}
+      <Title key={state.name} replaces={state.name !== "start"}>
+        {text.title}
+      </Title>
+      <p class="lead">{text.introduction}</p>
+      {!hasWebSerial() ? (
+        <Unsupported />
+      ) : state.name === "waiting" ? (
+        <>
+          <p>{text.waiting}</p>
+          <button type="button" class="button secondary" onClick={onCancel}>
+            {english.cancel}
+          </button>
+        </>
+      ) : (
+        <>
+          {error && <Failure error={error} />}
+          {state.name === "end" && !error && <p>{text.disconnected}</p>}
+          <button type="button" class="button" onClick={onConnect}>
+            {error ? text.again : text.connect}
+          </button>
+          <p class="small dim">{text.port}</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Connects one board. The connection ends when the user leaves the view. */
 function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
   const [state, setState] = useState<State>({ name: "start" });
+  /** From the click on "Connect" to the end of the connection. */
   const attempt = useRef<AbortController>(undefined);
   const session = state.name === "connected" ? state.session : undefined;
 
@@ -342,13 +428,21 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
     };
   }, [session]);
 
+  const end = (error?: ConnectionError) => {
+    attempt.current = undefined;
+    setState({ name: "end", error });
+  };
+
   const connect = async () => {
+    // A second attempt would replace the only way to stop the first one.
+    if (attempt.current) return;
     const { signal } = (attempt.current = new AbortController());
     let port: SerialPort;
     try {
       port = await navigator.serial.requestPort();
     } catch {
       // The user closed the list of ports.
+      attempt.current = undefined;
       return;
     }
     if (signal.aborted) return;
@@ -362,7 +456,7 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
             setState((before) =>
               before.name === "connected" ? { ...before, snapshot } : before,
             ),
-          onEnd: (error) => setState({ name: "start", error }),
+          onEnd: end,
         },
         signal,
       );
@@ -372,48 +466,26 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
         snapshot: opened.snapshot,
       });
     } catch (error) {
-      setState({
-        name: "start",
-        error: signal.aborted ? undefined : connectionErrorOf(error),
-      });
+      end(signal.aborted ? undefined : connectionErrorOf(error));
     }
   };
 
-  if (state.name === "connected")
-    return <ConnectedBoard session={state.session} snapshot={state.snapshot} />;
-  const error = state.name === "start" ? state.error : undefined;
   return (
-    <div class="stack">
-      <Title>{text.title}</Title>
-      <p class="lead">{text.introduction}</p>
-      {!hasWebSerial() ? (
-        <div class="warning stack">
-          <p>{english.firmware.unsupported}</p>
-          <a class="button secondary" href={addressOf("board")}>
-            {english.start.explore}
-          </a>
-        </div>
-      ) : state.name === "waiting" ? (
-        <>
-          <p role="status">{text.waiting}</p>
-          <button
-            type="button"
-            class="button secondary"
-            onClick={() => attempt.current?.abort()}
-          >
-            {english.cancel}
-          </button>
-        </>
+    <>
+      {/* It exists before its text, so that a screen reader reads each change. */}
+      <p class="visually-hidden" role="status">
+        {announcementOf(state)}
+      </p>
+      {state.name === "connected" ? (
+        <ConnectedBoard session={state.session} snapshot={state.snapshot} />
       ) : (
-        <>
-          {error && <Failure error={error} />}
-          <button type="button" class="button" onClick={() => void connect()}>
-            {error ? text.again : text.connect}
-          </button>
-          <p class="small dim">{text.port}</p>
-        </>
+        <Disconnected
+          state={state}
+          onConnect={() => void connect()}
+          onCancel={() => attempt.current?.abort()}
+        />
       )}
-    </div>
+    </>
   );
 }
 
