@@ -301,9 +301,12 @@ test("only a board with a microSD card keeps the files on a card", async ({
   page,
 }) => {
   await page.goto("/#firmware");
-  const card = page.getByText("the files on a microSD card");
+  const card = page.getByText("the microSD card", { exact: true });
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
   await expect(card).toBeVisible();
+  await expect(
+    page.getByText("a card that a build from before 28 December 2026 wrote"),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "1fca2bf7b8" })).toHaveAttribute(
     "href",
     /platforms\/releases\/tag\/development-/,

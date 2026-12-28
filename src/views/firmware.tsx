@@ -300,6 +300,9 @@ function BoardDetails({
   const notes: Note[] = [
     ...(board.generic ? text.generic : []),
     ...(text.notes[board.identifier] ?? []),
+    ...(board.memoryCard && board.storageSince
+      ? [text.memoryCard(formatDay(board.storageSince))]
+      : []),
   ];
   return (
     <div class="stack">
