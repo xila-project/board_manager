@@ -95,7 +95,7 @@ export const english = {
       ],
       "nano-33-ble": [
         {
-          text: "The board changes its port during the installation. After about 15 seconds, the page can ask for the port a second time.",
+          text: "The board changes its port during an installation or an update. After about 15 seconds, the page can ask for the port a second time.",
         },
       ],
       "esp32-generic": [{ text: "The chip must have revision 1.0 or later." }],
@@ -167,17 +167,19 @@ export const english = {
       purpose:
         "For a board that has Xila. Your data stays on the board. The applications keep their version, so an application possibly does not work after the update.",
       staysValue: "accounts, applications, files, settings",
-      impossible: (name: string) =>
-        `This page cannot update the ${name}, because this board has no partition table that the page can compare. An installation is possible, and it erases your data.`,
       action: "Update the firmware",
       question: (name: string) => `Update the ${name}?`,
       working: (name: string) => `Update the ${name}`,
       warning:
         "The page first compares the partition table of the board, which is the map of its flash memory. If it is different, the page stops and changes nothing.",
+      warningWithoutTable:
+        "This board has no partition table that the page can compare, so the page cannot find a wrong answer.",
       refusal: (day: string) =>
         `If the Xila on your board was built before ${day}, or if you do not know its build date, do not update.`,
       reason:
         "After the update, Xila would not start. Your files would stay on the board, but the new Xila cannot read them.",
+      reasonMoved:
+        "The storage of an older Xila is at another place, so the update would delete the accounts and the files of the board.",
       older: (day: string) =>
         `The page does not know which Xila is on your board: if it is newer than the build of ${day}, the update replaces it with this older build.`,
       date: "To see the build date, open Settings, then About, on the screen of the board.",

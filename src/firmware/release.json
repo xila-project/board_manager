@@ -227,6 +227,14 @@
         ]
       }
     },
+    "nano-33-ble": {
+      "manifest": {
+        "name": "nano-33-ble-update.json",
+        "size": 734,
+        "sha256": "fca5186a0a7f1adb7429e1583e9fc99fdf17bcf75f2e10fc762226a7005d80cc"
+      },
+      "image": "nano-33-ble.bin"
+    },
     "esp32-generic": {
       "manifest": {
         "name": "esp32-generic-update.json",

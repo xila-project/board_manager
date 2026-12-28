@@ -30,6 +30,12 @@ export interface SupportedBoard {
    */
   readonly storageSince?: string;
   /**
+   * The storage of a release before `storageSince` is at another place, and the
+   * board has no partition table that shows this. The firmware then formats the
+   * new place, so an update deletes the old storage.
+   */
+  readonly storageMoved?: boolean;
+  /**
    * An image for each development board with this chip. The website records no
    * test of these images on a board.
    */
@@ -75,6 +81,8 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "nrf52840",
     chipName: "nRF52840",
     fillFirmware: true,
+    storageSince: "2026-12-28",
+    storageMoved: true,
   },
   {
     identifier: "esp32-generic",

@@ -219,9 +219,48 @@ test("an update that stops during the write keeps the data, and can be repeated"
   expect(await remainingEvents(page)).toEqual([0, 0]);
 });
 
-test("the view shows what each way changes, and no update without a partition table", async ({
+test("an update of the Arduino asks for the build date, then for both ports", async ({
   page,
 }) => {
+  await page.clock.install();
+  const dialog = await openQuestion(
+    page,
+    "Arduino Nano 33 BLE",
+    readSessions("nano-33-ble"),
+    {},
+    "Update the firmware",
+  );
+  await expect(dialog).toContainText(
+    "built before 28 December 2026, or if you do not know its build date, do not update.",
+  );
+  await expect(dialog).toContainText(
+    "the update would delete the accounts and the files of the board.",
+  );
+  await expect(dialog).toContainText("has no partition table");
+  await expect(dialog).not.toContainText("Your files would stay");
+  await expect(
+    dialog.getByRole("button", { name: "Update the firmware" }),
+  ).toBeDisabled();
+  await checkView(page);
+  await update(dialog);
+  // nanoflash waits 15 seconds for a port that the page can already use.
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: /^Connect to the board$/ }),
+  ).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(16_000);
+  await page.clock.resume();
+  await expect(dialog).toContainText("now in its boot loader");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Select the port" }).click();
+  await expect(page.getByRole("heading", { name: "is updated" })).toBeFocused();
+  // These steps are for a board that keeps the files of an earlier build.
+  await expect(page.getByRole("link", { name: "Recovery steps" })).toHaveCount(
+    0,
+  );
+  expect(await remainingEvents(page)).toEqual([0, 0]);
+});
+
+test("the view shows what each way changes", async ({ page }) => {
   await page.goto("/#firmware");
   const button = page.getByRole("button", { name: "Update the firmware" });
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
@@ -233,10 +272,4 @@ test("the view shows what each way changes, and no update without a partition ta
   expect(await place(page.getByText("old password hashes"))).toBeGreaterThan(
     (await place(button)) ?? Infinity,
   );
-  await page.getByRole("radio", { name: "Arduino Nano 33 BLE" }).check();
-  await expect(button).toHaveCount(0);
-  await expect(page.getByText("has no partition table")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Erase and install" }),
-  ).toBeVisible();
 });

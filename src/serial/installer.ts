@@ -189,7 +189,8 @@ export class Installer {
       const port =
         uncheckedPort ??
         (await library.requestPort(allPorts ? [] : this.#filtersOf(manifest)));
-      if (this.#storage && !uncheckedPort) {
+      // The page asked the firmware before the board went to its boot loader.
+      if (this.#storage && !uncheckedPort && !this.#inBootloader) {
         progress("storage", 0);
         const format = await this.#storage.read(port);
         if (format === undefined) {

@@ -14,8 +14,8 @@ export interface UpdateDescription {
   readonly manifest: ReleaseFile;
   /** The name of the firmware image, which is also a file of the installation. */
   readonly image: string;
-  /** The partition table that the board must have. */
-  readonly partitionTable: {
+  /** The partition table that the board must have. Some boards have none. */
+  readonly partitionTable?: {
     readonly offset: number;
     /** Hexadecimal rows of 32 bytes: the partitions, then the MD5 digest. */
     readonly rows: readonly string[];
@@ -39,7 +39,7 @@ export interface Release {
   readonly facts?: ReleaseFile;
   /** The files for a new installation of each board. */
   readonly boards: Readonly<Record<string, readonly ReleaseFile[]>>;
-  /** The updates that keep the data. A board without a partition table has none. */
+  /** The updates that keep the data. */
   readonly updates: Readonly<Record<string, UpdateDescription>>;
 }
 
@@ -72,10 +72,6 @@ export function manifestAddress(
   return `boards/${RELEASE.tag}/${manifestName(board, variant)}`;
 }
 
-export function hasUpdate({ identifier }: SupportedBoard): boolean {
-  return identifier in RELEASE.updates;
-}
-
 /** The bytes that the browser downloads for a board. */
 export function downloadSize(
   { identifier }: SupportedBoard,
@@ -91,7 +87,7 @@ export function downloadSize(
     : 0;
 }
 
-/** The partition table that a board must have before an update. */
+/** The partition table that a board must have before an update, if it has one. */
 export function expectedTable({
   identifier,
 }: SupportedBoard): { bytes: Uint8Array; offset: number } | undefined {

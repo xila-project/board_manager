@@ -19,7 +19,6 @@ import {
 import {
   downloadSize,
   expectedTable,
-  hasUpdate,
   manifestAddress,
   readTag,
   RELEASE,
@@ -87,17 +86,18 @@ function errorOf(
 /** When an update is wrong for the board. The page cannot see this. */
 function StorageQuestion({
   since,
-  screen,
+  board: { screen, storageMoved },
 }: {
   since: string;
-  screen: boolean;
+  board: SupportedBoard;
 }) {
-  const { refusal, reason, date, dateWithoutScreen, otherWays } = text.update;
+  const { refusal, reason, reasonMoved, date, dateWithoutScreen, otherWays } =
+    text.update;
   const day = formatDay(since);
   return (
     <>
       <p>{refusal(day)}</p>
-      <p>{reason}</p>
+      <p>{storageMoved ? reasonMoved : reason}</p>
       <p>{screen ? date : dateWithoutScreen(day, RELEASE.tag)}</p>
       <p>{otherWays}</p>
     </>
@@ -114,19 +114,21 @@ function writing(
   const words = text[variant];
   const isUpdate = variant === "update";
   const storage = isUpdate && storageCheck;
-  const { storageSince, screen = false } = board;
+  const { storageSince } = board;
   /** The question about the build date, if the board needs it. */
   const storageQuestion = storageSince && {
-    message: <StorageQuestion since={storageSince} screen={screen} />,
+    message: <StorageQuestion since={storageSince} board={board} />,
     condition: text.update.condition(formatDay(storageSince)),
   };
+  const table = isUpdate ? expectedTable(board) : undefined;
+  const hasNoTable = isUpdate && !table;
   const asksFirst = isUpdate && !storage && storageQuestion;
   const installer = new Installer(
     manifestAddress(board, variant),
     downloadSize(board, variant),
     {
       bridges: board.bridges ?? USUAL_BRIDGES,
-      ...(isUpdate && { expectedTable: expectedTable(board) }),
+      expectedTable: table,
       ...(storage && { storage }),
     },
   );
@@ -145,7 +147,7 @@ function writing(
             [text.duration, text.durationValue],
           ]}
         />
-        <p>{words.warning}</p>
+        <p>{hasNoTable ? text.update.warningWithoutTable : words.warning}</p>
         <p>
           {text.port} {text.portName[board.identifier]}
         </p>
@@ -157,7 +159,14 @@ function writing(
       : { dangerous: true, confirmation: board.name }),
     steps: Object.fromEntries(
       INSTALLATION_STEPS.filter((step) => step !== "storage" || storage).map(
-        (step) => [step, { ...text.steps, ...words }[step]],
+        (step) => [
+          step,
+          {
+            ...text.steps,
+            ...words,
+            ...(hasNoTable && { connection: text.install.connection }),
+          }[step],
+        ],
       ),
     ),
     note: text.note,
@@ -315,11 +324,7 @@ function BoardDetails({
         ]}
       />
       {!hasWebSerial() && <Unsupported />}
-      {hasUpdate(board) ? (
-        <Way board={board} variant="update" onStart={() => onStart("update")} />
-      ) : (
-        <p>{text.update.impossible(board.name)}</p>
-      )}
+      <Way board={board} variant="update" onStart={() => onStart("update")} />
       <Way
         board={board}
         variant="install"
@@ -366,7 +371,7 @@ function Result({
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
       <p>{next}</p>
-      {variant === "update" && board.storageSince && (
+      {variant === "update" && board.storageSince && !board.storageMoved && (
         <Notes notes={[update.notStarted]} />
       )}
       <p>{text.limits}</p>

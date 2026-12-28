@@ -134,6 +134,26 @@ test("a storage format decides before the write", async () => {
   assert.equal(requests.length, 4);
 });
 
+test("the page does not ask a boot loader for the storage format", async () => {
+  let calls = 0;
+  const { load } = library(() => {
+    calls += 1;
+    return calls === 1
+      ? Promise.reject(
+          Object.assign(failure("not-granted"), { flashChanged: false }),
+        )
+      : Promise.resolve(report());
+  });
+  let reads = 0;
+  const installer = new Installer("manifest", 1, {
+    load,
+    storage: { expected: 1, read: () => Promise.resolve(++reads) },
+  });
+  assert.equal((await installer.install(ignore)).name, "bootloader");
+  assert.equal((await installer.install(ignore)).name, "done");
+  assert.equal(reads, 1);
+});
+
 test("an error says whether the flash memory possibly changed", async () => {
   for (const [stage, error, written] of [
     // nanoflash knows if it sent a command that changes the flash memory.
