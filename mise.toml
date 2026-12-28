@@ -26,6 +26,10 @@ run = "npm run check:format"
 description = "Check the types"
 run = "npm run check:types"
 
+[tasks."ci:unit-tests"]
+description = "Run the unit tests"
+run = "npm run test:unit"
+
 [tasks."ci:browser-tests"]
 description = "Test the built page in Chromium. XILA_CHROMIUM_PATH selects an installed browser"
 run = "npm run test:browser"

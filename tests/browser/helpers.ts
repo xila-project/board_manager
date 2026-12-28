@@ -27,3 +27,13 @@ export async function checkView(page: Page): Promise<void> {
     }
   }
 }
+
+/** Collects each error of the page, with the violations of its policy. */
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  return errors;
+}

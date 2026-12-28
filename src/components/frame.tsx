@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 
-import { COMMIT, REPOSITORY, WEBSITE } from "../environment.ts";
+import { COMMIT, REPOSITORY, WEBSITE, type Mode } from "../environment.ts";
 import { english as text } from "../locales/english.ts";
 import { useTheme } from "../theme.ts";
 
@@ -28,6 +28,20 @@ function ThemeButton() {
         <path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor" />
       </svg>
     </button>
+  );
+}
+
+/** The band above the page in a frame. The link opens a new tab. */
+export function FrameBanner() {
+  return (
+    <div class="banner">
+      <div class="wrap">
+        <p>{text.frame.demonstration}</p>
+        <a href={location.href} target="_blank" rel="noopener noreferrer">
+          {text.frame.complete}
+        </a>
+      </div>
+    </div>
   );
 }
 
@@ -66,9 +80,16 @@ export function Footer() {
   );
 }
 
-export function Page({ children }: { children: ComponentChildren }) {
+export function Page({
+  mode,
+  children,
+}: {
+  mode: Mode;
+  children: ComponentChildren;
+}) {
   return (
     <>
+      {mode === "framed" && <FrameBanner />}
       <Header />
       <main>
         <div class="wrap">{children}</div>

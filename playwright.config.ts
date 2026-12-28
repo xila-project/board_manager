@@ -27,9 +27,12 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}/`,
     ...devices["Desktop Chrome"],
-    ...(chromium === undefined
-      ? {}
-      : { launchOptions: { executablePath: chromium } }),
+    launchOptions: {
+      // The false host page of the frame test has no address, so Chromium
+      // treats it as a public page that opens a local one.
+      args: ["--disable-features=LocalNetworkAccessChecks"],
+      ...(chromium === undefined ? {} : { executablePath: chromium }),
+    },
   },
   webServer: {
     command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort`,

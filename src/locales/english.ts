@@ -16,6 +16,10 @@ export const english = {
     problem: "Report a problem",
     website: "xila.dev",
   },
+  frame: {
+    demonstration: "Demonstration. No board is connected.",
+    complete: "Open the complete page",
+  },
   start: {
     title: "Manage your Xila board",
     development:
