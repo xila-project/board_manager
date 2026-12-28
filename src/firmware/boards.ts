@@ -18,8 +18,9 @@ export interface SupportedBoard {
   /**
    * The day of the first release whose storage this release can read. Set it
    * when an earlier release has the same partition table and another storage
-   * format: nanoflash does not see this difference, so the page asks for the
-   * day of the build (decision record 0009).
+   * format, also when its table is at another place of the flash memory:
+   * nanoflash does not see this difference, so the page asks for the day of the
+   * build (decision record 0009).
    */
   readonly storageSince?: string;
   /**
@@ -64,6 +65,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32",
     chipName: "ESP32",
     generic: true,
+    storageSince: "2026-12-28",
   },
   {
     identifier: "esp32-s3-generic",

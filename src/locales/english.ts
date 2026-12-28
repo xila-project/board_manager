@@ -127,11 +127,16 @@ export const english = {
     staysValue: "none of your data",
     staysWithCard: "the files on a microSD card",
     replaced: "Replaced",
-    replacedValue: "the firmware",
+    replacedValue: (day: string) => `the firmware, with the build of ${day}`,
     duration: "Duration",
     durationValue: "some minutes",
     select:
       "Select your board to see what an update and an installation change.",
+    steps: {
+      download: "Read the files",
+      verification: "Compare the content of the board",
+      restart: "Restart the board",
+    },
     install: {
       name: "Install",
       purpose: "For a new board, or to erase a board and start again.",
@@ -140,13 +145,8 @@ export const english = {
       working: (name: string) => `Install Xila on the ${name}`,
       warning:
         "You cannot undo this. The page checks the chip of the board, not its model, so disconnect other boards.",
-      steps: {
-        download: "Read the files",
-        connection: "Connect to the board",
-        writing: "Erase the board and write the files",
-        verification: "Compare the content of the board",
-        restart: "Restart the board",
-      },
+      connection: "Connect to the board",
+      writing: "Erase the board and write the files",
       done: (name: string) => `Xila is installed on the ${name}.`,
       next: "Create the first account on the screen of the board, or on its serial console.",
       nextWithoutScreen:
@@ -157,7 +157,7 @@ export const english = {
     update: {
       name: "Update",
       purpose:
-        "For a board that has Xila. Your data stays on the board, and the applications keep their version.",
+        "For a board that has Xila. Your data stays on the board. The applications keep their version, so an application possibly does not work after the update.",
       staysValue: "accounts, applications, files, settings",
       impossible: (name: string) =>
         `This page cannot update the ${name}, because this board has no partition table that the page can compare. An installation is possible, and it erases your data.`,
@@ -166,25 +166,31 @@ export const english = {
       working: (name: string) => `Update the ${name}`,
       warning:
         "The page first compares the partition table of the board, which is the map of its flash memory. If it is different, the page stops and changes nothing.",
-      storage:
-        "This build cannot read the files of an earlier build: Xila then does not start, and only the earlier build can read the files. The page cannot see which build the board has. On the screen of the board, open Settings, then About.",
+      storage: (day: string) =>
+        `The new Xila cannot read the files of a Xila from before ${day}. It then does not start, and only the Xila on your board can read these files.`,
+      date: "The page cannot see the build date of the Xila on your board. On the screen of the board, open Settings, then About.",
+      dateWithoutScreen:
+        "The page and the board do not show the build date of the Xila on your board. Use the date in the name of the release that you installed.",
+      unknown:
+        "If the date is earlier, or if you do not know it, do not update: Xila would not start. Keep the Xila on your board, or erase the board and install the new Xila. If an earlier update stopped, use the date that the board had before it.",
       condition: (day: string) =>
         `The build date of my board is ${day} or later.`,
-      steps: {
-        download: "Read the files",
-        connection: "Connect to the board and compare its partition table",
-        writing: "Write the firmware",
-        verification: "Compare the firmware of the board",
-        restart: "Restart the board",
-      },
+      connection: "Connect to the board and compare its partition table",
+      writing: "Write the firmware",
       done: (name: string) => `The firmware of the ${name} is updated.`,
       next: "Sign in with your account. The page did not change the accounts, the applications, the files and the settings.",
+      notStarted:
+        "If Xila does not start, its files are from an earlier build. Do not erase the board: install the firmware of the earlier build again.",
       written:
         "The board possibly does not start before an update is complete. Your files are not changed.",
       otherTable:
-        "The board has another partition table than this build needs, so the page stopped. This is usual for a board without Xila, or with an earlier build.",
+        "Check that you selected the correct board. This one has another partition table than the new Xila needs, so the page stopped. This is usual for a board without Xila, or with an older Xila.",
       wayOut:
-        "To use this build, erase the board and install Xila. This erases your data.",
+        "To use the new Xila, erase the board and install it. This erases your data.",
+      copy: {
+        "wt32-sc01-plus":
+          "To keep your files, close this window and copy the complete flash memory first. The installation part of this page has the link.",
+      } as Partial<Record<string, string>>,
     },
     port: "After you continue, the browser asks which port this page can use.",
     portName: {

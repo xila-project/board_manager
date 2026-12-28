@@ -36,11 +36,21 @@ const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RE
 /** Asks before the page closes: an interrupted write leaves a board that does not start. */
 const keepOpen = (event: Event) => event.preventDefault();
 
-function errorOf(error: unknown, variant: Variant, onInstall: () => void) {
+function errorOf(
+  error: unknown,
+  board: SupportedBoard,
+  variant: Variant,
+  onInstall: () => void,
+) {
   if (!(error instanceof InstallationError)) return error;
   if (error.kind === "wrong-partition-table")
     return new OperationError(
-      `${text.update.otherTable} ${text.unwritten} ${text.update.wayOut}`,
+      [
+        text.update.otherTable,
+        text.unwritten,
+        text.update.wayOut,
+        text.update.copy[board.identifier],
+      ].join(" "),
       undefined,
       { action: text.install.action, dangerous: true, open: onInstall },
     );
@@ -51,11 +61,19 @@ function errorOf(error: unknown, variant: Variant, onInstall: () => void) {
 }
 
 /** What the user reads before an update. */
-function UpdateQuestion({ storageSince }: SupportedBoard) {
+function UpdateQuestion({ storageSince, screen }: SupportedBoard) {
   return (
     <>
       <p>{text.update.warning}</p>
-      {storageSince && <p>{text.update.storage}</p>}
+      {storageSince && (
+        <>
+          <p>
+            {text.update.storage(formatDay(storageSince))}{" "}
+            {screen ? text.update.date : text.update.dateWithoutScreen}
+          </p>
+          <p>{text.update.unknown}</p>
+        </>
+      )}
     </>
   );
 }
@@ -100,7 +118,10 @@ function writing(
         }
       : { dangerous: true, confirmation: board.name }),
     steps: Object.fromEntries(
-      INSTALLATION_STEPS.map((step) => [step, words.steps[step]]),
+      INSTALLATION_STEPS.map((step) => [
+        step,
+        { ...text.steps, ...words }[step],
+      ]),
     ),
     note: text.note,
     done: words.done(board.name),
@@ -114,7 +135,7 @@ function writing(
         onChange({ ...result, board, variant });
         return undefined;
       } catch (error) {
-        throw errorOf(error, variant, onInstall);
+        throw errorOf(error, board, variant, onInstall);
       } finally {
         removeEventListener("beforeunload", keepOpen);
       }
@@ -128,7 +149,7 @@ function effects(
 ): [string, ComponentChildren][] {
   return variant === "update"
     ? [
-        [text.replaced, text.replacedValue],
+        [text.replaced, text.replacedValue(formatDay(BUILD.date))],
         [text.stays, text.update.staysValue],
       ]
     : [
@@ -291,6 +312,7 @@ function Result({
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
       <p>{next}</p>
+      {variant === "update" && board.storageSince && <p>{update.notStarted}</p>}
       <p>{text.limits}</p>
     </div>
   );

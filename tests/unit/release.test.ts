@@ -419,3 +419,17 @@ test("the page expects the table that Platforms names for the WT32-SC01 Plus", (
   );
   assert.equal(downloadSize(plus, "update"), 3_596_368 + 613);
 });
+
+test("the page asks for the build date of each board that needs it", () => {
+  // The table of these boards does not show the storage format of the release.
+  assert.deepEqual(
+    BOARDS.flatMap(({ identifier, storageSince }) =>
+      storageSince ? [[identifier, storageSince]] : [],
+    ),
+    [
+      ["wt32-sc01-plus", "2026-12-28"],
+      ["wt32-sc01", "2026-12-28"],
+      ["esp32-generic", "2026-12-28"],
+    ],
+  );
+});

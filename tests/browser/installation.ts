@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { Locator, Page } from "@playwright/test";
 
 import { RELEASE } from "../../src/firmware/release.ts";
@@ -10,6 +12,9 @@ const APPLICATION = Buffer.from(
 const BOOTLOADER = Buffer.from(
   Array.from({ length: 4096 }, (_, index) => index % 251),
 );
+
+/** The partition update-state, which an update erases. */
+const SELECTION = { offset: 0x11000, size: 0x2000 };
 
 export const FILES: Record<string, Buffer | string> = {
   "wt32-sc01-plus-install.json": JSON.stringify({
@@ -36,6 +41,7 @@ export const FILES: Record<string, Buffer | string> = {
         chip: "esp32-s3",
         reset: "espressif-usb-serial-jtag",
         "application-devices": [{ vendor: 0x303a, product: 0x1001 }],
+        erase: [SELECTION],
         image: [{ offset: 0x20000, path: "application.bin" }],
       },
     ],
@@ -173,6 +179,9 @@ export async function openQuestion(
 const COMMAND = { begin: 0x10, digest: 0x13 };
 type Events = Session["events"];
 
+/** The ROM loader did the erase. */
+const ERASED = [0xc0, 1, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xc0];
+
 /** The places of a command of the ROM loader in the events of a session. */
 function placesOf(events: Events, command: number): number[] {
   return events.flatMap((event, index) =>
@@ -209,23 +218,49 @@ export function updateSession(
   const check = placesOf(events, COMMAND.digest).at(-1);
   if (firstWrite === undefined || write === undefined || check === undefined)
     throw new Error("the session has no write");
-  const request = [
+  /** The request for the digest of a part of the flash memory. */
+  const digest = (offset: number, size: number) => [
     ...[0xc0, 0x00, 0x13, 0x10, 0x00, 0, 0, 0, 0],
-    ...little(0x10000),
-    ...little(partitionTable().length),
+    ...little(offset),
+    ...little(size),
     ...Array.from({ length: 8 }, () => 0),
+    0xc0,
+  ];
+  const erase = [
+    ...[0xc0, 0x00, 0x02, 0x14, 0x00, 0, 0, 0, 0],
+    ...little(SELECTION.size),
+    ...little(0),
+    ...little(0x400),
+    ...little(SELECTION.offset),
+    ...little(0),
     0xc0,
   ];
   return {
     ...session,
     events: [
       ...events.slice(0, firstWrite),
-      { kind: "host", tokens: request },
+      {
+        kind: "host",
+        tokens: digest(0x10000, partitionTable().length),
+      },
       { kind: "device", bytes: answer },
-      // The start of the write, its data, and the answer to each one.
-      ...(refused ? [] : events.slice(write, write + 4)),
-      ...(refused ? [] : events.slice(check, check + 2)),
+      ...(refused
+        ? []
+        : [
+            { kind: "host" as const, tokens: erase },
+            { kind: "device" as const, bytes: ERASED },
+            // The start of the write, its data, and the answer to each one.
+            ...events.slice(write, write + 4),
+            ...events.slice(check, check + 2),
+          ]),
       ...events.slice(check + 2),
     ],
   };
+}
+
+/** The answer of the ROM loader with the MD5 digest of a part of the flash memory. */
+export function digestAnswer(content: Buffer): number[] {
+  const digest = createHash("md5").update(content).digest("hex");
+  const head = [0xc0, 0x01, 0x13, 0x24, 0x00, 0, 0, 0, 0];
+  return [...head, ...Buffer.from(digest), 0, 0, 0, 0, 0xc0];
 }

@@ -175,12 +175,15 @@ export function OperationDialog({
   const [accepted, setAccepted] = useState(operation.condition === undefined);
   const confirmed = named && accepted;
 
-  useEffect(() => {
-    dialog.current?.showModal();
-    if (operation.condition === undefined) return;
-    // The check box has the focus now, and a small screen shows it first.
+  /** The check box would have the focus, and a small screen shows it first. */
+  const showStart = () => {
     dialog.current?.focus();
     dialog.current?.scrollTo(0, 0);
+  };
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    if (operation.condition !== undefined) showStart();
   }, []);
 
   const start = async () => {
@@ -259,6 +262,11 @@ export function OperationDialog({
               if (alternative) {
                 afterwards.current = () => alternative.open();
                 dialog.current?.close();
+              } else if (state.name === "failure" && operation.condition) {
+                // The user can connect another board now.
+                setAccepted(false);
+                setState({ name: "question" });
+                showStart();
               } else if (confirmed) void start();
             }}
           >

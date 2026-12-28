@@ -9,7 +9,7 @@ import {
   type Session,
 } from "./false_serial.ts";
 import { BOARDS } from "../../src/firmware/boards.ts";
-import { manifestAddress } from "../../src/firmware/release.ts";
+import { hasUpdate, manifestAddress } from "../../src/firmware/release.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
   FILES,
@@ -19,6 +19,9 @@ import {
   recordedSession,
   stoppedSession,
 } from "./installation.ts";
+
+/** The boards whose partition table does not show the storage format. */
+const ASKED = ["wt32-sc01-plus", "wt32-sc01", "esp32-generic"];
 
 test("the view is accessible at each width in both themes", async ({
   page,
@@ -258,39 +261,56 @@ test("only a board with a microSD card keeps the files on a card", async ({
   await expect(page.getByText("none of your data")).toBeVisible();
 });
 
-test("nanoflash accepts the release files of each board", async ({ page }) => {
-  // The cable is removed at the first contact, after the checks of the files.
-  const lost = BOARDS.map((board): Session => {
-    const file = `../../public/${manifestAddress(board)}`;
-    const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
-    const { board: boards } = JSON.parse(text) as {
-      board: { "application-devices"?: Omit<Session, "events">[] }[];
-    };
-    // A generic board has a USB-to-UART bridge.
-    const bridge = { vendor: 0x10c4, product: 0xea60 };
-    const device = boards[0]?.["application-devices"]?.[0] ?? bridge;
-    return { ...device, events: [{ kind: "disconnect" }] };
-  });
-  await page.clock.install();
-  await useSessions(page, lost);
-  await page.goto("/#firmware");
-  for (const { name, chipName, identifier } of BOARDS) {
-    await page.getByRole("radio", { name: `${name} ${chipName}` }).check();
-    await page.getByRole("button", { name: "Erase and install" }).click();
+for (const variant of ["install", "update"] as const)
+  test(`nanoflash accepts the files of the release for each board, ${variant}`, async ({
+    page,
+  }) => {
+    const boards = BOARDS.filter(
+      (board) => variant === "install" || hasUpdate(board),
+    );
+    // The cable is removed at the first contact, after the checks of the files.
+    const lost = boards.map((board): Session => {
+      const file = `../../public/${manifestAddress(board, variant)}`;
+      const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+      const { board: entries } = JSON.parse(text) as {
+        board: { "application-devices"?: Omit<Session, "events">[] }[];
+      };
+      // A generic board has a USB-to-UART bridge.
+      const bridge = { vendor: 0x10c4, product: 0xea60 };
+      const device = entries[0]?.["application-devices"]?.[0] ?? bridge;
+      return { ...device, events: [{ kind: "disconnect" }] };
+    });
+    await page.clock.install();
+    await useSessions(page, lost);
+    await page.goto("/#firmware");
     const dialog = page.getByRole("dialog");
-    await install(dialog, name);
-    const message =
-      identifier === "nano-33-ble"
-        ? "now in its boot loader"
-        : /connection to the board stopped.*Nothing is changed/;
-    await expect(async () => {
-      await page.clock.runFor(5000);
-      await expect(dialog).toContainText(message, { timeout: 500 });
-    }).toPass({ timeout: 20_000 });
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-  }
-});
+    for (const { name, chipName, identifier } of boards) {
+      await page.getByRole("radio", { name: `${name} ${chipName}` }).check();
+      if (variant === "install") {
+        await page.getByRole("button", { name: "Erase and install" }).click();
+        await install(dialog, name);
+      } else {
+        const button = { name: "Update the firmware" };
+        await page.getByRole("button", button).click();
+        // The table shows the build of the other boards.
+        const condition = dialog.getByRole("checkbox");
+        const isAsked = ASKED.includes(identifier);
+        await expect(condition).toHaveCount(isAsked ? 1 : 0);
+        if (isAsked) await condition.check();
+        await dialog.getByRole("button", button).click();
+      }
+      const message =
+        identifier === "nano-33-ble"
+          ? "now in its boot loader"
+          : /connection to the board stopped.*Nothing is changed/;
+      await expect(async () => {
+        await page.clock.runFor(5000);
+        await expect(dialog).toContainText(message, { timeout: 500 });
+      }).toPass({ timeout: 20_000 });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+  });
 
 test("a browser without Web Serial shows no button for an installation", async ({
   page,

@@ -1,32 +1,17 @@
-import { createHash } from "node:crypto";
-import fs from "node:fs";
-
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { BOARDS } from "../../src/firmware/boards.ts";
-import { hasUpdate, manifestAddress } from "../../src/firmware/release.ts";
-import {
-  readSessions,
-  remainingEvents,
-  useSessions,
-  type Session,
-} from "./false_serial.ts";
+import { readSessions, remainingEvents, type Session } from "./false_serial.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
+  digestAnswer,
   install,
   openQuestion,
   partitionTable,
   updateSession,
 } from "./installation.ts";
 
-/** The answer of the ROM loader with the MD5 digest of a part of the flash memory. */
-function digestOf(content: Buffer): number[] {
-  const digest = createHash("md5").update(content).digest("hex");
-  const head = [0xc0, 0x01, 0x13, 0x24, 0x00, 0, 0, 0, 0];
-  return [...head, ...Buffer.from(digest), 0, 0, 0, 0, 0xc0];
-}
-const EQUAL = digestOf(partitionTable());
-const OTHER = digestOf(Buffer.alloc(224, 0xff));
+const EQUAL = digestAnswer(partitionTable());
+const OTHER = digestAnswer(Buffer.alloc(224, 0xff));
 /** The ROM loader could not do the command. */
 const FAILED = [0xc0, 1, 0x13, 4, 0, 0, 0, 0, 0, 1, 6, 0, 0, 0xc0];
 
@@ -46,18 +31,22 @@ test("an update writes the firmware on a board with the same partition table", a
   const errors = collectErrors(page);
   const dialog = await openUpdate(page, [updateSession(EQUAL)]);
   await expect(dialog).toHaveAccessibleDescription(
-    /Replaced.*the firmware.*Stays.*accounts, applications, files, settings/,
+    /Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
   );
   await expect(dialog).toContainText("open Settings, then About");
   const button = dialog.getByRole("button", { name: "Update the firmware" });
   // The page cannot see the build of the board, so the user must confirm it.
   await expect(button).toBeDisabled();
   await checkView(page);
-  await dialog
-    .getByRole("checkbox", {
-      name: "The build date of my board is 28 December 2026 or later.",
-    })
-    .check();
+  await expect(dialog).toContainText("if you do not know it, do not update");
+  const condition = dialog.getByRole("checkbox", {
+    name: "The build date of my board is 28 December 2026 or later.",
+  });
+  await condition.check();
+  await expect(button).toBeEnabled();
+  await condition.uncheck();
+  await expect(button).toBeDisabled();
+  await condition.check();
   await button.click();
   await expect(
     page.getByRole("heading", {
@@ -65,6 +54,7 @@ test("an update writes the firmware on a board with the same partition table", a
     }),
   ).toBeFocused();
   await expect(page.getByText("Sign in with your account.")).toBeVisible();
+  await expect(page.getByText("If Xila does not start")).toBeVisible();
   await expect(page.getByText("Create the first account")).toHaveCount(0);
   await checkView(page);
   // Each event happened, and the page sent no other command.
@@ -90,7 +80,9 @@ test("a board with another partition table stays as it is", async ({
   const alert = dialog.getByRole("alert");
   await expect(alert).toContainText("another partition table");
   await expect(alert).toContainText("Nothing is changed on the board.");
+  await expect(alert).toContainText("you selected the correct board");
   await expect(alert).toContainText("This erases your data.");
+  await expect(alert).toContainText("copy the complete flash memory first");
   await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(
     0,
   );
@@ -155,7 +147,12 @@ test("an update that stops during the write keeps the data, and can be repeated"
   await expect(alert).toContainText(
     "possibly does not start before an update is complete. Your files are not changed.",
   );
+  // Another board is possibly on the port now, so the page asks again.
   await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog).toBeFocused();
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  expect(await remainingEvents(page)).toEqual([0]);
+  await update(dialog);
   await expect(page.getByRole("heading", { name: "is updated" })).toBeFocused();
   expect(await remainingEvents(page)).toEqual([0, 0]);
 });
@@ -180,41 +177,4 @@ test("the view shows what each way changes, and no update without a partition ta
   await expect(
     page.getByRole("button", { name: "Erase and install" }),
   ).toBeVisible();
-});
-
-test("nanoflash accepts the update files of each board", async ({ page }) => {
-  // The cable is removed at the first contact, after the checks of the files.
-  const boards = BOARDS.filter(hasUpdate);
-  const lost = boards.map((board): Session => {
-    const file = `../../public/${manifestAddress(board, "update")}`;
-    const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
-    const { board: entries } = JSON.parse(text) as {
-      board: { "application-devices"?: Omit<Session, "events">[] }[];
-    };
-    const bridge = { vendor: 0x10c4, product: 0xea60 };
-    const device = entries[0]?.["application-devices"]?.[0] ?? bridge;
-    return { ...device, events: [{ kind: "disconnect" }] };
-  });
-  await page.clock.install();
-  await useSessions(page, lost);
-  await page.goto("/#firmware");
-  for (const { name, chipName, storageSince } of boards) {
-    await page.getByRole("radio", { name: `${name} ${chipName}` }).check();
-    await page.getByRole("button", { name: "Update the firmware" }).click();
-    const dialog = page.getByRole("dialog");
-    // The table shows the build of the other boards.
-    const condition = dialog.getByRole("checkbox");
-    await expect(condition).toHaveCount(storageSince ? 1 : 0);
-    if (storageSince) await condition.check();
-    await dialog.getByRole("button", { name: "Update the firmware" }).click();
-    await expect(async () => {
-      await page.clock.runFor(5000);
-      await expect(dialog).toContainText(
-        /connection to the board stopped.*Nothing is changed/,
-        { timeout: 500 },
-      );
-    }).toPass({ timeout: 20_000 });
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-  }
 });
