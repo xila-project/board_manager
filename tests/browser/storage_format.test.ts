@@ -96,7 +96,7 @@ test("a board with another storage format is not changed", async ({ page }) => {
   await dialog.getByRole("button", update).click();
   const alert = dialog.getByRole("alert");
   await expect(alert).toContainText(
-    "The new Xila cannot read the storage of this board, so the page stopped. Nothing is changed on the board.",
+    "has another storage format than the Xila on your board, so it cannot read the storage. The page stopped. Nothing is changed on the board.",
   );
   await expect(alert).toContainText("This erases your data.");
   await checkView(page);
