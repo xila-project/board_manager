@@ -1,0 +1,23 @@
+// Writes src/firmware/release.json for one release of Platforms:
+// node scripts/pin_release.ts development-2026-12-28-1fca2bf7b8
+import fs from "node:fs";
+
+import { BOARDS } from "../src/firmware/boards.ts";
+import { readTag, RELEASE } from "../src/firmware/release.ts";
+import { describeRelease, selectSource } from "./release_files.ts";
+
+const [tag] = process.argv.slice(2);
+if (tag === undefined) throw new Error("give the tag of a release");
+readTag(tag);
+const { repository } = RELEASE;
+const release = await describeRelease(
+  repository,
+  tag,
+  BOARDS,
+  selectSource(repository, tag),
+);
+fs.writeFileSync(
+  new URL("../src/firmware/release.json", import.meta.url),
+  `${JSON.stringify(release, null, 2)}\n`,
+);
+console.log(`${tag}: ${BOARDS.length} boards`);

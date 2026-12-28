@@ -1,0 +1,190 @@
+{
+  "repository": "xila-project/platforms",
+  "tag": "development-2026-12-28-1fca2bf7b8",
+  "boards": {
+    "wt32-sc01-plus": [
+      {
+        "name": "wt32-sc01-plus-install.json",
+        "size": 1042,
+        "sha256": "83cfaa94b092a99baf5227b0cd5231bf7866fb501a137d27fbb02abf162d4fd2"
+      },
+      {
+        "name": "wt32-sc01-plus-layout.toml",
+        "size": 1946,
+        "sha256": "29b749b6d5a5dff0363e4765d807d4af80c4f3c900b8b491e68ddcf583435fb3"
+      },
+      {
+        "name": "wt32-sc01-plus-bootloader.bin",
+        "size": 22112,
+        "sha256": "7f53695a4ffc24ded8e38f80e0a203d9d886f7686e93cfbcc2f56f98a7fc7c15"
+      },
+      {
+        "name": "wt32-sc01-plus.bin",
+        "size": 3596368,
+        "sha256": "0c4bb4f7a81bee911c07d05c4836d2b65b647037f5d2cd837156b4447afe2ebd"
+      },
+      {
+        "name": "wt32-sc01-plus-storage.img",
+        "size": 4063232,
+        "sha256": "02dbd8dc3607511f933c47d136c77ffa881f49222c7f67a1f29a2c45d0293eeb"
+      }
+    ],
+    "wt32-sc01": [
+      {
+        "name": "wt32-sc01-install.json",
+        "size": 802,
+        "sha256": "a8dbc851fcb522379b36322df6bba0864b467ae728ad53372b1561dcc7cf20c2"
+      },
+      {
+        "name": "wt32-sc01-layout.toml",
+        "size": 460,
+        "sha256": "9acaf19617fa5c825d522b9c3c5305f240387e081ea1d87a04333d49e029d765"
+      },
+      {
+        "name": "wt32-sc01-bootloader.bin",
+        "size": 25856,
+        "sha256": "0ba68d8429fd280838a8c79cf67f8341e5d64ba85805a5210263242d8e57c401"
+      },
+      {
+        "name": "wt32-sc01.bin",
+        "size": 2010848,
+        "sha256": "373266703ba032852d8bf9c867dc2d42a3a0161d66479545c1e6189895586965"
+      },
+      {
+        "name": "wt32-sc01-storage.img",
+        "size": 851968,
+        "sha256": "c425c89afee5411b3870efb58a5eff567b17f6f4da1a52e2e796011dff51e515"
+      }
+    ],
+    "nano-33-ble": [
+      {
+        "name": "nano-33-ble-install.json",
+        "size": 921,
+        "sha256": "ee5a1a3cdc0524b6618fa2e8b827534b002bc1c9e19d7ffb25cade001b07848b"
+      },
+      {
+        "name": "nano-33-ble-layout.toml",
+        "size": 338,
+        "sha256": "6f6efc4186f536c5fe913b7cfba78dad241b565789ae8730125e6c15d990ab9d"
+      },
+      {
+        "name": "nano-33-ble.bin",
+        "size": 371228,
+        "sha256": "5f00e2c847dfa01c142fab58537c297ace2bb1ab10e177a6e09586f834fa29ef"
+      },
+      {
+        "name": "nano-33-ble-storage.img",
+        "size": 458752,
+        "sha256": "127b780657f84e3653b832821be44cb38927f1ec389da038b42e40990294490f"
+      }
+    ],
+    "esp32-generic": [
+      {
+        "name": "esp32-generic-install.json",
+        "size": 836,
+        "sha256": "b1fd7a42047f59db641ecae38d87f9b0212f3e60a9d61008ea17e193fff16f26"
+      },
+      {
+        "name": "esp32-generic-layout.toml",
+        "size": 838,
+        "sha256": "a84f08ff795a6bd71c84bd5237f988d21f86bbc6d5f865c571cf05847256821b"
+      },
+      {
+        "name": "esp32-generic-bootloader.bin",
+        "size": 25856,
+        "sha256": "59ac5bb90cc8d65431c5954406ce68e140f9430ce32a532e8e6f5dd58d1cd5b8"
+      },
+      {
+        "name": "esp32-generic.bin",
+        "size": 1169888,
+        "sha256": "515f0bc3d3615f64fcce2b90ce589011bce8801ae48f381dbb41fb4e412b52bb"
+      },
+      {
+        "name": "esp32-generic-storage.img",
+        "size": 2031616,
+        "sha256": "eac159ff8fefe80161b99b74d4553b53de7938455daaae07a8966194e3e69d47"
+      }
+    ],
+    "esp32-s3-generic": [
+      {
+        "name": "esp32-s3-generic-install.json",
+        "size": 857,
+        "sha256": "757de36c63b0597106c97253901934feb121783233d49f6d212e51b7badb0c74"
+      },
+      {
+        "name": "esp32-s3-generic-layout.toml",
+        "size": 930,
+        "sha256": "5ffcc9571e41b2d9a2f77527f079e0deae0d56344cba37a155f1a4662e685585"
+      },
+      {
+        "name": "esp32-s3-generic-bootloader.bin",
+        "size": 20592,
+        "sha256": "d1e00f6ac8bb0a8732a2869ca7c4be3f41c37c964871538d19faa16e9f7db8f3"
+      },
+      {
+        "name": "esp32-s3-generic.bin",
+        "size": 1684896,
+        "sha256": "7d89182debf898bc1d61e5f340c90e14a01e10309eca4ef9ebe9733bd0192249"
+      },
+      {
+        "name": "esp32-s3-generic-storage.img",
+        "size": 983040,
+        "sha256": "80b90c594eb03abf8673b22f6c6e0c3b4a052411f29f13e3a241776f903430e2"
+      }
+    ],
+    "esp32-c3-generic": [
+      {
+        "name": "esp32-c3-generic-install.json",
+        "size": 857,
+        "sha256": "7e996ecee93cf8c9d70636a8e3de21b6ad837e4b3c3e36c8c9bfbe00f6740f35"
+      },
+      {
+        "name": "esp32-c3-generic-layout.toml",
+        "size": 645,
+        "sha256": "2e6aff145477def0ef55f2066da421183daad4c7519449356db93d3132b1fca0"
+      },
+      {
+        "name": "esp32-c3-generic-bootloader.bin",
+        "size": 20560,
+        "sha256": "51fc0cd14873e7d39aeebb9f9d31b5f211697187b4ba27c01c93eec4a9d68e13"
+      },
+      {
+        "name": "esp32-c3-generic.bin",
+        "size": 1201488,
+        "sha256": "118e75cdc13908106d6a6409f934ad607fe6b486ab9f35121c90ba0e87638ae1"
+      },
+      {
+        "name": "esp32-c3-generic-storage.img",
+        "size": 2031616,
+        "sha256": "eac159ff8fefe80161b99b74d4553b53de7938455daaae07a8966194e3e69d47"
+      }
+    ],
+    "esp32-c6-generic": [
+      {
+        "name": "esp32-c6-generic-install.json",
+        "size": 857,
+        "sha256": "6bbbbe543a8e447fcda3a8459aaa552ae574f5092f932f043db7f2a66db57b47"
+      },
+      {
+        "name": "esp32-c6-generic-layout.toml",
+        "size": 977,
+        "sha256": "c1290588fcf5f99ff2a054c2edf9e86f5d4ab0a53f142f3604b68ce08eb0d90e"
+      },
+      {
+        "name": "esp32-c6-generic-bootloader.bin",
+        "size": 21504,
+        "sha256": "d68e2f20b4b08c74bde74e115ff2d742f1726f8cf3aaf1bee11e078f0f18a1ab"
+      },
+      {
+        "name": "esp32-c6-generic.bin",
+        "size": 1656528,
+        "sha256": "a298aa6e924ac1cbe0aa3796d05a430d8d91d4bcb69f0bbe7a63c138fe21d0d4"
+      },
+      {
+        "name": "esp32-c6-generic-storage.img",
+        "size": 1507328,
+        "sha256": "b9ba0ea41a715a54b87320195f88ade2b44430f24867d294ca3d756e646615d8"
+      }
+    ]
+  }
+}

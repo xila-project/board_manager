@@ -1,0 +1,16 @@
+// Copies the files of the release in src/firmware/release.json to
+// public/boards/, so that the page reads them from its own address. A browser
+// cannot read them from GitHub: the answers have no
+// Access-Control-Allow-Origin header.
+import path from "node:path";
+
+import { RELEASE } from "../src/firmware/release.ts";
+import { copyRelease, selectSource } from "./release_files.ts";
+
+const { repository, tag } = RELEASE;
+const count = await copyRelease(
+  RELEASE,
+  selectSource(repository, tag),
+  path.join(import.meta.dirname, "..", "public", "boards", tag),
+);
+console.log(`${tag}: ${count} files copied`);
