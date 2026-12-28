@@ -74,8 +74,6 @@ export const english = {
     package: "Package",
     size: "Size",
     necessary: "Free storage necessary",
-    duration: "Calculated duration on a board",
-    seconds: (count: number) => `about ${count} s`,
     capture: (name: string) => `${name} on a screen of 480 x 320 pixels`,
   },
   installation: {

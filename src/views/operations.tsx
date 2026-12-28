@@ -40,8 +40,7 @@ export function installation(
 ): Operation {
   const { displayName: name, version, size } = entry;
   const words = installed === undefined ? text.installation : text.update;
-  const { storage, seconds } = board.estimate(entry);
-  const rows: [string, string][] = [
+  const rows = [
     [
       text.applications.version,
       installed === undefined
@@ -50,10 +49,8 @@ export function installation(
     ],
     [text.applications.package, entry.name],
     [text.applications.size, formatSize(size)],
-    [text.applications.necessary, formatSize(storage)],
-  ];
-  if (seconds !== undefined)
-    rows.push([text.applications.duration, text.applications.seconds(seconds)]);
+    [text.applications.necessary, formatSize(board.necessaryStorage(entry))],
+  ] as const;
   return {
     question: words.question(name),
     title: words.name(name),

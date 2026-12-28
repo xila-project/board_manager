@@ -6,7 +6,7 @@ test("the start view opens the demonstration", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Explore the demonstration" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "WT32-SC01" }),
+    page.getByRole("heading", { level: 1, name: "WT32-SC01 Plus" }),
   ).toBeFocused();
   await expect(page).toHaveTitle("Board - Xila board manager");
   await page.getByRole("link", { name: "Leave the demonstration" }).click();
@@ -42,7 +42,8 @@ test("an installation with the keyboard shows its steps and changes the board", 
   await page.goto("/#demonstration/applications");
   await page.getByRole("button", { name: "Install Weather" }).press("Enter");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("about 15 s")).toBeVisible();
+  await expect(dialog.getByText("Free storage necessary")).toBeVisible();
+  await expect(dialog.getByText(/duration/i)).toHaveCount(0);
   await dialog.getByRole("button", { name: "Install" }).press("Enter");
   await expect(
     dialog.getByRole("progressbar", { name: "Install Weather" }),

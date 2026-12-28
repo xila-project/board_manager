@@ -2,18 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { SIMULATED_CATALOG } from "../../src/board/simulated/catalog.ts";
-import { estimate, findFault } from "../../src/board/simulated/limits.ts";
+import {
+  findFault,
+  necessaryStorage,
+} from "../../src/board/simulated/limits.ts";
 
 const settings = { timeZone: "UTC", timeServer: "pool.ntp.org", network: "" };
 
-test("the estimate of an installation follows the size", () => {
+test("an installation needs storage for the archive and the application", () => {
   const [entry] = SIMULATED_CATALOG;
   assert.ok(entry);
-  assert.deepEqual(estimate({ ...entry, size: 105_472 }), {
-    storage: 210_944,
-    seconds: 18,
-  });
-  assert.equal(estimate({ ...entry, size: 1 }).seconds, 1);
+  assert.equal(necessaryStorage({ ...entry, size: 105_472 }), 210_944);
 });
 
 test("a wrong server or a network name that is too long is a fault", () => {

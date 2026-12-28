@@ -145,7 +145,7 @@ export function ApplicationsView({ state, board, open }: ViewProperties) {
               <CatalogItem
                 key={entry.name}
                 entry={entry}
-                necessary={board.estimate(entry).storage}
+                necessary={board.necessaryStorage(entry)}
                 free={free}
                 onInstall={() => open(installation(board, entry))}
               />

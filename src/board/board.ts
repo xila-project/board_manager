@@ -9,7 +9,7 @@ export interface Firmware {
 }
 
 export interface BoardDescription {
-  /** The identifier in the release files, such as `wt32-sc01`. */
+  /** The identifier in the release files, such as `wt32-sc01-plus`. */
   readonly identifier: string;
   readonly name: string;
   readonly chip: string;
@@ -68,14 +68,6 @@ export const RESTART_STEPS = ["end", "start"] as const;
 
 export const SETTINGS_STEPS = ["write", ...RESTART_STEPS] as const;
 
-/** What an installation needs. */
-export interface Estimate {
-  /** The necessary free bytes of the storage. */
-  readonly storage: number;
-  /** The seconds to send the files, or undefined without a known value. */
-  readonly seconds: number | undefined;
-}
-
 /** A setting that a board cannot use. */
 export type SettingsFault = "time-server" | "network";
 
@@ -107,7 +99,8 @@ export interface Board {
   describe(): Promise<BoardDescription>;
   /** The installed applications, in the order of their displayed names. */
   applications(): Promise<readonly Application[]>;
-  estimate(application: Application): Estimate;
+  /** The free bytes of the storage that an installation needs. */
+  necessaryStorage(application: Application): number;
   /** Installs an application, or replaces its installed version. */
   install(
     entry: CatalogEntry,

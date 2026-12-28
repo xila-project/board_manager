@@ -1,23 +1,11 @@
-import type {
-  Application,
-  Estimate,
-  Settings,
-  SettingsFault,
-} from "../board.ts";
-
-// The simulated board is behind a USB bridge at 115,200 baud. One exchange of
-// the console protocol holds 176 bytes and takes about 30 milliseconds. The
-// value is calculated.
-const EXCHANGE_BYTES = 176;
-const EXCHANGE_SECONDS = 0.03;
+import type { Application, Settings, SettingsFault } from "../board.ts";
 
 /**
- * What an installation needs. The archive and the installed application are on
- * the board at the same time.
+ * The free storage that an installation needs. The archive and the installed
+ * application are on the board at the same time.
  */
-export function estimate({ size }: Application): Estimate {
-  const seconds = Math.round((size / EXCHANGE_BYTES) * EXCHANGE_SECONDS);
-  return { storage: size * 2, seconds: Math.max(1, seconds) };
+export function necessaryStorage({ size }: Application): number {
+  return size * 2;
 }
 
 const HOST_PART = "[a-z0-9]([a-z0-9-]*[a-z0-9])?";

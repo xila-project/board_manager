@@ -27,11 +27,27 @@ function entry(name: string): CatalogEntry {
 const failsWith = (kind: string) => (error: unknown) =>
   error instanceof BoardError && error.kind === kind;
 
-test("a new board has three applications and two updates", async () => {
+test("the board is one with Wi-Fi, a time server and time zones", async () => {
+  // The WT32-SC01 has none of these settings in its image.
+  const { identifier, chip, storage } = await newBoard().describe();
+  assert.equal(identifier, "wt32-sc01-plus");
+  assert.equal(chip, "ESP32-S3");
+  assert.equal(storage.size, 4_063_232);
+});
+
+test("a new board has seven applications and two updates", async () => {
   const state = await readBoard(newBoard());
   assert.deepEqual(
     state.applications.map(({ displayName }) => displayName),
-    ["Calculator", "Clock", "Pixel Painter"],
+    [
+      "Calculator",
+      "Clock",
+      "Digits",
+      "Hardware Lab",
+      "Pixel Painter",
+      "Text Editor",
+      "Tile Merge",
+    ],
   );
   assert.deepEqual(
     availableUpdates(state, SIMULATED_CATALOG).map(({ entry }) => entry.name),
@@ -65,7 +81,7 @@ test("an update replaces the installed version", async () => {
   const board = newBoard();
   await board.install(entry("dev.xila.calculator"), ignore);
   const state = await readBoard(board);
-  assert.equal(state.applications.length, 3);
+  assert.equal(state.applications.length, 7);
   assert.equal(availableUpdates(state, SIMULATED_CATALOG).length, 1);
 });
 
@@ -73,7 +89,7 @@ test("an application without sufficient storage is refused before the transfer",
   const board = newBoard();
   const story = entry("dev.xila.story-writer");
   assert.ok(
-    board.estimate(story).storage > freeStorage(await board.describe()),
+    board.necessaryStorage(story) > freeStorage(await board.describe()),
   );
   let started = false;
   await assert.rejects(
@@ -113,5 +129,5 @@ test("the search needs each word and leaves out installed applications", async (
     searchCatalog(state, SIMULATED_CATALOG, search).map(({ name }) => name);
   assert.deepEqual(names(" SNAKE game "), ["dev.xila.serpent"]);
   assert.deepEqual(names("clock"), []);
-  assert.equal(names("").length, SIMULATED_CATALOG.length - 3);
+  assert.equal(names("").length, SIMULATED_CATALOG.length - 7);
 });

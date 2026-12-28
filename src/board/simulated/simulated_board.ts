@@ -12,7 +12,7 @@ import {
   type Progress,
   type Settings,
 } from "../board.ts";
-import { estimate, findFault } from "./limits.ts";
+import { findFault, necessaryStorage } from "./limits.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
 
 /** Waits for a number of milliseconds. The tests give a function that does not wait. */
@@ -26,9 +26,11 @@ const wait: Wait = (milliseconds) =>
 const PARTS = 5;
 const PART_MILLISECONDS = 110;
 
-// The storage of the WT32-SC01 (its layout.toml in xila-project/platforms).
-const STORAGE_SIZE = 832 * 1024;
-const OTHER_FILES = 74_000;
+// The storage of the WT32-SC01 Plus (its layout.toml in xila-project/platforms).
+const STORAGE_SIZE = 4_063_232;
+// The files of the system in the image of the release, and 1.9 MB of files of
+// the user. The remaining storage is too small for the largest application.
+const OTHER_FILES = 460_000 + 1_900_000;
 
 const current = (name: string): CatalogEntry => {
   const entry = SIMULATED_CATALOG.find((candidate) => candidate.name === name);
@@ -37,8 +39,10 @@ const current = (name: string): CatalogEntry => {
 };
 
 /**
- * A WT32-SC01 that exists only in the memory of the page. It uses no serial
- * port and no network, and a new visit starts it again.
+ * A WT32-SC01 Plus that exists only in the memory of the page. It uses no
+ * serial port and no network, and a new visit starts it again. It has only the
+ * functions of the released image of this board, which has Wi-Fi, a time server
+ * and the names of the time zones.
  */
 export class SimulatedBoard implements Board {
   readonly #wait: Wait;
@@ -46,10 +50,14 @@ export class SimulatedBoard implements Board {
     [
       previousVersion("dev.xila.calculator"),
       current("dev.xila.clock"),
+      current("dev.xila.digits"),
+      current("dev.xila.hardware-lab"),
       previousVersion("dev.xila.pixel-painter"),
+      current("dev.xila.text-editor"),
+      current("dev.xila.tile-merge"),
     ].map((entry) => [entry.name, entry]),
   );
-  readonly estimate = estimate;
+  readonly necessaryStorage = necessaryStorage;
   readonly checkSettings = findFault;
   #settings: Settings = {
     timeZone: "Europe/Paris",
@@ -66,11 +74,11 @@ export class SimulatedBoard implements Board {
     let applications = 0;
     for (const { size } of this.#installed.values()) applications += size;
     return Promise.resolve({
-      identifier: "wt32-sc01",
-      name: "WT32-SC01",
-      chip: "ESP32",
-      connection: "bridge",
-      firmware: { version: "0.1.0", date: "2026-12-22", commit: "55a8ca2d63" },
+      identifier: "wt32-sc01-plus",
+      name: "WT32-SC01 Plus",
+      chip: "ESP32-S3",
+      connection: "native",
+      firmware: { version: "0.1.0", date: "2026-12-28", commit: "1fca2bf7b8" },
       storage: { size: STORAGE_SIZE, applications, other: OTHER_FILES },
     });
   }
@@ -88,7 +96,7 @@ export class SimulatedBoard implements Board {
     progress: Progress<(typeof INSTALLATION_STEPS)[number]>,
   ): Promise<void> {
     return this.#operate(async () => {
-      if (this.estimate(entry).storage > freeStorage(await this.describe()))
+      if (this.necessaryStorage(entry) > freeStorage(await this.describe()))
         throw new BoardError("storage-full");
       await this.#simulate(INSTALLATION_STEPS, progress);
       this.#installed.set(entry.name, entry);
