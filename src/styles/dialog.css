@@ -45,7 +45,6 @@ progress::-webkit-progress-bar {
 
 progress::-webkit-progress-value {
   background: var(--xila-signal);
-  transition: width var(--xila-duration) linear;
 }
 
 progress::-moz-progress-bar {

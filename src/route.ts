@@ -21,3 +21,23 @@ export function readRoute(fragment: string, mode: Mode): Route {
     view: VIEWS.find((view) => view === name) ?? VIEWS[0],
   };
 }
+
+let held: string | undefined;
+
+/**
+ * Keeps the view until the returned function is called. The Back button must not
+ * hide an operation that changes a board.
+ */
+export function holdView(): () => void {
+  held = location.href;
+  return () => {
+    held = undefined;
+  };
+}
+
+/** Restores the address of a view that must stay. Returns false without such a view. */
+export function restoreView(): boolean {
+  if (held === undefined) return false;
+  history.pushState(null, "", held);
+  return true;
+}

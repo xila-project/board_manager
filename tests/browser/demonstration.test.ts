@@ -27,7 +27,9 @@ test("the windows of an operation are accessible", async ({ page }) => {
   await page.goto("/#demonstration/applications");
   for (const name of ["Install Weather", "Remove Clock"]) {
     await page.getByRole("button", { name }).click();
-    await expect(page.getByRole("dialog", { name: `${name}?` })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: `${name}?` });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription(/\S/);
     await checkView(page);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -52,10 +54,13 @@ test("an installation with the keyboard shows its steps and changes the board", 
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dialog.getByText("Send the files to the board")).toBeVisible();
-  await expect(page.getByRole("status")).toContainText([
-    "",
+  // A screen reader hears the name of each step.
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Install the application",
+  );
+  await expect(page.locator(".notice")).toHaveText(
     "Weather 0.7.0 is installed.",
-  ]);
+  );
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(
@@ -66,6 +71,25 @@ test("an installation with the keyboard shows its steps and changes the board", 
     page.getByRole("img", { name: /^Screen of the simulated board:.*Weather/ }),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the Back button does not hide an operation that runs", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.goto("/#demonstration/settings");
+  await page.getByRole("link", { name: "Applications", exact: true }).click();
+  await page.getByRole("button", { name: "Remove Clock" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Remove Clock" }).click();
+  await page.goBack();
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+  await expect(page).toHaveURL(/#demonstration\/applications$/);
+  await expect(page.locator(".notice")).toHaveText("Clock is removed.");
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Settings" }),
+  ).toBeVisible();
 });
 
 test("an application without sufficient storage has no button", async ({
@@ -107,7 +131,7 @@ test("the settings show a fault, and a saved change stays", async ({
   await server.fill("time.example");
   await save.click();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("status")).toHaveText(/new settings/);
+  await expect(page.locator(".notice")).toHaveText(/new settings/);
   await expect(save).toHaveCount(0);
   await page.getByRole("link", { name: "Board", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { BoardError } from "../board/board.ts";
 import { english as text } from "../locales/english.ts";
+import { holdView } from "../route.ts";
 
 /** An action on a board, with the texts that a person reads before it starts. */
 export interface Operation {
@@ -96,6 +97,7 @@ export function OperationDialog({
     // The button that had the focus does not exist during the operation.
     dialog.current?.focus();
     running.current = true;
+    const release = holdView();
     try {
       await operation.run((step, completed) =>
         setState({ name: "work", step: steps.indexOf(step), completed }),
@@ -106,6 +108,8 @@ export function OperationDialog({
     } catch (error) {
       running.current = false;
       setState({ name: "failure", message: messageOf(error) });
+    } finally {
+      release();
     }
   };
 
@@ -114,6 +118,7 @@ export function OperationDialog({
       ref={dialog}
       tabIndex={-1}
       aria-labelledby="operation-title"
+      aria-describedby="operation-content"
       closedby={state.name === "work" ? "none" : "closerequest"}
       onClose={() => {
         // A browser without closedby closes the dialog on a second Escape.
@@ -121,6 +126,10 @@ export function OperationDialog({
         else onClose();
       }}
     >
+      {/* Only the name of the step: a percentage would interrupt all the time. */}
+      <p class="visually-hidden" role="status">
+        {state.name === "work" && Object.values(operation.steps)[state.step]}
+      </p>
       <div class="stack">
         <h2 id="operation-title">
           {state.name === "question" ? operation.question : operation.title}
@@ -138,7 +147,9 @@ export function OperationDialog({
                 {state.message}
               </p>
             ) : (
-              operation.content
+              <div id="operation-content" class="stack">
+                {operation.content}
+              </div>
             )}
             <div class="row">
               <button

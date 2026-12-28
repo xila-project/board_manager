@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Page } from "./components/frame.tsx";
 import type { Mode } from "./environment.ts";
 import { english as text } from "./locales/english.ts";
-import { readRoute } from "./route.ts";
+import { readRoute, restoreView } from "./route.ts";
 import { Demonstration } from "./views/demonstration.tsx";
 import { StartView } from "./views/start.tsx";
 
@@ -12,7 +12,9 @@ function Application({ mode }: { mode: Mode }) {
   const [route, setRoute] = useState(() => readRoute(location.hash, mode));
 
   useEffect(() => {
-    const change = () => setRoute(readRoute(location.hash, mode));
+    const change = () => {
+      if (!restoreView()) setRoute(readRoute(location.hash, mode));
+    };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
   }, [mode]);
