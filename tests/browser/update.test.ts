@@ -34,6 +34,9 @@ test("an update writes the firmware on a board with the same partition table", a
     /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
   );
   await expect(dialog).toContainText("open Settings, then About");
+  await expect(dialog).toContainText(
+    "newer than the build of 28 December 2026, the update replaces it with this older build.",
+  );
   const button = dialog.getByRole("button", { name: "Update the firmware" });
   // The page cannot see the build of the board, so the user must confirm it.
   await expect(button).toBeDisabled();

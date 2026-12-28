@@ -109,6 +109,7 @@ function writing(
             screen={board.screen ?? false}
           />
         )}
+        {isUpdate && <p>{text.update.older(formatDay(BUILD.date))}</p>}
         <Facts
           rows={[
             ...effects(board, variant),
