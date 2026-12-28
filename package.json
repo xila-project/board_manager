@@ -20,7 +20,7 @@
     "check:size": "node scripts/check_size.ts"
   },
   "dependencies": {
-    "nanoflash": "0.4.0",
+    "nanoflash": "0.4.1",
     "preact": "11.3.0"
   },
   "devDependencies": {
