@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { BoardError } from "../board/board.ts";
 import { english as text } from "../locales/english.ts";
 import { holdView } from "../route.ts";
+import { Log } from "./log.tsx";
 
 /** An action on a board, with the texts that a person reads before it starts. */
 export interface Operation {
@@ -28,11 +29,13 @@ export interface Operation {
   readonly done: string;
   /**
    * Does the action, in the other way if a failure offered it and the user
-   * selected it. A result is a step that only the user can do.
+   * selected it. A result is a step that only the user can do. `log` adds a line
+   * for a report of a problem.
    */
   run(
     progress: (step: string, completed: number) => void,
     isOtherWay: boolean,
+    log: (line: string) => void,
   ): Promise<UserStep | undefined>;
 }
 
@@ -202,6 +205,7 @@ export function OperationDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const running = useRef(false);
   const [state, setState] = useState<State>({ name: "question" });
+  const [lines, setLines] = useState<readonly string[]>([]);
   const afterwards = useRef<() => void>(undefined);
   const [named, setNamed] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -238,6 +242,7 @@ export function OperationDialog({
         (step, completed) =>
           setState({ name: "work", step: steps.indexOf(step), completed }),
         way !== undefined,
+        (line) => setLines((lines) => [...lines, line]),
       );
       running.current = false;
       if (next !== undefined) {
@@ -373,6 +378,7 @@ export function OperationDialog({
             </div>
           </form>
         )}
+        <Log lines={lines} />
       </div>
     </dialog>
   );

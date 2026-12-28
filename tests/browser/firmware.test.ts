@@ -10,7 +10,7 @@ import {
   type Session,
 } from "./false_serial.ts";
 import { BOARDS } from "../../src/firmware/boards.ts";
-import { manifestAddress } from "../../src/firmware/release.ts";
+import { manifestAddress, RELEASE } from "../../src/firmware/release.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
   FILES,
@@ -77,6 +77,22 @@ test("an installation needs the name of the board, then writes each file", async
     }),
   ).toBeFocused();
   await expect(page.getByText("Press its reset button")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start Xila" })).toHaveAttribute(
+    "href",
+    "https://www.xila.dev/board-flasher/#start-xila",
+  );
+  await expect(page.locator("details")).not.toHaveAttribute("open");
+  await page.getByText("Log", { exact: true }).click();
+  const log = await page.getByRole("group", { name: "Log" }).innerText();
+  expect(log.replace(/^[\d.]+ s: /gm, "").split("\n")).toEqual([
+    `Install, WT32-SC01 Plus, ${RELEASE.tag}`,
+    "Read the files",
+    "Connect to the board",
+    "Erase the board and write the files",
+    "Compare the content of the board",
+    "Restart the board",
+    expect.stringMatching(/^esp32-s3, \d+ bytes of flash memory$/),
+  ]);
   await checkView(page);
   await expect(dialog).toHaveCount(0);
   expect(await remainingEvents(page)).toEqual([0]);
@@ -123,6 +139,13 @@ test("a failure tells whether the board changed", async ({ page }) => {
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(alert).toContainText("The connection to the board stopped.");
   await expect(alert).toContainText("possibly does not start");
+  // The log has both attempts, and the text of the library for each failure.
+  const log = dialog.getByRole("group", { name: "Log" });
+  await expect(log).toBeHidden();
+  await dialog.getByText("Log", { exact: true }).click();
+  expect((await log.innerText()).match(/s: Install, /g)).toHaveLength(2);
+  await expect(log).toContainText(/s: no port was chosen/);
+  await expect(log).toContainText("the device disconnected while writing");
   await expect(
     dialog.getByRole("button", { name: "Show all ports" }),
   ).toHaveCount(0);
@@ -307,9 +330,14 @@ test("only a board with a microSD card keeps the files on a card", async ({
   await expect(
     page.getByText("a card that a build from before 28 December 2026 wrote"),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "1fca2bf7b8" })).toHaveAttribute(
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  await expect(link(RELEASE.tag)).toHaveAttribute(
     "href",
-    /platforms\/releases\/tag\/development-/,
+    `https://github.com/xila-project/platforms/releases/tag/${RELEASE.tag}`,
+  );
+  await expect(link("1fca2bf7b8")).toHaveAttribute(
+    "href",
+    "https://github.com/xila-project/platforms/commit/1fca2bf7b8",
   );
   await page.getByRole("radio", { name: "WT32-SC01 ESP32" }).check();
   await expect(card).toHaveCount(0);

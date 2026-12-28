@@ -70,6 +70,7 @@ test("an update writes the firmware on a board with the same partition table", a
     "https://www.xila.dev/how-to/install-on-a-board/#xila-does-not-start-after-an-update",
   );
   await expect(page.getByText("Create the first account")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start Xila" })).toHaveCount(0);
   await checkView(page);
   // Each event happened, and the page sent no other command.
   expect(await remainingEvents(page)).toEqual([0]);

@@ -82,6 +82,26 @@ progress::-moz-progress-bar {
   font-weight: 500;
 }
 
+.log {
+  margin-top: 1rem;
+}
+
+.log summary {
+  /* The smallest target for a finger. */
+  padding-block: 0.625rem;
+  cursor: pointer;
+}
+
+.log pre {
+  max-height: 12rem;
+  margin: 0;
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .notice p {
   position: fixed;
   inset-block-end: 1.25rem;
