@@ -120,6 +120,29 @@ test("a release is described with the size and the digest of each file", async (
   );
 });
 
+test("a release can name its storage format", async () => {
+  const describe = (text: string) => {
+    const content = files();
+    const facts = encode(text);
+    const sums = new TextDecoder().decode(content.get("SHA256SUMS"));
+    content.set("release.json", facts);
+    content.set(
+      "SHA256SUMS",
+      encode(`${sums}${sha256(facts)}  release.json\n`),
+    );
+    return describeFiles(content);
+  };
+  const { storageFormat } = await describe('{"storage-format": 3, "new": {}}');
+  assert.equal(storageFormat, 3);
+  assert.ok(!("storageFormat" in (await describeFiles(files()))));
+  for (const wrong of [
+    "{}",
+    '{"storage-format": "1"}',
+    '{"storage-format": 0}',
+  ])
+    await assert.rejects(describe(wrong), /no storage format/);
+});
+
 test("a file with another digest than the sums or the manifest is refused", async () => {
   const changed = files().set("example-layout.toml", encode("other"));
   await assert.rejects(describeFiles(changed), /example-layout.toml/);

@@ -166,6 +166,13 @@ for (const [board, file, vendors] of [
     await expect(alert.locator(".error")).toHaveText(
       "No port is selected. Nothing is changed on the board.",
     );
+    // The choice stays until the window closes.
+    await expect(all).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(async () => (await portRequests(page)).at(2)).toEqual([]);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Erase and install" }).click();
+    await install(dialog, board);
     await expect(all).toBeVisible();
   });
 

@@ -1,3 +1,4 @@
+import { loadConsole } from "#console_module";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
@@ -31,11 +32,21 @@ import {
   InstallationError,
   Installer,
 } from "../serial/installer.ts";
+import { createStorageCheck } from "../serial/storage_format.ts";
 import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
 const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RELEASE.tag}`;
+
+/**
+ * Compares the storage format of a board with the release. Missing without the
+ * browser module, and for a release that does not name its format.
+ */
+const storageCheck =
+  loadConsole &&
+  RELEASE.storageFormat !== undefined &&
+  createStorageCheck(loadConsole, RELEASE.storageFormat);
 
 /** Asks before the page closes: an interrupted write leaves a board that does not start. */
 const keepOpen = (event: Event) => event.preventDefault();
@@ -48,12 +59,15 @@ function errorOf(
   onInstall: () => void,
 ) {
   if (!(error instanceof InstallationError)) return error;
-  if (error.kind === "wrong-partition-table")
-    return new OperationError(`${text.update.otherTable} ${text.unwritten}`, {
+  const refusal = text.update.refusals[error.kind];
+  if (refusal)
+    return new OperationError(`${refusal.cause} ${text.unwritten}`, {
       alternative: {
-        message: [text.update.wayOut, text.update.copy[board.identifier]].join(
-          " ",
-        ),
+        message: [
+          refusal.wayOut,
+          text.update.erase,
+          text.update.copy[board.identifier],
+        ].join(" "),
         action: text.install.action,
         dangerous: true,
         open: onInstall,
@@ -63,10 +77,11 @@ function errorOf(
   const effect = error.written ? text[variant].written : text.unwritten;
   if (error.kind !== "no-port-chosen")
     return new OperationError(`${cause} ${effect}`, { detail: error.message });
-  return new OperationError(
-    [cause, ...(allPorts ? [] : [text.allPorts.reason]), effect].join(" "),
-    { otherWay: text.allPorts },
-  );
+  return allPorts
+    ? new OperationError(`${cause} ${effect}`)
+    : new OperationError(`${cause} ${text.allPorts.reason} ${effect}`, {
+        otherWay: text.allPorts,
+      });
 }
 
 /** When an update is wrong for the board. The page cannot see this. */
@@ -98,12 +113,21 @@ function writing(
 ): Operation {
   const words = text[variant];
   const isUpdate = variant === "update";
+  const storage = isUpdate && storageCheck;
+  const { storageSince, screen = false } = board;
+  /** The question about the build date, if the board needs it. */
+  const storageQuestion = storageSince && {
+    message: <StorageQuestion since={storageSince} screen={screen} />,
+    condition: text.update.condition(formatDay(storageSince)),
+  };
+  const asksFirst = isUpdate && !storage && storageQuestion;
   const installer = new Installer(
     manifestAddress(board, variant),
     downloadSize(board, variant),
     {
       bridges: board.bridges ?? USUAL_BRIDGES,
       ...(isUpdate && { expectedTable: expectedTable(board) }),
+      ...(storage && { storage }),
     },
   );
   // An error shows when the user starts the operation.
@@ -113,12 +137,7 @@ function writing(
     title: words.working(board.name),
     content: (
       <div class={isUpdate ? "stack" : "warning stack"}>
-        {isUpdate && board.storageSince && (
-          <StorageQuestion
-            since={board.storageSince}
-            screen={board.screen ?? false}
-          />
-        )}
+        {asksFirst && asksFirst.message}
         {isUpdate && <p>{text.update.older(formatDay(BUILD.date))}</p>}
         <Facts
           rows={[
@@ -134,15 +153,12 @@ function writing(
     ),
     action: words.action,
     ...(isUpdate
-      ? board.storageSince && {
-          condition: text.update.condition(formatDay(board.storageSince)),
-        }
+      ? asksFirst && { condition: asksFirst.condition }
       : { dangerous: true, confirmation: board.name }),
     steps: Object.fromEntries(
-      INSTALLATION_STEPS.map((step) => [
-        step,
-        { ...text.steps, ...words }[step],
-      ]),
+      INSTALLATION_STEPS.filter((step) => step !== "storage" || storage).map(
+        (step) => [step, { ...text.steps, ...words }[step]],
+      ),
     ),
     note: text.note,
     done: words.done(board.name),
@@ -151,8 +167,22 @@ function writing(
       onChange(undefined);
       addEventListener("beforeunload", keepOpen);
       try {
-        const result = await installer.install(progress, { allPorts });
-        if (result.name === "bootloader") return text.bootloader;
+        let result = await installer.install(progress, { allPorts });
+        if (result.name === "unknown-storage") {
+          if (storageQuestion)
+            return {
+              ...storageQuestion,
+              message: (
+                <>
+                  <p>{text.update.unknownStorage}</p>
+                  {storageQuestion.message}
+                </>
+              ),
+              action: words.action,
+            };
+          result = await installer.install(progress);
+        }
+        if (result.name !== "done") return text.bootloader;
         onChange({ ...result, board, variant });
         return undefined;
       } catch (error) {

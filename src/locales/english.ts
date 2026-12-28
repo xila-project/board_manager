@@ -136,6 +136,7 @@ export const english = {
     select:
       "Select your board to see what an update and an installation change.",
     steps: {
+      storage: "Ask the board for its storage format. This can take 30 seconds",
       download: "Read the files",
       verification: "Compare the content of the board",
       restart: "Restart the board",
@@ -196,10 +197,23 @@ export const english = {
       } as Note,
       written:
         "The board possibly does not start before an update is complete. Your files are not changed.",
-      otherTable:
-        "This board has another partition table than the new Xila needs, so the page stopped.",
-      wayOut:
-        "Check that you selected the correct board. Another table is usual for a board without Xila, or with an older Xila. To use the new Xila, erase the board and install it. This erases your data.",
+      refusals: {
+        "wrong-partition-table": {
+          cause:
+            "This board has another partition table than the new Xila needs, so the page stopped.",
+          wayOut:
+            "Check that you selected the correct board. Another table is usual for a board without Xila, or with an older Xila.",
+        },
+        "other-storage-format": {
+          cause:
+            "The new Xila cannot read the storage of this board, so the page stopped.",
+          wayOut: "You can keep the Xila on your board.",
+        },
+      } as Partial<Record<string, { cause: string; wayOut: string }>>,
+      erase:
+        "To use the new Xila, erase the board and install it. This erases your data.",
+      unknownStorage:
+        "The board did not say which storage format it has. Nothing is changed yet.",
       copy: {
         "wt32-sc01-plus":
           "To keep your files, close this window and copy the complete flash memory first. The installation part of this page has the link.",

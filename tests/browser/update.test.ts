@@ -135,7 +135,11 @@ test("a board with another partition table stays as it is", async ({
 test("an update shows all ports only when the user asks for them", async ({
   page,
 }) => {
-  const dialog = await openUpdate(page, [null, updateSession(EQUAL)]);
+  const dialog = await openUpdate(page, [
+    null,
+    { ...updateSession(EQUAL), busy: true },
+    updateSession(EQUAL),
+  ]);
   await expect(dialog).not.toContainText("now shows all ports");
   await update(dialog);
   await expect(dialog.getByRole("alert")).toContainText(
@@ -148,9 +152,15 @@ test("an update shows all ports only when the user asks for them", async ({
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
   await checkView(page);
   await update(dialog);
+  // Another failure keeps all ports, and the question comes again.
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog).toContainText("The browser now shows all ports.");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await update(dialog);
   await expect(page.getByRole("heading", { name: "is updated" })).toBeFocused();
   expect(await portRequests(page)).toEqual([
     [{ usbVendorId: 0x303a, usbProductId: 0x1001 }],
+    [],
     [],
   ]);
 });

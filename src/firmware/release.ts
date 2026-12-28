@@ -30,6 +30,11 @@ export interface UpdateDescription {
 export interface Release {
   readonly repository: string;
   readonly tag: string;
+  /**
+   * The format of the storage that this firmware reads and writes. Missing if
+   * the release does not name it.
+   */
+  readonly storageFormat?: number;
   /** The files for a new installation of each board. */
   readonly boards: Readonly<Record<string, readonly ReleaseFile[]>>;
   /** The updates that keep the data. A board without a partition table has none. */

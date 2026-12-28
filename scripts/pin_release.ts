@@ -9,7 +9,7 @@ import { describeRelease, selectSource } from "./release_files.ts";
 const [tag] = process.argv.slice(2);
 if (tag === undefined) throw new Error("give the tag of a release");
 readTag(tag);
-const { repository } = RELEASE;
+const { repository, storageFormat } = RELEASE;
 const release = await describeRelease(
   repository,
   tag,
@@ -24,5 +24,5 @@ console.log(`${tag}: ${BOARDS.length} boards`);
 for (const { name, storageSince } of BOARDS)
   if (storageSince) console.log(`${name}: storage since ${storageSince}`);
 console.log(
-  "Compare the storage format with the earlier release (record 0009).",
+  `Storage format: ${release.storageFormat ?? "unknown"}, before: ${storageFormat ?? "unknown"}. If it is different or unknown, look at storageSince (record 0009).`,
 );

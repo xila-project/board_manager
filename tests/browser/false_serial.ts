@@ -211,7 +211,10 @@ function playSessions(sessions: readonly (Session | null)[]): void {
         granted.filter((entry) => entry.isPresent()).map(({ port }) => port),
       ),
   });
-  Object.defineProperty(navigator, "serial", { value: serial });
+  Object.defineProperty(navigator, "serial", {
+    value: serial,
+    configurable: true,
+  });
   Object.assign(window, {
     remaining: () => granted.map((entry) => entry.remaining()),
     portRequests: requests,

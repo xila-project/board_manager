@@ -38,8 +38,10 @@ export interface Operation {
 
 /** An action of the user in the middle of an operation, which then runs again. */
 export interface UserStep {
-  readonly message: string;
+  readonly message: ComponentChildren;
   readonly action: string;
+  /** As the condition of an operation, when only the operation shows its need. */
+  readonly condition?: string;
 }
 
 /** A failure with its texts for the user. */
@@ -87,7 +89,7 @@ export interface Alternative {
 }
 
 type State =
-  | { readonly name: "question"; readonly otherWay?: OtherWay }
+  | { readonly name: "question" }
   | { readonly name: "work"; readonly step: number; readonly completed: number }
   | ({ readonly name: "user" } & UserStep)
   | ({ readonly name: "failure" } & Failure);
@@ -201,9 +203,17 @@ export function OperationDialog({
   const running = useRef(false);
   const [state, setState] = useState<State>({ name: "question" });
   const afterwards = useRef<() => void>(undefined);
-  const [named, setNamed] = useState(operation.confirmation === undefined);
-  const [accepted, setAccepted] = useState(operation.condition === undefined);
-  const confirmed = named && accepted;
+  const [named, setNamed] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  /** The other way of an earlier failure. It stays until the window closes. */
+  const [chosenWay, setChosenWay] = useState<OtherWay>();
+  const { confirmation, condition } =
+    state.name === "question"
+      ? operation
+      : { confirmation: undefined, ...(state.name === "user" ? state : {}) };
+  const confirmed =
+    (named || confirmation === undefined) &&
+    (accepted || condition === undefined);
 
   /** The check box would have the focus, and a small screen shows it first. */
   const showStart = () => {
@@ -216,7 +226,7 @@ export function OperationDialog({
     if (operation.condition !== undefined) showStart();
   }, []);
 
-  const start = async (isOtherWay = false) => {
+  const start = async (way = chosenWay) => {
     const steps = Object.keys(operation.steps);
     setState({ name: "work", step: 0, completed: 0 });
     // The button that had the focus does not exist during the operation.
@@ -227,11 +237,13 @@ export function OperationDialog({
       const next = await operation.run(
         (step, completed) =>
           setState({ name: "work", step: steps.indexOf(step), completed }),
-        isOtherWay,
+        way !== undefined,
       );
       running.current = false;
       if (next !== undefined) {
+        setAccepted(false);
         setState({ name: "user", ...next });
+        if (next.condition !== undefined) showStart();
         return;
       }
       onDone();
@@ -245,12 +257,12 @@ export function OperationDialog({
     }
   };
 
-  const startAgain = (otherWay?: OtherWay) => {
-    if (operation.condition === undefined)
-      return void start(otherWay !== undefined);
+  const startAgain = (way = chosenWay) => {
+    setChosenWay(way);
+    if (operation.condition === undefined) return void start(way);
     // The user can connect another board now.
     setAccepted(false);
-    setState({ name: "question", ...(otherWay && { otherWay }) });
+    setState({ name: "question" });
     showStart();
   };
 
@@ -307,10 +319,7 @@ export function OperationDialog({
                 afterwards.current = () => alternative.open();
                 dialog.current?.close();
               } else if (state.name === "failure") startAgain();
-              else if (confirmed)
-                void start(
-                  state.name === "question" && Boolean(state.otherWay),
-                );
+              else if (confirmed) void start();
             }}
           >
             {state.name === "failure" && (
@@ -320,26 +329,22 @@ export function OperationDialog({
                 {alternative && <p>{alternative.message}</p>}
               </div>
             )}
-            {state.name === "user" && <p role="alert">{state.message}</p>}
+            {state.name === "user" && (
+              <div class="stack" role="alert">
+                {state.message}
+              </div>
+            )}
             {state.name === "question" && (
-              <>
-                <div id="operation-content" class="stack">
-                  {operation.content}
-                  {state.otherWay && <p>{state.otherWay.note}</p>}
-                </div>
-                {operation.condition && (
-                  <Condition
-                    value={operation.condition}
-                    onChange={setAccepted}
-                  />
-                )}
-                {operation.confirmation && (
-                  <Confirmation
-                    value={operation.confirmation}
-                    onChange={setNamed}
-                  />
-                )}
-              </>
+              <div id="operation-content" class="stack">
+                {operation.content}
+                {chosenWay && <p>{chosenWay.note}</p>}
+              </div>
+            )}
+            {condition && (
+              <Condition value={condition} onChange={setAccepted} />
+            )}
+            {confirmation && (
+              <Confirmation value={confirmation} onChange={setNamed} />
             )}
             <div class="row">
               <button

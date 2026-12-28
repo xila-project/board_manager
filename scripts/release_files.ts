@@ -20,6 +20,8 @@ import { readLayout, type Layout } from "./layout.ts";
 export type Source = (name: string) => Promise<Uint8Array>;
 
 const SUMS = "SHA256SUMS";
+/** The facts of a release that are valid for all boards. */
+const FACTS = "release.json";
 const FILE_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 // The largest file of a release, the firmware or the storage of a board with
@@ -199,6 +201,16 @@ export function describeUpdate(
   return { image: firmware.path, partitionTable: { offset, rows } };
 }
 
+/** Reads the only fact that the page uses. Later releases can have others. */
+function readStorageFormat(text: string): number {
+  const format = (JSON.parse(text) as { "storage-format"?: unknown })[
+    "storage-format"
+  ];
+  if (typeof format !== "number" || !Number.isSafeInteger(format) || format < 1)
+    throw new Error(`${FACTS} has no storage format`);
+  return format;
+}
+
 /** Describes a release: the size and the digest of each file that the page needs. */
 export async function describeRelease(
   repository: string,
@@ -258,7 +270,17 @@ export async function describeRelease(
     if (description)
       updates[board.identifier] = { manifest: update.file, ...description };
   }
-  return { repository, tag, boards: entries, updates };
+  // A release from before this file does not name its storage format.
+  const facts = sums.has(FACTS) && (await read(FACTS));
+  return {
+    repository,
+    tag,
+    ...(facts && {
+      storageFormat: readStorageFormat(text.decode(facts.bytes)),
+    }),
+    boards: entries,
+    updates,
+  };
 }
 
 type Content = Pick<ReleaseFile, "size" | "sha256">;
