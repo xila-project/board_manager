@@ -55,6 +55,8 @@ export class OperationError extends Error {
 
 /** Another operation. It asks its own question before it starts. */
 export interface Alternative {
+  /** Why, and what it changes. */
+  readonly message: string;
   readonly action: string;
   readonly dangerous: boolean;
   open(): void;
@@ -274,6 +276,7 @@ export function OperationDialog({
               <div class="stack" role="alert">
                 <p class="error">{state.message}</p>
                 {state.detail && <p class="mono dim">{state.detail}</p>}
+                {alternative && <p>{alternative.message}</p>}
               </div>
             )}
             {state.name === "user" && <p role="alert">{state.message}</p>}

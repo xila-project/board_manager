@@ -31,14 +31,13 @@ test("an update writes the firmware on a board with the same partition table", a
   const errors = collectErrors(page);
   const dialog = await openUpdate(page, [updateSession(EQUAL)]);
   await expect(dialog).toHaveAccessibleDescription(
-    /Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
+    /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
   );
   await expect(dialog).toContainText("open Settings, then About");
   const button = dialog.getByRole("button", { name: "Update the firmware" });
   // The page cannot see the build of the board, so the user must confirm it.
   await expect(button).toBeDisabled();
   await checkView(page);
-  await expect(dialog).toContainText("if you do not know it, do not update");
   const condition = dialog.getByRole("checkbox", {
     name: "The build date of my board is 28 December 2026 or later.",
   });
@@ -54,7 +53,11 @@ test("an update writes the firmware on a board with the same partition table", a
     }),
   ).toBeFocused();
   await expect(page.getByText("Sign in with your account.")).toBeVisible();
-  await expect(page.getByText("If Xila does not start")).toBeVisible();
+  // "Install" on this page would erase the files that the user wants to keep.
+  await expect(page.getByText("Do not use Erase and install")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Installation guide", exact: true }),
+  ).toHaveAttribute("href", "https://www.xila.dev/how-to/install-on-a-board/");
   await expect(page.getByText("Create the first account")).toHaveCount(0);
   await checkView(page);
   // Each event happened, and the page sent no other command.
@@ -66,7 +69,20 @@ test("a telephone shows the start of the question", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   const dialog = await openUpdate(page, []);
   await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByText("do not update.")).toBeInViewport({ ratio: 1 });
   await expect(dialog).toBeFocused();
+});
+
+test("a board without a screen gets the date from its release", async ({
+  page,
+}) => {
+  const board = "ESP32 generic board";
+  const dialog = await openQuestion(page, board, [], {}, "Update the firmware");
+  await expect(dialog).toContainText(
+    /the name of the release, for example development-[\d-]{10}-\w+\./,
+  );
+  await expect(dialog).not.toContainText("open Settings");
+  await checkView(page);
 });
 
 test("a board with another partition table stays as it is", async ({
@@ -79,7 +95,9 @@ test("a board with another partition table stays as it is", async ({
   await update(dialog);
   const alert = dialog.getByRole("alert");
   await expect(alert).toContainText("another partition table");
-  await expect(alert).toContainText("Nothing is changed on the board.");
+  await expect(alert.locator(".error")).toHaveText(
+    /so the page stopped\. Nothing is changed on the board\.$/,
+  );
   await expect(alert).toContainText("you selected the correct board");
   await expect(alert).toContainText("This erases your data.");
   await expect(alert).toContainText("copy the complete flash memory first");

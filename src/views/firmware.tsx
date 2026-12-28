@@ -21,7 +21,7 @@ import {
   type Variant,
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
-import { english, type Note } from "../locales/english.ts";
+import { english, GUIDE, type Note } from "../locales/english.ts";
 import {
   INSTALLATION_STEPS,
   InstallationError,
@@ -45,14 +45,16 @@ function errorOf(
   if (!(error instanceof InstallationError)) return error;
   if (error.kind === "wrong-partition-table")
     return new OperationError(
-      [
-        text.update.otherTable,
-        text.unwritten,
-        text.update.wayOut,
-        text.update.copy[board.identifier],
-      ].join(" "),
+      `${text.update.otherTable} ${text.unwritten}`,
       undefined,
-      { action: text.install.action, dangerous: true, open: onInstall },
+      {
+        message: [text.update.wayOut, text.update.copy[board.identifier]].join(
+          " ",
+        ),
+        action: text.install.action,
+        dangerous: true,
+        open: onInstall,
+      },
     );
   const cause = text.errors[error.kind] ?? text.errors.unknown;
   const effect = error.written ? text[variant].written : text.unwritten;
@@ -60,20 +62,22 @@ function errorOf(
   return new OperationError(`${cause} ${effect}`, detail);
 }
 
-/** What the user reads before an update. */
-function UpdateQuestion({ storageSince, screen }: SupportedBoard) {
+/** When an update is wrong for the board. The page cannot see this. */
+function StorageQuestion({
+  since,
+  screen,
+}: {
+  since: string;
+  screen: boolean;
+}) {
+  const { refusal, reason, date, dateWithoutScreen, otherWays } = text.update;
+  const day = formatDay(since);
   return (
     <>
-      <p>{text.update.warning}</p>
-      {storageSince && (
-        <>
-          <p>
-            {text.update.storage(formatDay(storageSince))}{" "}
-            {screen ? text.update.date : text.update.dateWithoutScreen}
-          </p>
-          <p>{text.update.unknown}</p>
-        </>
-      )}
+      <p>{refusal(day)}</p>
+      <p>{reason}</p>
+      <p>{screen ? date : dateWithoutScreen(day, RELEASE.tag)}</p>
+      <p>{otherWays}</p>
     </>
   );
 }
@@ -99,13 +103,19 @@ function writing(
     title: words.working(board.name),
     content: (
       <div class={isUpdate ? "stack" : "warning stack"}>
+        {isUpdate && board.storageSince && (
+          <StorageQuestion
+            since={board.storageSince}
+            screen={board.screen ?? false}
+          />
+        )}
         <Facts
           rows={[
             ...effects(board, variant),
             [text.duration, text.durationValue],
           ]}
         />
-        {isUpdate ? <UpdateQuestion {...board} /> : <p>{words.warning}</p>}
+        <p>{words.warning}</p>
         <p>
           {text.port} {text.portName[board.identifier]}
         </p>
@@ -273,7 +283,7 @@ function BoardDetails({
         onStart={() => onStart("install")}
       />
       <p class="small">
-        <a href={`${WEBSITE}/how-to/install-on-a-board/`}>{text.guide}</a>
+        <a href={`${WEBSITE}${GUIDE}`}>{text.guide}</a>
       </p>
     </div>
   );
@@ -312,7 +322,9 @@ function Result({
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
       <p>{next}</p>
-      {variant === "update" && board.storageSince && <p>{update.notStarted}</p>}
+      {variant === "update" && board.storageSince && (
+        <Notes notes={[update.notStarted]} />
+      )}
       <p>{text.limits}</p>
     </div>
   );

@@ -13,6 +13,9 @@ export interface Note {
   readonly link?: { readonly name: string; readonly path: string };
 }
 
+/** The path of the installation guide on the website. */
+export const GUIDE = "/how-to/install-on-a-board/";
+
 /**
  * Each text of the page. Another language is another object of the same type.
  * A text states what the page does today.
@@ -166,27 +169,32 @@ export const english = {
       working: (name: string) => `Update the ${name}`,
       warning:
         "The page first compares the partition table of the board, which is the map of its flash memory. If it is different, the page stops and changes nothing.",
-      storage: (day: string) =>
-        `The new Xila cannot read the files of a Xila from before ${day}. It then does not start, and only the Xila on your board can read these files.`,
-      date: "The page cannot see the build date of the Xila on your board. On the screen of the board, open Settings, then About.",
-      dateWithoutScreen:
-        "The page and the board do not show the build date of the Xila on your board. Use the date in the name of the release that you installed.",
-      unknown:
-        "If the date is earlier, or if you do not know it, do not update: Xila would not start. Keep the Xila on your board, or erase the board and install the new Xila. If an earlier update stopped, use the date that the board had before it.",
+      refusal: (day: string) =>
+        `If the Xila on your board was built before ${day}, or if you do not know its build date, do not update.`,
+      reason:
+        "After the update, Xila would not start. Your files would stay on the board, but the new Xila cannot read them.",
+      date: "To see the build date, open Settings, then About, on the screen of the board.",
+      dateWithoutScreen: (day: string, release: string) =>
+        `This board has no screen that shows the build date. If you installed Xila before ${day}, the date is earlier. If you installed it on this day or later, look at the name of the release, for example ${release}.`,
+      otherWays:
+        "You can keep the Xila on your board, or erase the board and install the new Xila. If an earlier update stopped, use the date that the board had before it.",
       condition: (day: string) =>
         `The build date of my board is ${day} or later.`,
       connection: "Connect to the board and compare its partition table",
       writing: "Write the firmware",
+      verification: "Compare the firmware",
       done: (name: string) => `The firmware of the ${name} is updated.`,
       next: "Sign in with your account. The page did not change the accounts, the applications, the files and the settings.",
-      notStarted:
-        "If Xila does not start, its files are from an earlier build. Do not erase the board: install the firmware of the earlier build again.",
+      notStarted: {
+        text: "If Xila does not start, its files are possibly from an earlier build. Do not use Erase and install: it erases these files. Follow the recovery steps in the installation guide.",
+        link: { name: "Installation guide", path: GUIDE },
+      } as Note,
       written:
         "The board possibly does not start before an update is complete. Your files are not changed.",
       otherTable:
-        "Check that you selected the correct board. This one has another partition table than the new Xila needs, so the page stopped. This is usual for a board without Xila, or with an older Xila.",
+        "This board has another partition table than the new Xila needs, so the page stopped.",
       wayOut:
-        "To use the new Xila, erase the board and install it. This erases your data.",
+        "Check that you selected the correct board. Another table is usual for a board without Xila, or with an older Xila. To use the new Xila, erase the board and install it. This erases your data.",
       copy: {
         "wt32-sc01-plus":
           "To keep your files, close this window and copy the complete flash memory first. The installation part of this page has the link.",
