@@ -31,6 +31,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 - **Dangerous actions.** Before the action, show the name of the board, what is erased, what stays and the duration. The button names the action. Do not use a dialog of the browser.
 - **Colours and fonts.** Use the tokens of `src/styles/tokens.css`. Do not add a colour in a component.
 - **Views.** Check each view at 390, 768, 1024 and 1440 pixels, in both themes, with the keyboard and with reduced motion. `checkView` in `tests/browser/helpers.ts` does the measurable part.
+- **Firmware.** Do not add an update that keeps the files before nanoflash can compare the layout of the board (decision record 0008).
 - **Serial ports.** The tests use a simulated port. Do not open a real port in a test.
 
 ## Checks

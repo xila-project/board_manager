@@ -11,3 +11,4 @@ Each record gives the context, the decision, the impact, the alternatives and th
 | [0005](0005-simulated-board.md)                          | Use one interface for the simulated board and the real boards | Accepted | 2026-12-28 |
 | [0006](0006-keep-the-board-protocol-in-the-libraries.md) | Keep the board protocol in the libraries                      | Accepted | 2026-12-28 |
 | [0007](0007-copy-the-files-of-one-pinned-release.md)     | Copy the files of one pinned release                          | Accepted | 2026-12-28 |
+| [0008](0008-offer-only-a-new-installation.md)            | Offer only a new installation of the firmware                 | Accepted | 2026-12-28 |
