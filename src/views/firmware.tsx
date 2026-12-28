@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Facts } from "../components/facts.tsx";
+import { Log } from "../components/log.tsx";
 import {
   OperationDialog,
   OperationError,
@@ -31,13 +32,14 @@ import {
   INSTALLATION_STEPS,
   InstallationError,
   Installer,
+  type InstallationStep,
 } from "../serial/installer.ts";
 import { createStorageCheck } from "../serial/storage_format.ts";
 import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
-const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RELEASE.tag}`;
+const REPOSITORY = `https://github.com/${RELEASE.repository}`;
 
 /**
  * Compares the storage of a board with the release. Missing without the browser
@@ -155,6 +157,17 @@ function writing(
       storage,
     },
   );
+  const names = {
+    ...text.steps,
+    ...words,
+    ...(hasNoTable && { connection: text.install.connection }),
+  };
+  const steps = Object.fromEntries(
+    INSTALLATION_STEPS.filter((step) => step !== "storage" || storage).map(
+      (step) => [step, names[step]],
+    ),
+  );
+  const lines: string[] = [];
   // An error shows when the user starts the operation.
   installer.prepare().catch(() => undefined);
   return {
@@ -180,26 +193,29 @@ function writing(
     ...(isUpdate
       ? asksFirst && { condition: asksFirst.condition }
       : { dangerous: true, confirmation: board.name }),
-    steps: Object.fromEntries(
-      INSTALLATION_STEPS.filter((step) => step !== "storage" || storage).map(
-        (step) => [
-          step,
-          {
-            ...text.steps,
-            ...words,
-            ...(hasNoTable && { connection: text.install.connection }),
-          }[step],
-        ],
-      ),
-    ),
+    steps,
     note: text.note,
     done: words.done(board.name),
-    run: async (progress, allPorts) => {
+    run: async (progress, allPorts, show) => {
+      const start = performance.now();
+      const log = (text: string) => {
+        const seconds = (performance.now() - start) / 1000;
+        const line = `${seconds.toFixed(1)} s: ${text}`;
+        lines.push(line);
+        show(line);
+      };
+      let current: InstallationStep | undefined;
+      const report = (step: InstallationStep, completed: number) => {
+        if (step !== current) log(names[step]);
+        current = step;
+        progress(step, completed);
+      };
+      log(`${words.name}, ${board.name}, ${RELEASE.tag}`);
       // The result of an earlier operation is not true any more.
       onChange(undefined);
       addEventListener("beforeunload", keepOpen);
       try {
-        let result = await installer.install(progress, { allPorts });
+        let result = await installer.install(report, { allPorts, log });
         if (result.name === "unknown-storage") {
           if (storageQuestion)
             return {
@@ -212,12 +228,13 @@ function writing(
               ),
               action: words.action,
             };
-          result = await installer.install(progress);
+          result = await installer.install(report, { log });
         }
         if (result.name !== "done") return text.bootloader;
-        onChange({ ...result, board, variant });
+        onChange({ ...result, board, variant, log: lines });
         return undefined;
       } catch (error) {
+        log(error instanceof Error ? error.message : String(error));
         throw errorOf(error, board, variant, allPorts, onInstall);
       } finally {
         removeEventListener("beforeunload", keepOpen);
@@ -344,7 +361,16 @@ function BoardDetails({
       <Facts
         rows={[
           [text.chip, board.chipName],
-          [text.firmware, <a href={RELEASE_PAGE}>{BUILD.commit}</a>],
+          [
+            text.release,
+            <a href={`${REPOSITORY}/releases/tag/${RELEASE.tag}`}>
+              {RELEASE.tag}
+            </a>,
+          ],
+          [
+            text.commit,
+            <a href={`${REPOSITORY}/commit/${BUILD.commit}`}>{BUILD.commit}</a>,
+          ],
         ]}
       />
       {!hasWebSerial() && (
@@ -371,11 +397,12 @@ interface Written {
   readonly variant: Variant;
   readonly restarted: boolean;
   readonly compared: boolean;
+  readonly log: readonly string[];
 }
 
 /** What the user does after the operation. The title takes the focus. */
 function Result({
-  written: { board, variant, restarted, compared },
+  written: { board, variant, restarted, compared, log },
 }: {
   written: Written;
 }) {
@@ -392,10 +419,12 @@ function Result({
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
       <p>{wordsOf(board, variant).next}</p>
+      {variant === "install" && <Notes notes={[text.install.start]} />}
       {variant === "update" && board.storageSince && !board.storageMoved && (
         <Notes notes={[text.update.notStarted]} />
       )}
       <p>{text.limits}</p>
+      <Log lines={log} />
     </div>
   );
 }

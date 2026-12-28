@@ -55,6 +55,7 @@ export const english = {
   cancel: "Cancel",
   close: "Close",
   again: "Try again",
+  log: "Log",
   confirmation: (value: string) => `Type ${value} to continue`,
   views: { board: "Board", applications: "Applications", settings: "Settings" },
   frame: { complete: "Open the complete page" },
@@ -168,7 +169,8 @@ export const english = {
       installation: true,
     }),
     chip: "Chip",
-    firmware: "Firmware",
+    release: "Release",
+    commit: "Commit",
     download: "Download",
     erased: "Erased",
     erasedValue: "accounts, applications, files, settings",
@@ -201,6 +203,10 @@ export const english = {
       next: "Create the first account on the screen of the board, or on its serial console.",
       nextWithoutScreen:
         "Create the first account on the serial console of the board.",
+      start: {
+        text: "The website shows the first steps after an installation.",
+        link: { name: "Start Xila", path: "/board-flasher/#start-xila" },
+      } as Note,
       written:
         "The board possibly does not start before an installation is complete.",
     },

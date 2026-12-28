@@ -163,6 +163,25 @@ test("the page does not ask a boot loader for the storage format", async () => {
   assert.equal(reads, 1);
 });
 
+test("the log has the chip and the warnings, without a serial number", async () => {
+  const usb = { vendor: 1, product: 2, serialNumber: "private" };
+  const { load } = library((options) => {
+    options?.onMessage?.("a message");
+    return Promise.resolve({
+      ...report([{ kind: "reset-failed", message: "a warning" }]),
+      chip: { chip: "esp32", flashSize: 4_194_304, usb },
+    });
+  });
+  const lines: string[] = [];
+  const log = (line: string) => void lines.push(line);
+  await new Installer("manifest", 1, { load }).install(ignore, { log });
+  assert.deepEqual(lines, [
+    "a message",
+    "esp32, 4194304 bytes of flash memory",
+    "a warning",
+  ]);
+});
+
 test("an error says whether the flash memory possibly changed", async () => {
   for (const [stage, error, written] of [
     // nanoflash knows if it sent a command that changes the flash memory.

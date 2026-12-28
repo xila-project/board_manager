@@ -169,7 +169,10 @@ export class Installer {
    */
   async install(
     progress: (step: InstallationStep, completed: number) => void,
-    { allPorts = false } = {},
+    {
+      allPorts = false,
+      log,
+    }: { allPorts?: boolean; log?: (line: string) => void } = {},
   ): Promise<InstallationResult> {
     // nanoflash reports `connecting` after it opened the port and read each file.
     let contacted = false;
@@ -208,9 +211,11 @@ export class Installer {
       const result = await manifest.flash({
         port,
         onProgress: report,
+        ...(log && { onMessage: log }),
         ...(table ? { expectPartitionTable: table } : {}),
       });
       this.#inBootloader = false;
+      if (log) for (const line of linesOf(result)) log(line);
       return { name: "done", restarted: !hasFailedReset(result), compared };
     } catch (error) {
       const kind = kindOf(error);
@@ -242,6 +247,13 @@ export class Installer {
     const { manifest } = await this.prepare();
     return manifest.bootloaderFilters.length > 0;
   }
+}
+
+/** The report without the serial number of the USB device: users publish logs. */
+function linesOf({ chip, warnings }: FlashReport): string[] {
+  const { chip: name, flashSize } = chip;
+  const size = flashSize === null ? "" : `, ${flashSize} bytes of flash memory`;
+  return [`${name}${size}`, ...warnings.map(({ message }) => message)];
 }
 
 function hasFailedReset({ warnings }: FlashReport): boolean {
