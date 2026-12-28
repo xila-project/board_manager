@@ -206,7 +206,13 @@ export function OperationDialog({
             completed={state.completed}
           />
         ) : (
-          <>
+          <form
+            class="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (confirmed) void start();
+            }}
+          >
             {state.name === "failure" && (
               <div class="stack" role="alert">
                 <p class="error">{state.message}</p>
@@ -236,15 +242,14 @@ export function OperationDialog({
                 {state.name === "failure" ? text.close : text.cancel}
               </button>
               <button
-                type="button"
+                type="submit"
                 class={operation.dangerous ? "button danger" : "button"}
                 disabled={!confirmed}
-                onClick={() => void start()}
               >
                 {action}
               </button>
             </div>
-          </>
+          </form>
         )}
       </div>
     </dialog>
