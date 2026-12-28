@@ -68,6 +68,17 @@ export const RESTART_STEPS = ["end", "start"] as const;
 
 export const SETTINGS_STEPS = ["write", ...RESTART_STEPS] as const;
 
+/** What an installation needs. */
+export interface Estimate {
+  /** The necessary free bytes of the storage. */
+  readonly storage: number;
+  /** The seconds to send the files, or undefined without a known value. */
+  readonly seconds: number | undefined;
+}
+
+/** A setting that a board cannot use. */
+export type SettingsFault = "time-server" | "network";
+
 /** Receives the step that runs and its completed part, from 0 to 1. */
 export type Progress<Step extends string> = (
   step: Step,
@@ -89,12 +100,14 @@ export class BoardError extends Error {
 /**
  * One board. The views know only this interface, so they do not know whether
  * the board is simulated. A board does one operation at a time: a second one
- * fails with `busy`.
+ * fails with `busy`. The facts about the protocol and the limits of a board come
+ * from the implementation, not from the views (decision record 0006).
  */
 export interface Board {
   describe(): Promise<BoardDescription>;
   /** The installed applications, in the order of their displayed names. */
   applications(): Promise<readonly Application[]>;
+  estimate(application: Application): Estimate;
   /** Installs an application, or replaces its installed version. */
   install(
     entry: CatalogEntry,
@@ -107,6 +120,8 @@ export interface Board {
   ): Promise<void>;
   restart(progress: Progress<(typeof RESTART_STEPS)[number]>): Promise<void>;
   settings(): Promise<Settings>;
+  /** Finds the first setting that the board cannot use. */
+  checkSettings(settings: Settings): SettingsFault | undefined;
   /** Writes the settings, then restarts the board, which reads them at its start. */
   saveSettings(
     settings: Settings,
@@ -117,12 +132,4 @@ export interface Board {
 /** The free bytes of the storage. */
 export function freeStorage({ storage }: BoardDescription): number {
   return storage.size - storage.applications - storage.other;
-}
-
-/**
- * The free bytes that an installation needs. The archive and the installed
- * application exist at the same time.
- */
-export function necessaryStorage(entry: Application): number {
-  return entry.size * 2;
 }

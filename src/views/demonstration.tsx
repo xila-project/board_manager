@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 
-import { readBoard, type BoardState } from "../board/session.ts";
+import { readBoard, type BoardState } from "../board/state.ts";
 import { SimulatedBoard } from "../board/simulated/simulated_board.ts";
 import {
   OperationDialog,

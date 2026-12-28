@@ -60,24 +60,6 @@ export function searchCatalog(
   });
 }
 
-const HOST_PART = "[a-z0-9]([a-z0-9-]*[a-z0-9])?";
-const HOST = new RegExp(`^${HOST_PART}(\\.${HOST_PART})*$`, "i");
-const HOST_LENGTH = 253;
-const NETWORK_BYTES = 32;
-
-export type SettingsFault = "time-server" | "network";
-
-/** Finds the first setting that a board cannot use. */
-export function findFault({
-  timeServer,
-  network,
-}: Settings): SettingsFault | undefined {
-  if (timeServer.length > HOST_LENGTH || !HOST.test(timeServer))
-    return "time-server";
-  const bytes = new TextEncoder().encode(network).length;
-  return bytes > NETWORK_BYTES ? "network" : undefined;
-}
-
 /** Counts the settings with another value. */
 export function countChanges(before: Settings, after: Settings): number {
   const names = Object.keys(before) as (keyof Settings)[];

@@ -2,7 +2,6 @@ import {
   BoardError,
   freeStorage,
   INSTALLATION_STEPS,
-  necessaryStorage,
   REMOVAL_STEPS,
   RESTART_STEPS,
   SETTINGS_STEPS,
@@ -13,6 +12,7 @@ import {
   type Progress,
   type Settings,
 } from "../board.ts";
+import { estimate, findFault } from "./limits.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
 
 /** Waits for a number of milliseconds. The tests give a function that does not wait. */
@@ -49,6 +49,8 @@ export class SimulatedBoard implements Board {
       previousVersion("dev.xila.pixel-painter"),
     ].map((entry) => [entry.name, entry]),
   );
+  readonly estimate = estimate;
+  readonly checkSettings = findFault;
   #settings: Settings = {
     timeZone: "Europe/Paris",
     timeServer: "pool.ntp.org",
@@ -86,7 +88,7 @@ export class SimulatedBoard implements Board {
     progress: Progress<(typeof INSTALLATION_STEPS)[number]>,
   ): Promise<void> {
     return this.#operate(async () => {
-      if (necessaryStorage(entry) > freeStorage(await this.describe()))
+      if (this.estimate(entry).storage > freeStorage(await this.describe()))
         throw new BoardError("storage-full");
       await this.#simulate(INSTALLATION_STEPS, progress);
       this.#installed.set(entry.name, entry);

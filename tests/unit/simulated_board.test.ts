@@ -5,7 +5,6 @@ import {
   BoardError,
   freeStorage,
   INSTALLATION_STEPS,
-  necessaryStorage,
   type CatalogEntry,
 } from "../../src/board/board.ts";
 import { SIMULATED_CATALOG } from "../../src/board/simulated/catalog.ts";
@@ -14,7 +13,7 @@ import {
   availableUpdates,
   readBoard,
   searchCatalog,
-} from "../../src/board/session.ts";
+} from "../../src/board/state.ts";
 
 const ignore = () => undefined;
 const newBoard = () => new SimulatedBoard(() => Promise.resolve());
@@ -73,7 +72,9 @@ test("an update replaces the installed version", async () => {
 test("an application without sufficient storage is refused before the transfer", async () => {
   const board = newBoard();
   const story = entry("dev.xila.story-writer");
-  assert.ok(necessaryStorage(story) > freeStorage(await board.describe()));
+  assert.ok(
+    board.estimate(story).storage > freeStorage(await board.describe()),
+  );
   let started = false;
   await assert.rejects(
     board.install(story, () => {

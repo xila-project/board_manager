@@ -1,5 +1,5 @@
 import { freeStorage } from "../board/board.ts";
-import { availableUpdates } from "../board/session.ts";
+import { availableUpdates } from "../board/state.ts";
 import { SIMULATED_CATALOG } from "../board/simulated/catalog.ts";
 import { ApplicationIcon } from "../components/application_icon.tsx";
 import { DeviceScreen } from "../components/device_screen.tsx";
@@ -93,9 +93,7 @@ export function BoardView({ state, board, open }: ViewProperties) {
                   type="button"
                   class="button secondary short"
                   aria-label={text.update.name(entry.displayName)}
-                  onClick={() =>
-                    open(installation(board, description, entry, installed))
-                  }
+                  onClick={() => open(installation(board, entry, installed))}
                 >
                   {text.update.action}
                 </button>

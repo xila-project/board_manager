@@ -1,11 +1,7 @@
 import { useState } from "preact/hooks";
 
-import type { Settings } from "../board/board.ts";
-import {
-  countChanges,
-  findFault,
-  type SettingsFault,
-} from "../board/session.ts";
+import type { Settings, SettingsFault } from "../board/board.ts";
+import { countChanges } from "../board/state.ts";
 import { Title } from "../components/title.tsx";
 import { english as text } from "../locales/english.ts";
 import { settingsChange, type ViewProperties } from "./operations.tsx";
@@ -83,7 +79,7 @@ function SettingsForm({ state, board, open }: ViewProperties) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const found = findFault(settings);
+        const found = board.checkSettings(settings);
         setFault(found);
         if (found !== undefined) document.getElementById(found)?.focus();
         else if (count > 0) open(settingsChange(board, settings));

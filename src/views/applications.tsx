@@ -1,11 +1,7 @@
 import { useState } from "preact/hooks";
 
-import {
-  freeStorage,
-  necessaryStorage,
-  type CatalogEntry,
-} from "../board/board.ts";
-import { availableUpdates, searchCatalog } from "../board/session.ts";
+import { freeStorage, type CatalogEntry } from "../board/board.ts";
+import { availableUpdates, searchCatalog } from "../board/state.ts";
 import { SIMULATED_CATALOG } from "../board/simulated/catalog.ts";
 import { ApplicationIcon } from "../components/application_icon.tsx";
 import { Title } from "../components/title.tsx";
@@ -46,16 +42,7 @@ function Installed({ state, board, open }: ViewProperties) {
                   type="button"
                   class="button short"
                   aria-label={text.update.name(displayName)}
-                  onClick={() =>
-                    open(
-                      installation(
-                        board,
-                        state.description,
-                        entry,
-                        application,
-                      ),
-                    )
-                  }
+                  onClick={() => open(installation(board, entry, application))}
                 >
                   {text.update.action}
                 </button>
@@ -78,14 +65,15 @@ function Installed({ state, board, open }: ViewProperties) {
 
 function CatalogItem({
   entry,
+  necessary,
   free,
   onInstall,
 }: {
   entry: CatalogEntry;
+  necessary: number;
   free: number;
   onInstall: () => void;
 }) {
-  const necessary = necessaryStorage(entry);
   return (
     <li>
       <ApplicationIcon icon={entry.icon} />
@@ -157,10 +145,9 @@ export function ApplicationsView({ state, board, open }: ViewProperties) {
               <CatalogItem
                 key={entry.name}
                 entry={entry}
+                necessary={board.estimate(entry).storage}
                 free={free}
-                onInstall={() =>
-                  open(installation(board, state.description, entry))
-                }
+                onInstall={() => open(installation(board, entry))}
               />
             ))}
           </ul>

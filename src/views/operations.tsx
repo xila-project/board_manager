@@ -1,6 +1,5 @@
 import {
   INSTALLATION_STEPS,
-  necessaryStorage,
   REMOVAL_STEPS,
   RESTART_STEPS,
   SETTINGS_STEPS,
@@ -10,8 +9,7 @@ import {
   type CatalogEntry,
   type Settings,
 } from "../board/board.ts";
-import type { BoardState } from "../board/session.ts";
-import { transferSeconds } from "../board/transfer.ts";
+import type { BoardState } from "../board/state.ts";
 import { Facts } from "../components/facts.tsx";
 import type { Operation } from "../components/operation_dialog.tsx";
 import { formatSize } from "../format.ts";
@@ -37,13 +35,12 @@ function namesOf<Step extends string>(
 /** The installation of an application, or the update of an installed one. */
 export function installation(
   board: Board,
-  { connection }: BoardDescription,
   entry: CatalogEntry,
   installed?: Application,
 ): Operation {
   const { displayName: name, version, size } = entry;
   const words = installed === undefined ? text.installation : text.update;
-  const seconds = transferSeconds(size, connection);
+  const { storage, seconds } = board.estimate(entry);
   const rows: [string, string][] = [
     [
       text.applications.version,
@@ -53,7 +50,7 @@ export function installation(
     ],
     [text.applications.package, entry.name],
     [text.applications.size, formatSize(size)],
-    [text.applications.necessary, formatSize(necessaryStorage(entry))],
+    [text.applications.necessary, formatSize(storage)],
   ];
   if (seconds !== undefined)
     rows.push([text.applications.duration, text.applications.seconds(seconds)]);
