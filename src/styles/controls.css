@@ -24,7 +24,7 @@
 }
 
 .button.secondary {
-  border-color: var(--xila-control-border);
+  border-color: var(--xila-button-border);
   background: transparent;
   color: var(--foreground);
 }
