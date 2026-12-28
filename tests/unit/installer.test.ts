@@ -49,7 +49,7 @@ test("the steps follow nanoflash, with the bytes of all images", async () => {
     return Promise.resolve(report());
   });
   const steps: [string, number][] = [];
-  const installer = new Installer("manifest", 100, load);
+  const installer = new Installer("manifest", 100, { load });
   assert.deepEqual(
     await installer.install((step, completed) => steps.push([step, completed])),
     { name: "done", restarted: true, compared: true },
@@ -71,10 +71,12 @@ test("a board in its boot loader needs a second port", async () => {
   const { load, requests } = library(() => {
     calls += 1;
     return calls === 1
-      ? Promise.reject(failure("not-granted"))
+      ? Promise.reject(
+          Object.assign(failure("not-granted"), { flashChanged: false }),
+        )
       : Promise.resolve(report([{ kind: "reset-failed", message: "" }]));
   });
-  const installer = new Installer("manifest", 1, load);
+  const installer = new Installer("manifest", 1, { load });
   assert.deepEqual(await installer.install(ignore), { name: "bootloader" });
   assert.deepEqual(await installer.install(ignore), {
     name: "done",
@@ -86,27 +88,44 @@ test("a board in its boot loader needs a second port", async () => {
 
 test("an error says whether the flash memory possibly changed", async () => {
   for (const [stage, error, written] of [
-    // nanoflash stopped before its first event: it sent nothing to the board.
+    // nanoflash knows if it sent a command that changes the flash memory.
+    ["connecting", { flashChanged: false }, false],
+    ["connecting", { flashChanged: true }, true],
+    ["writing", { flashChanged: true }, true],
+    [
+      "resetting",
+      { kind: "wrong-partition-table", flashChanged: false },
+      false,
+    ],
+    // Without this answer, a contact with the board is a possible change.
     [undefined, { during: "opening the port" }, false],
-    [undefined, { kind: "layout-file" }, false],
-    [undefined, {}, false],
-    ["connecting", { during: "connecting" }, false],
-    ["connecting", { during: "writing the first image" }, true],
-    ["connecting", { kind: "wrong-chip" }, false],
-    ["connecting", {}, true],
-    ["erasing", { during: "connecting" }, true],
+    [undefined, { kind: "layout-file", flashChanged: undefined }, false],
+    ["connecting", { flashChanged: undefined }, true],
+    ["writing", {}, true],
   ] as const) {
     const { load } = library((options) => {
       if (stage) options?.onProgress?.({ stage, offset: 0, done: 0, total: 0 });
       return Promise.reject(Object.assign(failure("disconnected"), error));
     });
     await assert.rejects(
-      new Installer("manifest", 1, load).install(ignore),
+      new Installer("manifest", 1, { load }).install(ignore),
       (thrown) =>
         thrown instanceof InstallationError && thrown.written === written,
       JSON.stringify([stage, error]),
     );
   }
+});
+
+test("nanoflash compares the partition table only if the installer has one", async () => {
+  const given: unknown[] = [];
+  const { load } = library((options) => {
+    given.push(options?.expectPartitionTable);
+    return Promise.resolve(report());
+  });
+  const expectedTable = { bytes: Uint8Array.of(0xaa, 0x50), offset: 0x10000 };
+  await new Installer("manifest", 1, { load }).install(ignore);
+  await new Installer("manifest", 1, { load, expectedTable }).install(ignore);
+  assert.deepEqual(given, [undefined, expectedTable]);
 });
 
 test("a port that does not open has its own kind", async () => {
@@ -116,7 +135,7 @@ test("a port that does not open has its own kind", async () => {
     ),
   );
   await assert.rejects(
-    new Installer("manifest", 1, load).install(ignore),
+    new Installer("manifest", 1, { load }).install(ignore),
     (thrown) =>
       thrown instanceof InstallationError && thrown.kind === "port-not-open",
   );
@@ -132,11 +151,14 @@ test("a stop during the restart is a complete installation", async () => {
       }),
     );
   });
-  assert.deepEqual(await new Installer("manifest", 1, load).install(ignore), {
-    name: "done",
-    restarted: false,
-    compared: true,
-  });
+  assert.deepEqual(
+    await new Installer("manifest", 1, { load }).install(ignore),
+    {
+      name: "done",
+      restarted: false,
+      compared: true,
+    },
+  );
 });
 
 test("a board without a second port does not get a request for one", async () => {
@@ -148,11 +170,11 @@ test("a board without a second port does not get a request for one", async () =>
       total: 0,
     });
     return Promise.reject(
-      Object.assign(failure("not-granted"), { during: "connecting" }),
+      Object.assign(failure("not-granted"), { flashChanged: false }),
     );
   }, []);
   await assert.rejects(
-    new Installer("manifest", 1, load).install(ignore),
+    new Installer("manifest", 1, { load }).install(ignore),
     (thrown) =>
       thrown instanceof InstallationError &&
       thrown.kind === "not-granted" &&
@@ -163,9 +185,11 @@ test("a board without a second port does not get a request for one", async () =>
 test("a failed download is tried again at the next call", async () => {
   const { load } = library(() => Promise.resolve(report()));
   let calls = 0;
-  const installer = new Installer("manifest", 1, () => {
-    calls += 1;
-    return calls === 1 ? Promise.reject(new TypeError("network")) : load();
+  const installer = new Installer("manifest", 1, {
+    load: () => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new TypeError("network")) : load();
+    },
   });
   await assert.rejects(installer.prepare(), TypeError);
   assert.equal((await installer.install(ignore)).name, "done");
