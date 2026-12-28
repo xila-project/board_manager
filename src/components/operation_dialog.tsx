@@ -18,6 +18,8 @@ export interface Operation {
   readonly dangerous?: boolean;
   /** The text that the user types before the action starts. */
   readonly confirmation?: string;
+  /** A fact that the page cannot check. The user confirms it before the action starts. */
+  readonly condition?: string;
   /** The name of each step, in the order of the steps. */
   readonly steps: Readonly<Record<string, string>>;
   /** The text below the steps. */
@@ -40,12 +42,22 @@ export interface UserStep {
 export class OperationError extends Error {
   /** The text of a library, for a report of the problem. */
   readonly detail: string | undefined;
+  /** What the user can do, if the same operation cannot succeed. */
+  readonly alternative: Alternative | undefined;
 
-  constructor(message: string, detail?: string) {
+  constructor(message: string, detail?: string, alternative?: Alternative) {
     super(message);
     this.name = "OperationError";
     this.detail = detail;
+    this.alternative = alternative;
   }
+}
+
+/** Another operation. It asks its own question before it starts. */
+export interface Alternative {
+  readonly action: string;
+  readonly dangerous: boolean;
+  open(): void;
 }
 
 type State =
@@ -54,12 +66,16 @@ type State =
   | ({ readonly name: "user" } & UserStep)
   | ({ readonly name: "failure" } & Failure);
 
-type Failure = Pick<OperationError, "message" | "detail">;
+type Failure = Pick<OperationError, "message" | "detail" | "alternative">;
 
 function failureOf(error: unknown): Failure {
   if (error instanceof OperationError) return error;
   const kind = error instanceof BoardError ? error.kind : "unknown";
-  return { message: text.errors[kind], detail: undefined };
+  return {
+    message: text.errors[kind],
+    detail: undefined,
+    alternative: undefined,
+  };
 }
 
 function Steps({
@@ -120,6 +136,24 @@ function Confirmation({
   );
 }
 
+function Condition({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (correct: boolean) => void;
+}) {
+  return (
+    <label class="condition">
+      <input
+        type="checkbox"
+        onChange={({ currentTarget }) => onChange(currentTarget.checked)}
+      />
+      <span>{value}</span>
+    </label>
+  );
+}
+
 /**
  * Asks before an operation, shows its steps and shows its failure. Escape does
  * not close the dialog while the operation runs.
@@ -136,12 +170,17 @@ export function OperationDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const running = useRef(false);
   const [state, setState] = useState<State>({ name: "question" });
-  const [confirmed, setConfirmed] = useState(
-    operation.confirmation === undefined,
-  );
+  const afterwards = useRef<() => void>(undefined);
+  const [named, setNamed] = useState(operation.confirmation === undefined);
+  const [accepted, setAccepted] = useState(operation.condition === undefined);
+  const confirmed = named && accepted;
 
   useEffect(() => {
     dialog.current?.showModal();
+    if (operation.condition === undefined) return;
+    // The check box has the focus now, and a small screen shows it first.
+    dialog.current?.focus();
+    dialog.current?.scrollTo(0, 0);
   }, []);
 
   const start = async () => {
@@ -164,19 +203,23 @@ export function OperationDialog({
       dialog.current?.close();
     } catch (error) {
       running.current = false;
-      const { message, detail } = failureOf(error);
-      setState({ name: "failure", message, detail });
+      const { message, detail, alternative } = failureOf(error);
+      setState({ name: "failure", message, detail, alternative });
     } finally {
       release();
     }
   };
 
-  const action = {
-    question: operation.action,
-    work: undefined,
-    user: state.name === "user" ? state.action : undefined,
-    failure: text.again,
-  }[state.name];
+  const alternative = state.name === "failure" ? state.alternative : undefined;
+  const { action, dangerous } = alternative ?? {
+    action: {
+      question: operation.action,
+      work: undefined,
+      user: state.name === "user" ? state.action : undefined,
+      failure: text.again,
+    }[state.name],
+    dangerous: operation.dangerous,
+  };
 
   return (
     <dialog
@@ -188,7 +231,10 @@ export function OperationDialog({
       onClose={() => {
         // A browser without closedby closes the dialog on a second Escape.
         if (running.current) dialog.current?.showModal();
-        else onClose();
+        else {
+          onClose();
+          afterwards.current?.();
+        }
       }}
     >
       {/* Only the name of the step: a percentage would interrupt all the time. */}
@@ -210,7 +256,10 @@ export function OperationDialog({
             class="stack"
             onSubmit={(event) => {
               event.preventDefault();
-              if (confirmed) void start();
+              if (alternative) {
+                afterwards.current = () => alternative.open();
+                dialog.current?.close();
+              } else if (confirmed) void start();
             }}
           >
             {state.name === "failure" && (
@@ -225,10 +274,16 @@ export function OperationDialog({
                 <div id="operation-content" class="stack">
                   {operation.content}
                 </div>
+                {operation.condition && (
+                  <Condition
+                    value={operation.condition}
+                    onChange={setAccepted}
+                  />
+                )}
                 {operation.confirmation && (
                   <Confirmation
                     value={operation.confirmation}
-                    onChange={setConfirmed}
+                    onChange={setNamed}
                   />
                 )}
               </>
@@ -243,7 +298,7 @@ export function OperationDialog({
               </button>
               <button
                 type="submit"
-                class={operation.dangerous ? "button danger" : "button"}
+                class={dangerous ? "button danger" : "button"}
                 disabled={!confirmed}
               >
                 {action}
