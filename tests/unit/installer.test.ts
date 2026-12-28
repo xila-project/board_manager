@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  InstallationError,
+  Installer,
+  type Library,
+} from "../../src/serial/installer.ts";
+
+type Flash = Awaited<ReturnType<Library["prepare"]>>["flash"];
+
+const failure = (kind: string) => Object.assign(new Error(kind), { kind });
+const report = (warnings: object[] = []) => ({ warnings, verified: true });
+const ignore = () => undefined;
+
+/** A false nanoflash that records the filters of each request for a port. */
+function library(flash: (options: Parameters<Flash>[0]) => Promise<unknown>) {
+  const requests: unknown[] = [];
+  const functions = {
+    prepare: () =>
+      Promise.resolve({
+        filters: ["application"],
+        bootloaderFilters: ["boot loader"],
+        flash,
+      }),
+    requestPort: (filters: unknown) => {
+      requests.push(filters);
+      return Promise.resolve({});
+    },
+  };
+  return { requests, load: () => Promise.resolve(functions as never) };
+}
+
+test("the steps follow nanoflash, with the bytes of all images", async () => {
+  const { load, requests } = library((options) => {
+    const events = [
+      ["connecting", 0, 0],
+      ["erasing", 0, 0],
+      ["writing", 0, 50],
+      ["writing", 4096, 25],
+      ["verifying", 0, 50],
+      ["resetting", 0, 0],
+    ] as const;
+    for (const [stage, offset, done] of events)
+      options?.onProgress?.({ stage, offset, done, total: 0 });
+    return Promise.resolve(report());
+  });
+  const steps: [string, number][] = [];
+  const installer = new Installer("manifest", 100, load);
+  assert.deepEqual(
+    await installer.install((step, completed) => steps.push([step, completed])),
+    { name: "done", restarted: true },
+  );
+  assert.deepEqual(steps, [
+    ["download", 0],
+    ["connection", 0],
+    ["writing", 0],
+    ["writing", 0.5],
+    ["writing", 0.75],
+    ["verification", 0.5],
+    ["restart", 0],
+  ]);
+  assert.deepEqual(requests, [["application"]]);
+});
+
+test("a board in its boot loader needs a second port", async () => {
+  let calls = 0;
+  const { load, requests } = library(() => {
+    calls += 1;
+    return calls === 1
+      ? Promise.reject(failure("not-granted"))
+      : Promise.resolve(report([{ kind: "reset-failed", message: "" }]));
+  });
+  const installer = new Installer("manifest", 1, load);
+  assert.deepEqual(await installer.install(ignore), { name: "bootloader" });
+  assert.deepEqual(await installer.install(ignore), {
+    name: "done",
+    restarted: false,
+  });
+  assert.deepEqual(requests, [["application"], ["boot loader"]]);
+});
+
+test("an error says whether the flash memory possibly changed", async () => {
+  for (const [stage, error, written] of [
+    ["connecting", { during: "connecting" }, false],
+    ["connecting", { during: "writing the first image" }, true],
+    ["connecting", { kind: "wrong-chip" }, false],
+    ["connecting", {}, true],
+    ["erasing", { during: "connecting" }, true],
+  ] as const) {
+    const { load } = library((options) => {
+      options?.onProgress?.({ stage, offset: 0, done: 0, total: 0 });
+      return Promise.reject(Object.assign(failure("disconnected"), error));
+    });
+    await assert.rejects(
+      new Installer("manifest", 1, load).install(ignore),
+      (thrown) =>
+        thrown instanceof InstallationError && thrown.written === written,
+    );
+  }
+});
+
+test("a failed download is tried again at the next call", async () => {
+  const { load } = library(() => Promise.resolve(report()));
+  let calls = 0;
+  const installer = new Installer("manifest", 1, () => {
+    calls += 1;
+    return calls === 1 ? Promise.reject(new TypeError("network")) : load();
+  });
+  await assert.rejects(installer.prepare(), TypeError);
+  assert.equal((await installer.install(ignore)).name, "done");
+});
