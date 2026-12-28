@@ -17,7 +17,7 @@ The board manager is one page with much state: the board, its applications, the 
 - **Playwright** and axe test the built page. The test runner of Node.js runs the unit tests.
 - The style sheets are plain CSS with the design tokens of the website.
 
-Each version is exact and at least seven days old. npm runs no installation script.
+Each version is exact and at least seven days old, because a harmful version is usually found and removed in its first days. The age does not apply to a package that the maintainer of this repository publishes, such as nanoflash: the maintainer knows what the version contains. npm runs no installation script.
 
 ## Impact on the design priorities
 
