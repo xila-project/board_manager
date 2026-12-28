@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { defineConfig } from "vite";
 
+import { consoleModule } from "./configuration/console_module.ts";
 import { contentSecurityPolicy } from "./configuration/content_security_policy.ts";
 import { frameIsolation } from "./configuration/frame_isolation.ts";
 import { nanoflashModules } from "./configuration/nanoflash_modules.ts";
@@ -26,5 +27,10 @@ export default defineConfig({
   },
   // GitHub Pages sends the same header. A frame with a sandbox needs it.
   preview: { headers: { "Access-Control-Allow-Origin": "*" } },
-  plugins: [contentSecurityPolicy(), frameIsolation(), nanoflashModules()],
+  plugins: [
+    contentSecurityPolicy(),
+    frameIsolation(),
+    nanoflashModules(),
+    consoleModule(),
+  ],
 });

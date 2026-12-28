@@ -8,6 +8,7 @@ import {
   type Operation,
 } from "../components/operation_dialog.tsx";
 import { Title } from "../components/title.tsx";
+import { Unsupported } from "../components/unsupported.tsx";
 import { WEBSITE } from "../environment.ts";
 import { BOARDS, type SupportedBoard } from "../firmware/boards.ts";
 import {
@@ -18,7 +19,6 @@ import {
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english, type Note } from "../locales/english.ts";
-import { addressOf } from "../route.ts";
 import {
   INSTALLATION_STEPS,
   InstallationError,
@@ -166,17 +166,6 @@ function BoardDetails({
       <p class="small">
         <a href={`${WEBSITE}/how-to/install-on-a-board/`}>{text.guide}</a>
       </p>
-    </div>
-  );
-}
-
-function Unsupported() {
-  return (
-    <div class="warning stack">
-      <p>{text.unsupported}</p>
-      <a class="button secondary" href={addressOf("board")}>
-        {english.start.explore}
-      </a>
     </div>
   );
 }

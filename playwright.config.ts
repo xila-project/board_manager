@@ -17,6 +17,10 @@ async function freePort(): Promise<number> {
 
 // The worker processes read this file again. They inherit the first port.
 const port = (process.env["XILA_TEST_PORT"] ??= String(await freePort()));
+const doublePort = (process.env["XILA_TEST_DOUBLE_PORT"] ??= String(
+  await freePort(),
+));
+const preview = "npx vite preview --host 127.0.0.1 --strictPort";
 const chromium = process.env["XILA_CHROMIUM_PATH"];
 
 export default defineConfig({
@@ -25,7 +29,6 @@ export default defineConfig({
   forbidOnly: process.env["CI"] !== undefined,
   reporter: "list",
   use: {
-    baseURL: `http://127.0.0.1:${port}/`,
     ...devices["Desktop Chrome"],
     launchOptions: {
       // The false host page of the frame test has no address, so Chromium
@@ -34,9 +37,31 @@ export default defineConfig({
       ...(chromium === undefined ? {} : { executablePath: chromium }),
     },
   },
-  webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort`,
-    port: Number(port),
-    reuseExistingServer: false,
-  },
+  projects: [
+    {
+      name: "page",
+      testIgnore: "connection.test.ts",
+      use: { baseURL: `http://127.0.0.1:${port}/` },
+    },
+    // The browser module of `tools` has no release. This page has its test
+    // double, and it is never published.
+    {
+      name: "test double",
+      testMatch: "connection.test.ts",
+      use: { baseURL: `http://127.0.0.1:${doublePort}/` },
+    },
+  ],
+  webServer: [
+    {
+      command: `${preview} --port ${port}`,
+      port: Number(port),
+      reuseExistingServer: false,
+    },
+    {
+      // Vite refuses a second preview server of a project without --bypass-lock.
+      command: `npx vite build --mode test-double --outDir dist-test-double && ${preview} --port ${doublePort} --outDir dist-test-double --bypass-lock`,
+      port: Number(doublePort),
+      reuseExistingServer: false,
+    },
+  ],
 });

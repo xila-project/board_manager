@@ -4,6 +4,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "paths": { "#console_module": ["./src/serial/console_module.ts"] },
     "types": ["node", "vite/client"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact",

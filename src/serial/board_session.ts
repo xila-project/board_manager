@@ -1,0 +1,196 @@
+import {
+  Connection,
+  ConnectionError,
+  connectionErrorOf,
+} from "./connection.ts";
+import type { ConsoleModule, Identity, Status } from "./console_module.ts";
+
+/** What the page knows about a connected board. */
+export interface BoardSnapshot {
+  readonly identity: Identity;
+  readonly status: Status;
+  /** Empty when nobody is signed in, or when the page does not know who. */
+  readonly userName: string;
+  /** The board ended a session, and nobody signed in after that. */
+  readonly hasEnded: boolean;
+  /** The page slept, so the other values are possibly old. */
+  readonly isAsleep: boolean;
+}
+
+export interface BoardSessionListener {
+  onChange(snapshot: BoardSnapshot): void;
+  /** The connection is over. Without an error, `disconnect` closed it. */
+  onEnd(error: ConnectionError | undefined): void;
+}
+
+export interface Credentials {
+  readonly userName: string;
+  readonly password: string;
+}
+
+/** Whether a user is signed in. */
+export function isSignedIn({ state }: Status): boolean {
+  return state !== "sign-in-required" && state !== "account-required";
+}
+
+/**
+ * What does not change while a board runs. Two boards of the same model with the
+ * same firmware are equal here, because the interface has no serial number.
+ */
+function isSameBoard(one: Identity, other: Identity): boolean {
+  return (
+    [
+      "board",
+      "version",
+      "commit",
+      "buildDate",
+      "target",
+      "flashLayout",
+    ] as const
+  ).every((name) => one[name] === other[name]);
+}
+
+/** One connected board: its identity, and the account that uses it. */
+export class BoardSession {
+  readonly #connection: Connection;
+  readonly #listener: BoardSessionListener;
+  #snapshot: BoardSnapshot;
+
+  private constructor(
+    connection: Connection,
+    listener: BoardSessionListener,
+    snapshot: BoardSnapshot,
+  ) {
+    this.#connection = connection;
+    this.#listener = listener;
+    this.#snapshot = snapshot;
+  }
+
+  /** Opens the port and reads which board it is. An abort stops the wait. */
+  static async open(
+    port: SerialPort,
+    module: ConsoleModule,
+    listener: BoardSessionListener,
+    signal: AbortSignal,
+  ): Promise<BoardSession> {
+    let session: BoardSession | undefined;
+    const { connection, status } = await Connection.open(
+      port,
+      module,
+      {
+        onStatus: (status) => {
+          if (session === undefined) return;
+          // The storage and the version are the ones of the earlier session.
+          const { identity: before, ...last } = session.#snapshot;
+          const { storageSize, storageFree, ...identity } = before;
+          const isOpen = isSignedIn(status);
+          session.#change({
+            identity,
+            status,
+            userName: isOpen ? last.userName : "",
+            hasEnded: !isOpen && (last.hasEnded || isSignedIn(last.status)),
+            isAsleep: false,
+          });
+          void session.#describe();
+        },
+        onSleep: () => {
+          if (session === undefined) return;
+          session.#change({ isAsleep: true });
+          void session.#describe();
+        },
+        onEnd: (error) => {
+          if (session !== undefined) listener.onEnd(error);
+        },
+      },
+      signal,
+    );
+    try {
+      // The board refuses this request while its management is off.
+      const identity =
+        status.state === "disabled" ? {} : await connection.describe();
+      signal.throwIfAborted();
+      session = new BoardSession(connection, listener, {
+        identity,
+        status,
+        userName: "",
+        hasEnded: false,
+        isAsleep: false,
+      });
+      return session;
+    } catch (error) {
+      await connection.disconnect();
+      throw connectionErrorOf(error);
+    }
+  }
+
+  get snapshot(): BoardSnapshot {
+    return this.#snapshot;
+  }
+
+  /**
+   * Compares the board first: another one can be on the same USB bridge, and it
+   * must not get the password. `read` gives the password after that, and the
+   * connection has it at once.
+   */
+  signIn(read: () => Credentials): Promise<void> {
+    return this.#enter(read, "authenticate");
+  }
+
+  /** The same rules as `signIn`. */
+  createFirstAccount(read: () => Credentials): Promise<void> {
+    return this.#enter(read, "createFirstAccount");
+  }
+
+  /** Permits the management of the board. The board keeps this setting. */
+  async enable(): Promise<void> {
+    this.#change({ status: await this.#connection.enable() });
+    await this.#describe();
+  }
+
+  /** Reads the time at once. Call it when the page becomes visible. */
+  wake(): void {
+    this.#connection.wake();
+  }
+
+  disconnect(): Promise<void> {
+    return this.#connection.disconnect();
+  }
+
+  async #enter(
+    read: () => Credentials,
+    method: "authenticate" | "createFirstAccount",
+  ): Promise<void> {
+    const shown = this.#snapshot.identity;
+    const identity = await this.#connection.describe();
+    this.#change({ identity });
+    if (!isSameBoard(shown, identity))
+      throw new ConnectionError("board-changed");
+    const { userName, request } = this.#send(read, method);
+    this.#change({ status: await request, userName, hasEnded: false });
+    // The board gives the storage only to a signed-in user.
+    await this.#describe();
+  }
+
+  /** A function that waits would keep the password until the answer. */
+  #send(
+    read: () => Credentials,
+    method: "authenticate" | "createFirstAccount",
+  ): { userName: string; request: Promise<Status> } {
+    const { userName, password } = read();
+    return { userName, request: this.#connection[method](userName, password) };
+  }
+
+  /**
+   * A failure is an answer of the board too: it refuses this request while its
+   * management is off. The end of the connection has its own event.
+   */
+  async #describe(): Promise<void> {
+    const identity = await this.#connection.describe().catch(() => undefined);
+    this.#change({ isAsleep: false, ...(identity && { identity }) });
+  }
+
+  #change(change: Partial<BoardSnapshot>): void {
+    this.#snapshot = { ...this.#snapshot, ...change };
+    this.#listener.onChange(this.#snapshot);
+  }
+}

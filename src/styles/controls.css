@@ -98,6 +98,7 @@ select:hover {
 }
 
 .button:disabled,
+.button[aria-disabled="true"],
 .button.danger:disabled {
   border-color: var(--border);
   background: var(--muted);

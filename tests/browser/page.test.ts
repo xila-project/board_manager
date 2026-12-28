@@ -24,3 +24,16 @@ test("the selected theme stays after a reload", async ({ page }) => {
     page.getByRole("button", { name: "Use the light theme" }),
   ).toBeVisible();
 });
+
+test("a page without the browser module offers no connection", async ({
+  page,
+}) => {
+  await page.goto("/#connection");
+  await expect(
+    page.getByRole("heading", { name: "Manage your Xila board" }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle("Xila board manager");
+  await expect(page.getByRole("link", { name: "Connect a board" })).toHaveCount(
+    0,
+  );
+});

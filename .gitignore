@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-test-double/
 .mise/
 target/
 test-results/

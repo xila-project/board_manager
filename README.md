@@ -8,8 +8,11 @@ A web application that manages one [Xila](https://www.xila.dev) board through a 
 | --------------------------------------------------------- | ---------- | ------------- |
 | Install the firmware, which erases the accounts and files | Yes        | No            |
 | Update the firmware and keep the files                    | No         | No            |
+| Show the version of the board, and sign in                | No         | No            |
 | List, install, update and remove applications             | No         | Yes           |
 | Change the settings                                       | No         | Yes           |
+
+The view that connects a board and signs in is complete, but the published page does not show it: the browser module of [xila-project/tools](https://github.com/xila-project/tools) has no release ([decision record 0010](documentation/decisions/0010-connect-a-board-through-the-browser-module.md)).
 
 The demonstration uses a simulated board in the browser. The applications and settings of a real board need [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). An update needs a comparison of the flash layout ([decision record 0008](documentation/decisions/0008-offer-only-a-new-installation.md)).
 
@@ -35,7 +38,7 @@ The page is static. It has no server, no account and no analytics.
 
 The build downloads the files of the pinned release from GitHub. The variable `XILA_BOARD_RELEASE_DIRECTORY` selects a directory with a downloaded release instead. The digests are compared in both cases.
 
-The browser tests need a build and Chromium. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.
+The browser tests need a build and Chromium. They build the page a second time into `dist-test-double/`, with a test double of the browser module. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.
 
 The [decision records](documentation/decisions/README.md) explain the design.
 
