@@ -33,5 +33,5 @@ The browser must read the firmware from the address of the page. The answers of 
 
 ## Consequences
 
-- Each publication holds about 23 MB of files. A new development release needs a pull request that runs `mise run release:pin <tag>`.
+- Each publication holds about 24 MB of files. A new development release needs a pull request that runs `mise run release:pin <tag>`.
 - The list of boards is a copy of the list of Platforms until Platforms publishes `boards.json`.

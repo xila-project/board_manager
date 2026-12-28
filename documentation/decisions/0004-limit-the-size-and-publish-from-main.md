@@ -15,11 +15,11 @@ A person opens the page to do one operation, also on a slow connection. A depend
 
 | Group                           | Limit  | Size on 2026-12-28 |
 | ------------------------------- | ------ | ------------------ |
-| Page and styles, with gzip      | 60 KB  | 33.8 KB            |
+| Page and styles, with gzip      | 60 KB  | 34.8 KB            |
 | Modules of nanoflash, with gzip | 520 KB | 501.7 KB           |
 | Fonts                           | 41 KB  | 40.5 KB            |
 | Captures of applications        | 45 KB  | 43.6 KB            |
-| Files of the release            | 24 MB  | 23.8 MB            |
+| Files of the release            | 25 MB  | 23.9 MB            |
 
 A visitor does not download all of these files. The page loads nanoflash and the files of one board only after the user selects an installation.
 
