@@ -422,10 +422,7 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
     if (session === undefined) return undefined;
     const wake = () => session.wake();
     document.addEventListener("visibilitychange", wake);
-    return () => {
-      document.removeEventListener("visibilitychange", wake);
-      void session.disconnect();
-    };
+    return () => document.removeEventListener("visibilitychange", wake);
   }, [session]);
 
   const end = (error?: ConnectionError) => {
@@ -460,6 +457,8 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
         },
         signal,
       );
+      // Not in an effect: a view that closes before its next frame runs none.
+      signal.addEventListener("abort", () => void opened.disconnect());
       setState({
         name: "connected",
         session: opened,

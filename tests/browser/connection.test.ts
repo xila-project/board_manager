@@ -355,6 +355,27 @@ test("another view ends the session and closes the port", async ({ page }) => {
   await expect(heading(page, "Your board")).toBeVisible();
 });
 
+test("a view that closes as soon as it is connected closes the port", async ({
+  page,
+}) => {
+  await open(page);
+  // Leaves the view before the next frame, when the effects of the new state
+  // have not run.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector("form")) return;
+      observer.disconnect();
+      history.replaceState(null, "", "#firmware");
+      dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  await expect.poll(() => isPortOpen(page)).toBe(false);
+  expect(await stateOf(page)).toMatchObject({ opened: 1 });
+});
+
 test("a text of the board stays text", async ({ page }) => {
   const markup = '<img src=x onerror="document.title=1"><b>text</b>';
   await connect(page, {
