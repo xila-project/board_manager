@@ -24,6 +24,7 @@ The page is static. It has no server, no account and no analytics. The browser s
 | `mise run build`                | Builds the page into `dist/`          |
 | `mise run ci:format`            | Checks the format                     |
 | `mise run ci:types`             | Checks the types                      |
+| `mise run ci:unit-tests`        | Runs the unit tests                   |
 | `mise run ci:browser-tests`     | Tests the page of `dist/` in Chromium |
 
 The browser tests need a build and Chromium. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.

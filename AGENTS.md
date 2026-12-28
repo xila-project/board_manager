@@ -6,13 +6,16 @@ Read `documentation/decisions/` before you change a design that a record covers.
 
 ## Structure
 
-| Path                       | Content                                  |
-| -------------------------- | ---------------------------------------- |
-| `src/`                     | The page: TypeScript and Preact          |
-| `src/locales/`             | Each text of the page                    |
-| `src/styles/tokens.css`    | The design tokens of the website         |
-| `tests/browser/`           | Tests of the built page, with Playwright |
-| `documentation/decisions/` | Decision records                         |
+| Path                       | Content                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `src/`                     | The page: TypeScript and Preact                                                       |
+| `src/locales/`             | Each text of the page                                                                 |
+| `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
+| `src/styles/tokens.css`    | The design tokens of the website                                                      |
+| `configuration/`           | Plugins of the build                                                                  |
+| `tests/unit/`              | Tests without a browser, with the test runner of Node.js                              |
+| `tests/browser/`           | Tests of the built page, with Playwright                                              |
+| `documentation/decisions/` | Decision records                                                                      |
 
 ## Rules
 
@@ -31,6 +34,6 @@ Read `documentation/decisions/` before you change a design that a record covers.
 Run these commands before you open a pull request:
 
 ```sh
-mise run ci:format && mise run ci:types
+mise run ci:format && mise run ci:types && mise run ci:unit-tests
 mise run build && mise run ci:browser-tests
 ```
