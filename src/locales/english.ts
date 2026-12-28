@@ -67,7 +67,7 @@ export const english = {
           },
         },
         {
-          text: "To keep your files, copy the complete flash memory first. A restore of this copy is not tested on a board.",
+          text: "To keep your files, copy the complete flash memory first. The copy is useful only with the Xila build that is on the board now. Keep it private: it holds password hashes and the Wi-Fi password. A restore of this copy is not tested on a board.",
           link: {
             name: "Back up",
             path: "/how-to/look-after-a-panel/#back-up",

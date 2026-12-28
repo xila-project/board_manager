@@ -189,7 +189,7 @@ test("an image that does not fit in its partition is refused", async () => {
 });
 
 test("an installation on the Arduino leaves no byte of an earlier storage", () => {
-  // The releases before 28 December 2026 had the storage at 0x80000-0x100000.
+  // The builds of 15 to 22 December 2026 had the storage at 0x80000-0x100000.
   // This one has the firmware at 0x10000 and the storage at 0x90000.
   const files = RELEASE.boards["nano-33-ble"] ?? [];
   const sizeOf = (name: string) => {
