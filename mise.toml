@@ -1,0 +1,47 @@
+# Tasks and pinned tools of the board manager. The versions follow
+# mise/shared.toml of xila-project/workspace.
+[vars]
+node_version = "24.22.0"
+actionlint_version = "1.7.7"
+shellcheck_version = "0.11.0"
+
+[tools]
+node = "{{ vars.node_version }}"
+
+[tasks."dependencies:install"]
+description = "Install the locked dependencies without their installation scripts"
+run = "npm ci"
+
+[tasks.development]
+description = "Start the development server"
+run = "npm run development"
+
+[tasks.build]
+description = "Build the page into dist/"
+run = "npm run build"
+
+[tasks."ci:format"]
+description = "Check the format of each file"
+run = "npm run check:format"
+
+[tasks."ci:types"]
+description = "Check the types"
+run = "npm run check:types"
+
+[tasks."ci:unit-tests"]
+description = "Run the unit tests"
+run = "npm run test:unit"
+
+[tasks."ci:size"]
+description = "Compare the built page with its size limits"
+run = "npm run check:size"
+
+[tasks."ci:browser-tests"]
+description = "Test the built page in Chromium. XILA_CHROMIUM_PATH selects an installed browser"
+run = "npm run test:browser"
+
+[tasks."ci:lint-workflows"]
+description = "Run actionlint with ShellCheck"
+tools."aqua:rhysd/actionlint" = "{{ vars.actionlint_version }}"
+tools."aqua:koalaman/shellcheck" = "{{ vars.shellcheck_version }}"
+run = "actionlint"

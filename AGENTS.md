@@ -1,0 +1,40 @@
+# Xila board manager agent guide
+
+This repository holds the web application that manages one Xila board through a USB cable. The rules for every Xila repository are in [`AGENTS.md` of the workspace](https://github.com/xila-project/workspace/blob/main/AGENTS.md). This file adds the rules of this repository.
+
+Read `documentation/decisions/` before you change a design that a record covers. Add or supersede a record when you make a design choice.
+
+## Structure
+
+| Path                       | Content                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `src/`                     | The page: TypeScript and Preact                                                       |
+| `src/locales/`             | Each text of the page                                                                 |
+| `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
+| `src/styles/tokens.css`    | The design tokens of the website                                                      |
+| `configuration/`           | Plugins of the build                                                                  |
+| `scripts/`                 | Programs that run in Node.js                                                          |
+| `tests/unit/`              | Tests without a browser, with the test runner of Node.js                              |
+| `tests/browser/`           | Tests of the built page, with Playwright                                              |
+| `documentation/decisions/` | Decision records                                                                      |
+
+## Rules
+
+- **Dependencies.** At run time, only Preact and nanoflash. Each version is exact and at least seven days old. The age does not apply to a package of the maintainer, such as nanoflash (record 0002). No package runs an installation script (`.npmrc`). A new dependency needs a decision record.
+- **Files.** No script, font, image or data from another site, and no analytics.
+- **Text of a board or a registry.** Show it as a text node only. Do not use `innerHTML`, `dangerouslySetInnerHTML` or a Trusted Types policy.
+- **Texts of the page.** Put them in `src/locales/`. A text states what the page does today. Use Simplified Technical English. Do not write marketing text.
+- **Actions.** No dead button. If a function does not work on the connected board, do not show its button, and say in one sentence what works.
+- **Dangerous actions.** Before the action, show the name of the board, what is erased, what stays and the duration. The button names the action. Do not use a dialog of the browser.
+- **Colours and fonts.** Use the tokens of `src/styles/tokens.css`. Do not add a colour in a component.
+- **Views.** Check each view at 390, 768, 1024 and 1440 pixels, in both themes, with the keyboard and with reduced motion. `checkView` in `tests/browser/helpers.ts` does the measurable part.
+- **Serial ports.** The tests use a simulated port. Do not open a real port in a test.
+
+## Checks
+
+Run these commands before you open a pull request:
+
+```sh
+mise run ci:format && mise run ci:types && mise run ci:unit-tests
+mise run build && mise run ci:size && mise run ci:browser-tests
+```

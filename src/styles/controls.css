@@ -1,0 +1,52 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--xila-signal);
+  border-radius: var(--xila-radius-control);
+  background: var(--xila-signal);
+  color: #151617;
+  font: 600 0.9375rem/1.32 var(--xila-font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--xila-duration) var(--xila-ease),
+    border-color var(--xila-duration) var(--xila-ease);
+}
+
+.button:hover {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--xila-signal) 84%, #fff);
+}
+
+.button.secondary {
+  border-color: var(--xila-button-border);
+  background: transparent;
+  color: var(--foreground);
+}
+
+.button.secondary:hover {
+  border-color: var(--foreground);
+  background: var(--xila-hover);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--xila-radius-control);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--xila-hover);
+}
