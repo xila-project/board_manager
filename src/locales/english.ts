@@ -16,14 +16,35 @@ export const english = {
     problem: "Report a problem",
     website: "xila.dev",
   },
-  frame: {
-    demonstration: "Demonstration. No board is connected.",
-    complete: "Open the complete page",
+  navigation: "Board",
+  views: { board: "Board" },
+  frame: { complete: "Open the complete page" },
+  demonstration: {
+    name: "Demonstration",
+    title: "Demonstration. No board is connected.",
+    limits: "This page does not manage applications on a real board yet.",
+    leave: "Leave the demonstration",
   },
   start: {
     title: "Manage your Xila board",
+    demonstration:
+      "Look at a simulated board with its applications and its storage. You need no hardware.",
+    explore: "Explore the demonstration",
     development:
-      "This page is in development and does not manage a board yet. To install Xila on a board, use the board flasher of the website.",
+      "This page is in development and does not manage a real board yet. The board flasher of the website installs Xila on a board.",
     flasher: "Open the board flasher",
   },
+  board: {
+    screen: (names: string) => `Screen of the simulated board: ${names}`,
+    firmware: "Firmware",
+    built: "Built on",
+    commit: "Commit",
+    chip: "Chip",
+    connection: "Connection",
+    storage: (free: string) => `${free} of storage free`,
+    applications: "Applications",
+    otherFiles: "Other files",
+    free: "Free",
+  },
+  connections: { bridge: "USB bridge", native: "USB of the board" },
 };

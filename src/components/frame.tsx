@@ -2,7 +2,9 @@ import type { ComponentChildren } from "preact";
 
 import { COMMIT, REPOSITORY, WEBSITE, type Mode } from "../environment.ts";
 import { english as text } from "../locales/english.ts";
+import { addressOf, type Route, type View } from "../route.ts";
 import { useTheme } from "../theme.ts";
+import { Navigation } from "./navigation.tsx";
 
 function ThemeButton() {
   const [theme, change] = useTheme();
@@ -31,21 +33,35 @@ function ThemeButton() {
   );
 }
 
-/** The band above the page in a frame. The link opens a new tab. */
-export function FrameBanner() {
+/**
+ * The band above each view of the demonstration. In a frame, its link opens the
+ * complete page in a new tab.
+ */
+function DemonstrationBanner({ mode, view }: { mode: Mode; view: View }) {
   return (
-    <div class="banner">
+    <section class="banner" aria-label={text.demonstration.name}>
       <div class="wrap">
-        <p>{text.frame.demonstration}</p>
-        <a href={location.href} target="_blank" rel="noopener noreferrer">
-          {text.frame.complete}
-        </a>
+        <p>
+          <strong>{text.demonstration.title}</strong>{" "}
+          {text.demonstration.limits}
+        </p>
+        {mode === "framed" ? (
+          <a
+            href={new URL(addressOf(view), location.href).href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {text.frame.complete}
+          </a>
+        ) : (
+          <a href="#">{text.demonstration.leave}</a>
+        )}
       </div>
-    </div>
+    </section>
   );
 }
 
-export function Header({ children }: { children?: ComponentChildren }) {
+function Header({ children }: { children?: ComponentChildren }) {
   return (
     <header class="top">
       <div class="wrap bar">
@@ -53,16 +69,14 @@ export function Header({ children }: { children?: ComponentChildren }) {
           <span class="brand-mark" />
           <span class="brand-name">{text.name}</span>
         </a>
-        <div class="state">
-          {children}
-          <ThemeButton />
-        </div>
+        {children}
+        <ThemeButton />
       </div>
     </header>
   );
 }
 
-export function Footer() {
+function Footer() {
   return (
     <footer class="foot">
       <div class="wrap">
@@ -82,15 +96,18 @@ export function Footer() {
 
 export function Page({
   mode,
+  route,
   children,
 }: {
   mode: Mode;
+  route: Route;
   children: ComponentChildren;
 }) {
+  const view = route.page === "demonstration" ? route.view : undefined;
   return (
     <>
-      {mode === "framed" && <FrameBanner />}
-      <Header />
+      {view && <DemonstrationBanner mode={mode} view={view} />}
+      <Header>{view && <Navigation current={view} />}</Header>
       <main>
         <div class="wrap">{children}</div>
       </main>

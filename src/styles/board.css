@@ -1,0 +1,85 @@
+/* The parts that show a board and its applications. */
+.facts {
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.facts dt {
+  color: var(--muted-foreground);
+}
+
+.facts dd {
+  font-family: var(--xila-font-mono);
+  font-size: var(--xila-text-label);
+  line-height: 1.55rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* The edge of the housing around the drawn screen. */
+.device-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 0.75rem solid #1c1e20;
+  border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px var(--border);
+  font-family: var(--xila-font);
+}
+
+.application-icon {
+  flex: none;
+  font-family: var(--xila-font);
+}
+
+.meter {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.meter span,
+.key span {
+  background: var(--xila-signal);
+}
+
+.meter .other,
+.key .other {
+  background: var(--muted-foreground);
+}
+
+.meter .free,
+.key .free {
+  background: var(--muted);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--xila-text-small);
+}
+
+.key span {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 2px;
+}
+
+.key .free {
+  box-shadow: inset 0 0 0 1px var(--xila-button-border);
+}
