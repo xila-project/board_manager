@@ -186,7 +186,7 @@ export const english = {
       done: (name: string) => `The firmware of the ${name} is updated.`,
       next: "Sign in with your account. The page did not change the accounts, the applications, the files and the settings.",
       notStarted: {
-        text: "If Xila does not start, its files are possibly from an earlier build. Do not use Erase and install: it erases these files. Follow the recovery steps in the installation guide.",
+        text: "If Xila does not start, its files are possibly from an earlier build. Do not use Erase and install: it erases these files. The recovery steps in the installation guide write the earlier firmware as an update, which keeps them.",
         link: { name: "Installation guide", path: GUIDE },
       } as Note,
       written:
@@ -318,12 +318,12 @@ export const english = {
       "permission-denied":
         "This account cannot do this. Sign in as an administrator.",
       unsupported:
-        "The firmware of the board does not have this function. Install a newer build.",
+        "The firmware of the board does not have this function. Update the firmware.",
       failed: "The board refused this. It gives this reason:",
       "no-answer":
         "The board does not answer. Check the cable and the port. A board without Xila, or with an older build of Xila, does not answer.",
       "board-older":
-        "The firmware of the board is too old for this page. Install a newer build.",
+        "The firmware of the board is too old for this page. Update the firmware.",
       "module-older":
         "The firmware of the board is newer than this page. Load this page again.",
       "not-available":

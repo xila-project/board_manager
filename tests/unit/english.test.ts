@@ -15,3 +15,10 @@ test("the page says only sign in, and gives no path of the board", () => {
   assert.doesNotMatch(TEXTS, /\blog(ged)? (in|out)\b/i);
   assert.doesNotMatch(TEXTS, /\/configuration\//);
 });
+
+test("a problem never tells the user to install, which erases the files", () => {
+  const { connection, firmware } = english;
+  assert.doesNotMatch(JSON.stringify(connection), /\binstall\b/i);
+  assert.match(firmware.update.notStarted.text, /Do not use Erase and install/);
+  assert.match(firmware.update.notStarted.text, /as an update/);
+});
