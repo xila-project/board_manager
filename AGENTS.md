@@ -13,6 +13,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 | `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
 | `src/styles/tokens.css`    | The design tokens of the website                                                      |
 | `configuration/`           | Plugins of the build                                                                  |
+| `scripts/`                 | Programs that run in Node.js                                                          |
 | `tests/unit/`              | Tests without a browser, with the test runner of Node.js                              |
 | `tests/browser/`           | Tests of the built page, with Playwright                                              |
 | `documentation/decisions/` | Decision records                                                                      |
@@ -35,5 +36,5 @@ Run these commands before you open a pull request:
 
 ```sh
 mise run ci:format && mise run ci:types && mise run ci:unit-tests
-mise run build && mise run ci:browser-tests
+mise run build && mise run ci:size && mise run ci:browser-tests
 ```

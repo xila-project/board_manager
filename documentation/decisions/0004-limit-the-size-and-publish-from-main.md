@@ -1,0 +1,33 @@
+# 0004. Limit the size of the page and publish only from main
+
+- Status: Accepted
+- Date: 2026-12-28
+- Source: Recorded (https://github.com/xila-project/board_manager/issues/1)
+- Review trigger: The page gets the address board.xila.dev, a file goes over its limit, or GitHub Pages can send headers for a repository
+
+## Context
+
+A person opens the page to do one operation, also on a slow connection. A dependency can make the page larger without a visible change. The page is the part to protect (record 0003), so the way to publish it is a part of the protection.
+
+## Decision
+
+`scripts/check_size.ts` counts each file of the build and compares each group with its limit. A file without a group fails the check.
+
+| Group                      | Limit | Size on 2026-12-28 |
+| -------------------------- | ----- | ------------------ |
+| Page and styles, with gzip | 60 KB | 12.9 KB            |
+| Fonts                      | 41 KB | 40.5 KB            |
+
+`check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` runs for each change of `main`. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
+
+Each action is pinned by its commit. Dependabot proposes a new version of an action or a package after seven days.
+
+## Impact on the design priorities
+
+- Security: a tag of an action that moves does not change the workflow. A pull request cannot publish.
+- Maintainability: the shared `setup-node` action of the workspace is not used, because it calls other actions by tag.
+
+## Limits
+
+- The settings of the repository are not in these files: the source of GitHub Pages must be "GitHub Actions", and the environment `github-pages` must permit only `main`.
+- A deployment replaces all files. A page that was open before it cannot load a file with an old name. A reload of the page corrects this.

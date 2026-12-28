@@ -2,8 +2,9 @@
 
 Each record gives the context, the decision, the impact, the alternatives and the consequences of one choice. Add a record for a new design choice. When a choice changes, add a record and mark the earlier record as superseded.
 
-| Number                                       | Title                                           | Status   | Date       |
-| -------------------------------------------- | ----------------------------------------------- | -------- | ---------- |
-| [0001](0001-separate-application.md)         | Manage boards in a separate application         | Accepted | 2026-12-28 |
-| [0002](0002-typescript-preact-and-vite.md)   | Write the page with TypeScript, Preact and Vite | Accepted | 2026-12-28 |
-| [0003](0003-protect-the-code-of-the-page.md) | Protect the code of the page first              | Accepted | 2026-12-28 |
+| Number                                               | Title                                                 | Status   | Date       |
+| ---------------------------------------------------- | ----------------------------------------------------- | -------- | ---------- |
+| [0001](0001-separate-application.md)                 | Manage boards in a separate application               | Accepted | 2026-12-28 |
+| [0002](0002-typescript-preact-and-vite.md)           | Write the page with TypeScript, Preact and Vite       | Accepted | 2026-12-28 |
+| [0003](0003-protect-the-code-of-the-page.md)         | Protect the code of the page first                    | Accepted | 2026-12-28 |
+| [0004](0004-limit-the-size-and-publish-from-main.md) | Limit the size of the page and publish only from main | Accepted | 2026-12-28 |
