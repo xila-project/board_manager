@@ -2,16 +2,20 @@
 
 A web application that manages one [Xila](https://www.xila.dev) board through a USB cable.
 
-Status: in development. No version is published yet. To install Xila on a board today, use the [board flasher](https://www.xila.dev/board-flasher/).
+## Functions
 
-## Purpose
+| Function                                                  | Real board | Demonstration |
+| --------------------------------------------------------- | ---------- | ------------- |
+| Install the firmware, which erases the accounts and files | Yes        | No            |
+| Update the firmware and keep the files                    | No         | No            |
+| List, install, update and remove applications             | No         | Yes           |
+| Change the settings                                       | No         | Yes           |
 
-- Install and update the firmware of a board.
-- List, add and remove applications, also when the board has no network.
-- Change settings.
-- Try a simulated board without hardware.
+The demonstration uses a simulated board in the browser. The applications and settings of a real board need [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). An update needs a comparison of the flash layout ([decision record 0008](documentation/decisions/0008-offer-only-a-new-installation.md)).
 
-The page is static. It has no server, no account and no analytics. The browser speaks to the board with Web Serial.
+`src/firmware/boards.ts` lists the supported boards. The installation needs a browser with Web Serial.
+
+The page is static. It has no server, no account and no analytics.
 
 ## Development
 

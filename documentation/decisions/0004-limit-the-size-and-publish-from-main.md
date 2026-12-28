@@ -13,10 +13,15 @@ A person opens the page to do one operation, also on a slow connection. A depend
 
 `scripts/check_size.ts` counts each file of the build and compares each group with its limit. A file without a group fails the check.
 
-| Group                      | Limit | Size on 2026-12-28 |
-| -------------------------- | ----- | ------------------ |
-| Page and styles, with gzip | 60 KB | 12.9 KB            |
-| Fonts                      | 41 KB | 40.5 KB            |
+| Group                           | Limit  | Size on 2026-12-28 |
+| ------------------------------- | ------ | ------------------ |
+| Page and styles, with gzip      | 60 KB  | 33.8 KB            |
+| Modules of nanoflash, with gzip | 520 KB | 501.7 KB           |
+| Fonts                           | 41 KB  | 40.5 KB            |
+| Captures of applications        | 45 KB  | 43.6 KB            |
+| Files of the release            | 24 MB  | 23.8 MB            |
+
+A visitor does not download all of these files. The page loads nanoflash and the files of one board only after the user selects an installation.
 
 `check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` starts by hand until the page can install firmware, so a change of `main` never publishes an incomplete page. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
 
