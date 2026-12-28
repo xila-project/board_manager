@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Source: Recorded (https://github.com/xila-project/board_manager/issues/1)
-- Review trigger: The page can install firmware, a file goes over its limit, or GitHub Pages can send headers for a repository
+- Review trigger: The page gets another address, a file goes over its limit, or GitHub Pages can send headers for a repository
 
 ## Context
 
@@ -23,7 +23,7 @@ A person opens the page to do one operation, also on a slow connection. A depend
 
 A visitor does not download all of these files. The page loads nanoflash and the files of one board only after the user selects an installation.
 
-`check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` starts by hand until the page can install firmware, so a change of `main` never publishes an incomplete page. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
+`check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` runs for each change of `main`. Until the page could install firmware, it started only by hand, so that no incomplete page was published. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
 
 Each action is pinned by its commit. Dependabot proposes a new version of an action or a package after seven days.
 
