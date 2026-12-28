@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Source: Recorded (https://github.com/xila-project/board_manager/issues/1)
-- Review trigger: The page gets the address board.xila.dev, a file goes over its limit, or GitHub Pages can send headers for a repository
+- Review trigger: The page can install firmware, a file goes over its limit, or GitHub Pages can send headers for a repository
 
 ## Context
 
@@ -18,7 +18,7 @@ A person opens the page to do one operation, also on a slow connection. A depend
 | Page and styles, with gzip | 60 KB | 12.9 KB            |
 | Fonts                      | 41 KB | 40.5 KB            |
 
-`check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` runs for each change of `main`. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
+`check.yml` runs for each pull request: format, types, workflows, unit tests, build, size and browser tests. `publish.yml` starts by hand until the page can install firmware, so a change of `main` never publishes an incomplete page. It runs the same checks first, then builds and publishes to GitHub Pages. A run on another branch publishes nothing. Only the job that deploys has a permission to write.
 
 Each action is pinned by its commit. Dependabot proposes a new version of an action or a package after seven days.
 
@@ -29,5 +29,5 @@ Each action is pinned by its commit. Dependabot proposes a new version of an act
 
 ## Limits
 
-- The settings of the repository are not in these files: the source of GitHub Pages must be "GitHub Actions", and the environment `github-pages` must permit only `main`.
+- The settings of the repository are not in these files: the source of GitHub Pages must be "GitHub Actions", the environment `github-pages` must permit only `main`, and the address must be `board.xila.dev` before the first publication. Without it, the page shares the origin of `github.io` with other projects.
 - A deployment replaces all files. A page that was open before it cannot load a file with an old name. A reload of the page corrects this.
