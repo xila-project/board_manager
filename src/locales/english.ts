@@ -1,3 +1,14 @@
+const LOST =
+  "The connection to the board stopped. Connect the board again and try again.";
+const NO_DOWNLOAD =
+  "The page cannot download the files. Check the network, load this page again and try again.";
+
+/** A text about a board, with a page of the website that continues it. */
+export interface Note {
+  readonly text: string;
+  readonly link?: { readonly name: string; readonly path: string };
+}
+
 /**
  * Each text of the page. Another language is another object of the same type.
  * A text states what the page does today.
@@ -48,31 +59,62 @@ export const english = {
     boards: "Your board",
     notes: {
       "wt32-sc01-plus": [
-        'An installation over a build from before 20 December 2026 can leave old password hashes and the Wi-Fi password in the flash memory. Before you give such a board away, erase its complete flash memory: see "Look after a panel" on xila.dev.',
+        {
+          text: "If the board has Xila from before 20 December 2026, an installation can leave old password hashes and the Wi-Fi password in the flash memory. Before you give this board away, erase its complete flash memory.",
+          link: {
+            name: "Give a panel away",
+            path: "/how-to/look-after-a-panel/#give-a-panel-away",
+          },
+        },
+        {
+          text: "To keep your files, copy the complete flash memory first. A restore of this copy is not tested on a board.",
+          link: {
+            name: "Back up",
+            path: "/how-to/look-after-a-panel/#back-up",
+          },
+        },
+      ],
+      "wt32-sc01": [
+        {
+          text: "On Windows, this board can need the CP210x driver from Silicon Labs. Without it, the list of ports is empty.",
+        },
       ],
       "nano-33-ble": [
-        "The board changes its port during the installation. After about 15 seconds, the page asks for the port a second time.",
+        {
+          text: "The board changes its port during the installation. After about 15 seconds, the page can ask for the port a second time.",
+        },
       ],
-      "esp32-generic": ["The chip must have revision 1.0 or later."],
+      "esp32-generic": [{ text: "The chip must have revision 1.0 or later." }],
       "esp32-s3-generic": [
-        "Modules with octal flash memory, for example the ESP32-S3-WROOM-2, do not work.",
+        {
+          text: "Modules with octal flash memory, for example the ESP32-S3-WROOM-2, do not work.",
+        },
       ],
       "esp32-c3-generic": [
-        "The chip must have revision 0.3 or later. An older chip accepts the installation, but Xila does not start.",
+        {
+          text: "The chip must have revision 0.3 or later. An older chip accepts the installation, but Xila does not start.",
+        },
       ],
-    } as Partial<Record<string, readonly string[]>>,
+    } as Partial<Record<string, readonly Note[]>>,
     generic: [
-      "This image is for development boards with this chip and at least 4 MB of flash memory. It is not tested on a board yet.",
-      "Use the UART port of the board, which has a USB-to-UART bridge. A board that has only the USB port of the chip does not work yet.",
-    ],
+      {
+        text: "This image is for development boards with this chip and at least 4 MB of flash memory. It is not tested on a board yet. On a WT32 board, select that board.",
+      },
+      {
+        text: "Use the UART port of the board, which has a USB-to-UART bridge. A board that has only the USB port of the chip does not work yet.",
+      },
+      {
+        text: "On Windows, the bridge can need a driver, for example CP210x from Silicon Labs or CH340 from WCH. Without it, the list of ports is empty.",
+      },
+    ] as readonly Note[],
     chip: "Chip",
-    build: "Build",
+    firmware: "Firmware",
     download: "Download",
     erased: "Erased",
     erasedValue: "accounts, applications, files, settings",
     stays: "Stays",
     staysValue: "none of your data",
-    staysWithScreen: "the files on a microSD card",
+    staysWithCard: "the files on a microSD card",
     duration: "Duration",
     durationValue: "some minutes",
     update:
@@ -85,7 +127,14 @@ export const english = {
     question: (name: string) => `Erase the ${name} and install Xila?`,
     working: (name: string) => `Install Xila on the ${name}`,
     warning:
-      "You cannot undo this. After you continue, the browser asks which port this page can use.",
+      "You cannot undo this. The page checks the chip of the board, not its model, so disconnect other boards.",
+    port: "After you continue, the browser asks which port this page can use.",
+    portName: {
+      "wt32-sc01-plus":
+        'The name of this board in the list is usually "USB JTAG/serial debug unit", or "USB Serial Device" on Windows.',
+      "wt32-sc01":
+        'The name of this board in the list usually contains "CP210".',
+    } as Partial<Record<string, string>>,
     note: "Do not disconnect the cable, and keep this page open.",
     steps: {
       download: "Read the files",
@@ -96,7 +145,7 @@ export const english = {
     },
     bootloader: {
       message:
-        "The board is now in its boot loader, and has another port. Select this port in the window of the browser.",
+        "The board is now in its boot loader, and has another port. Select this port in the window of the browser. Nothing is changed yet: to cancel, press the reset button of the board one time.",
       action: "Select the port",
     },
     done: (name: string) => `Xila is installed on the ${name}.`,
@@ -105,6 +154,8 @@ export const english = {
       "Create the first account on the serial console of the board.",
     guide: "Installation guide and recovery",
     reset: "The board did not restart. Press its reset button.",
+    notCompared:
+      "The page did not compare the content of the board with the files, because the board does not permit it.",
     limits:
       "This page cannot manage the applications and the settings of the board yet.",
     unwritten: "Nothing is changed on the board.",
@@ -114,12 +165,14 @@ export const english = {
       "no-port-chosen": "No port is selected.",
       "port-request-refused": "The browser did not show the list of ports.",
       io: "The browser cannot use the port. Close each program that uses it, connect the board again and try again.",
-      disconnected:
-        "The connection to the board stopped. Connect the board again and try again.",
+      "port-not-open":
+        "The browser cannot open the port. Close each program that uses it, then try again. On Linux, your account needs the right to use serial ports.",
+      disconnected: LOST,
+      "not-granted": LOST,
       "wrong-chip":
         "The board on this port has another chip. Select the correct board or the correct port.",
       "no-sync":
-        "The board does not answer. Use a USB cable that carries data, connect the board again and try again.",
+        "The board does not answer. Use a USB cable that carries data. If the board has the buttons BOOT and RESET (or EN), hold BOOT, press and release RESET, then release BOOT. Try again.",
       "no-response":
         "The board does not answer. Use a USB cable that carries data, connect the board again and try again.",
       "not-in-download-mode":
@@ -129,8 +182,8 @@ export const english = {
       "flash-too-small": "The flash memory of the board is too small for Xila.",
       "checksum-mismatch":
         "A downloaded file is not correct. Load this page again and try again.",
-      "image-source":
-        "The page cannot download the files. Check the network, load this page again and try again.",
+      "image-source": NO_DOWNLOAD,
+      "layout-file": NO_DOWNLOAD,
       "verification-failed":
         "The content of the board is not correct. Try again.",
       unknown: "The installation stopped. Load this page again and try again.",

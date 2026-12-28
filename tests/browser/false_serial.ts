@@ -21,6 +21,8 @@ export interface Session {
   readonly vendor: number;
   readonly product: number;
   readonly events: readonly PortEvent[];
+  /** Another program uses the port. */
+  readonly busy?: boolean;
 }
 
 function readTokens(text: string): Token[] {
@@ -88,7 +90,7 @@ export function remainingEvents(page: Page): Promise<number[]> {
 function playSessions(sessions: readonly (Session | null)[]): void {
   const lost = () => new DOMException("The device is lost.", "NetworkError");
 
-  function createPort({ vendor, product, events }: Session) {
+  function createPort({ vendor, product, events, busy }: Session) {
     let next = 0;
     let position = 0;
     let taken = 0;
@@ -139,6 +141,10 @@ function playSessions(sessions: readonly (Session | null)[]): void {
       getInfo: () => ({ usbVendorId: vendor, usbProductId: product }),
       open({ baudRate }: { baudRate: number }) {
         if (!present) return Promise.reject(lost());
+        if (busy)
+          return Promise.reject(
+            new DOMException("Failed to open serial port.", "NetworkError"),
+          );
         port.readable = new ReadableStream({
           start: (controller) => void (input = controller),
           cancel: () => void (input = undefined),
@@ -149,6 +155,7 @@ function playSessions(sessions: readonly (Session | null)[]): void {
         });
         const event = events[next];
         if (event?.kind === "baud" && event.rate === baudRate) advance();
+        else settle();
         return Promise.resolve();
       },
       close() {
@@ -157,6 +164,7 @@ function playSessions(sessions: readonly (Session | null)[]): void {
         return Promise.resolve();
       },
       async setSignals(signals: SerialOutputSignals) {
+        if (!present) throw lost();
         const event = events[next];
         if (
           event?.kind !== "signals" ||

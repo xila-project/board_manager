@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Facts } from "../components/facts.tsx";
 import {
@@ -16,7 +17,7 @@ import {
   RELEASE,
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
-import { english } from "../locales/english.ts";
+import { english, type Note } from "../locales/english.ts";
 import { addressOf } from "../route.ts";
 import {
   INSTALLATION_STEPS,
@@ -27,6 +28,7 @@ import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
+const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RELEASE.tag}`;
 
 /** Asks before the page closes: an interrupted write leaves a board that does not start. */
 const keepOpen = (event: Event) => event.preventDefault();
@@ -41,7 +43,7 @@ function errorOf(error: unknown): unknown {
 
 function installation(
   board: SupportedBoard,
-  onRestart: (restarted: boolean) => void,
+  onChange: (installed: Installed | undefined) => void,
 ): Operation {
   const installer = new Installer(manifestAddress(board), downloadSize(board));
   // An error shows when the user starts the installation.
@@ -53,6 +55,9 @@ function installation(
       <div class="warning stack">
         <Facts rows={effects(board)} />
         <p>{text.warning}</p>
+        <p>
+          {text.port} {text.portName[board.identifier]}
+        </p>
       </div>
     ),
     action: text.action,
@@ -64,11 +69,13 @@ function installation(
     note: text.note,
     done: text.done(board.name),
     run: async (progress) => {
+      // The result of an earlier installation is not true any more.
+      onChange(undefined);
       addEventListener("beforeunload", keepOpen);
       try {
         const result = await installer.install(progress);
         if (result.name === "bootloader") return text.bootloader;
-        onRestart(result.restarted);
+        onChange({ ...result, board });
         return undefined;
       } catch (error) {
         throw errorOf(error);
@@ -79,10 +86,12 @@ function installation(
   };
 }
 
-function effects({ screen }: SupportedBoard): [string, string][] {
+function effects({
+  memoryCard,
+}: SupportedBoard): [string, ComponentChildren][] {
   return [
     [text.erased, text.erasedValue],
-    [text.stays, screen ? text.staysWithScreen : text.staysValue],
+    [text.stays, memoryCard ? text.staysWithCard : text.staysValue],
     [text.duration, text.durationValue],
   ];
 }
@@ -127,13 +136,21 @@ function BoardDetails({
   return (
     <div class="stack">
       <h2>{board.name}</h2>
-      {notes.map((note) => (
-        <p key={note}>{note}</p>
+      {notes.map(({ text, link }: Note) => (
+        <p key={text}>
+          {text}
+          {link && (
+            <>
+              {" "}
+              <a href={`${WEBSITE}${link.path}`}>{link.name}</a>
+            </>
+          )}
+        </p>
       ))}
       <Facts
         rows={[
           [text.chip, board.chipName],
-          [text.build, BUILD.commit],
+          [text.firmware, <a href={RELEASE_PAGE}>{BUILD.commit}</a>],
           [text.download, formatSize(downloadSize(board))],
           ...effects(board),
         ]}
@@ -167,16 +184,27 @@ function Unsupported() {
 interface Installed {
   readonly board: SupportedBoard;
   readonly restarted: boolean;
+  readonly compared: boolean;
 }
 
-/** What the user does after an installation. */
-function Result({ installed: { board, restarted } }: { installed: Installed }) {
+/** What the user does after an installation. The title takes the focus. */
+function Result({
+  installed: { board, restarted, compared },
+}: {
+  installed: Installed;
+}) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div class="result" role="status">
-      <p>
-        <strong>{text.done(board.name)}</strong>
-      </p>
+    <div class="result" role="region" aria-labelledby="result">
+      <h2 id="result" ref={title} tabIndex={-1}>
+        {text.done(board.name)}
+      </h2>
       {!restarted && <p>{text.reset}</p>}
+      {!compared && <p>{text.notCompared}</p>}
       <p>{board.screen ? text.next : text.nextWithoutScreen}</p>
       <p>{text.limits}</p>
     </div>
@@ -188,23 +216,17 @@ export function FirmwareView() {
   const [open, setOpen] = useState(false);
   const [installed, setInstalled] = useState<Installed>();
   const operation = useMemo(
-    () =>
-      open && board
-        ? installation(board, (restarted) => setInstalled({ board, restarted }))
-        : undefined,
+    () => (open && board ? installation(board, setInstalled) : undefined),
     [board, open],
   );
-  useEffect(() => {
-    if (installed) scrollTo(0, 0);
-  }, [installed]);
-
   return (
     <>
       <div class="head">
         <Title>{text.title}</Title>
         <p class="lead">{text.introduction(formatDay(BUILD.date))}</p>
       </div>
-      {installed && <Result installed={installed} />}
+      {/* An open window keeps the focus, so the result shows after it. */}
+      {installed && !open && <Result installed={installed} />}
       <div class="two">
         <BoardList selected={board} onSelect={setBoard} />
         {board ? (
