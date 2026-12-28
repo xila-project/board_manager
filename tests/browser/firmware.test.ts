@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import {
   readSessions,
@@ -11,160 +11,14 @@ import {
 import { BOARDS } from "../../src/firmware/boards.ts";
 import { manifestAddress } from "../../src/firmware/release.ts";
 import { checkView, collectErrors } from "./helpers.ts";
-
-// The images of the recorded sessions of nanoflash.
-const APPLICATION = Buffer.from(
-  Array.from({ length: 8192 }, (_, index) => (index * 7) % 256),
-);
-const BOOTLOADER = Buffer.from(
-  Array.from({ length: 4096 }, (_, index) => index % 251),
-);
-
-const FILES: Record<string, Buffer | string> = {
-  "wt32-sc01-plus-install.json": JSON.stringify({
-    board: [
-      {
-        identifier: "wt32-sc01-plus",
-        protocol: "espressif",
-        chip: "esp32-s3",
-        layout: "espressif.toml",
-        reset: "espressif-usb-serial-jtag",
-        "application-devices": [{ vendor: 0x303a, product: 0x1001 }],
-        image: [
-          { partition: "bootloader", path: "bootloader.bin" },
-          { partition: "application", path: "application.bin" },
-        ],
-      },
-    ],
-  }),
-  "nano-33-ble-install.json": JSON.stringify({
-    board: [
-      {
-        identifier: "nano-33-ble",
-        protocol: "samba",
-        chip: "nrf52840",
-        layout: "arduino.toml",
-        reset: "touch-1200",
-        "application-devices": [{ vendor: 0x2341, product: 0x805a }],
-        "bootloader-devices": [{ vendor: 0x2341, product: 0x005a }],
-        image: [{ partition: "application", path: "application.bin" }],
-      },
-    ],
-  }),
-  "bootloader.bin": BOOTLOADER,
-  "application.bin": APPLICATION,
-  "espressif.toml": `[flash]
-size = "8 MiB"
-alignment = "4 KiB"
-base-address = 0x0
-[[partition]]
-name = "bootloader"
-role = "bootloader"
-offset = 0x0
-size = "32 KiB"
-[[partition]]
-name = "partition-table"
-role = "partition-table"
-offset = 0x8000
-size = "4 KiB"
-[[partition]]
-name = "nvs"
-role = "custom"
-size = "24 KiB"
-espressif = { type = "data", subtype = "nvs" }
-[[partition]]
-name = "otadata"
-role = "custom"
-size = "8 KiB"
-espressif = { type = "data", subtype = "ota" }
-[[partition]]
-name = "application"
-role = "firmware"
-size = "1 MiB"
-alignment = "64 KiB"
-[[partition]]
-name = "ota-0"
-role = "update"
-slot = 0
-size = "1 MiB"
-alignment = "64 KiB"
-[[partition]]
-name = "ota-1"
-role = "update"
-slot = 1
-size = "1 MiB"
-alignment = "64 KiB"
-[[partition]]
-name = "storage"
-role = "storage"
-filesystem = "littlefs"
-size = "remaining"
-`,
-  "arduino.toml": `[flash]
-size = "1 MiB"
-base-address = 0x0
-[[partition]]
-name = "bootloader"
-role = "bootloader"
-offset = 0x0
-size = 0x10000
-[[partition]]
-name = "application"
-role = "firmware"
-size = "remaining"
-[[partition]]
-name = "storage"
-role = "storage"
-offset = 0xF0000
-size = "64 KiB"
-`,
-};
-
-const MISSING = "missing";
-
-/** The recorded session for the WT32-SC01 Plus. */
-function recordedSession(): Session {
-  const [session] = readSessions("esp32-s3");
-  if (session === undefined) throw new Error("no session");
-  return session;
-}
-
-/** The same session with a lost connection in place of its last events. */
-function stoppedSession(missing: number): Session {
-  const session = recordedSession();
-  return {
-    ...session,
-    events: [...session.events.slice(0, -missing), { kind: "disconnect" }],
-  };
-}
-
-/** Types the name of the board, then starts the installation. */
-async function install(dialog: Locator, board: string) {
-  await dialog.getByRole("textbox").fill(board);
-  await dialog.getByRole("button", { name: "Erase and install" }).click();
-}
-
-/** Opens the question of one board, with small files in place of the release. */
-async function openQuestion(
-  page: Page,
-  board: string,
-  sessions: readonly (Session | null)[],
-  changes: Record<string, Buffer | string> = {},
-) {
-  await useSessions(page, sessions);
-  await page.route("**/boards/*/*", (route) => {
-    const name = route.request().url().split("/").at(-1) ?? "";
-    const body = changes[name] ?? FILES[name];
-    return body === undefined
-      ? route.abort()
-      : route.fulfill(body === MISSING ? { status: 404 } : { body });
-  });
-  await page.goto("/");
-  await page.getByRole("link", { name: "Install Xila" }).click();
-  await page.getByRole("radio", { name: board }).first().check();
-  await page.getByRole("button", { name: "Erase and install" }).click();
-  return page.getByRole("dialog");
-}
+import {
+  FILES,
+  install,
+  MISSING,
+  openQuestion,
+  recordedSession,
+  stoppedSession,
+} from "./installation.ts";
 
 test("the view is accessible at each width in both themes", async ({
   page,

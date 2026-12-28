@@ -1,0 +1,231 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { RELEASE } from "../../src/firmware/release.ts";
+import { readSessions, useSessions, type Session } from "./false_serial.ts";
+
+// The images of the recorded sessions of nanoflash.
+const APPLICATION = Buffer.from(
+  Array.from({ length: 8192 }, (_, index) => (index * 7) % 256),
+);
+const BOOTLOADER = Buffer.from(
+  Array.from({ length: 4096 }, (_, index) => index % 251),
+);
+
+export const FILES: Record<string, Buffer | string> = {
+  "wt32-sc01-plus-install.json": JSON.stringify({
+    board: [
+      {
+        identifier: "wt32-sc01-plus",
+        protocol: "espressif",
+        chip: "esp32-s3",
+        layout: "espressif.toml",
+        reset: "espressif-usb-serial-jtag",
+        "application-devices": [{ vendor: 0x303a, product: 0x1001 }],
+        image: [
+          { partition: "bootloader", path: "bootloader.bin" },
+          { partition: "application", path: "application.bin" },
+        ],
+      },
+    ],
+  }),
+  "wt32-sc01-plus-update.json": JSON.stringify({
+    board: [
+      {
+        identifier: "wt32-sc01-plus",
+        protocol: "espressif",
+        chip: "esp32-s3",
+        reset: "espressif-usb-serial-jtag",
+        "application-devices": [{ vendor: 0x303a, product: 0x1001 }],
+        image: [{ offset: 0x20000, path: "application.bin" }],
+      },
+    ],
+  }),
+  "nano-33-ble-install.json": JSON.stringify({
+    board: [
+      {
+        identifier: "nano-33-ble",
+        protocol: "samba",
+        chip: "nrf52840",
+        layout: "arduino.toml",
+        reset: "touch-1200",
+        "application-devices": [{ vendor: 0x2341, product: 0x805a }],
+        "bootloader-devices": [{ vendor: 0x2341, product: 0x005a }],
+        image: [{ partition: "application", path: "application.bin" }],
+      },
+    ],
+  }),
+  "bootloader.bin": BOOTLOADER,
+  "application.bin": APPLICATION,
+  "espressif.toml": `[flash]
+size = "8 MiB"
+alignment = "4 KiB"
+base-address = 0x0
+[[partition]]
+name = "bootloader"
+role = "bootloader"
+offset = 0x0
+size = "32 KiB"
+[[partition]]
+name = "partition-table"
+role = "partition-table"
+offset = 0x8000
+size = "4 KiB"
+[[partition]]
+name = "nvs"
+role = "custom"
+size = "24 KiB"
+espressif = { type = "data", subtype = "nvs" }
+[[partition]]
+name = "otadata"
+role = "custom"
+size = "8 KiB"
+espressif = { type = "data", subtype = "ota" }
+[[partition]]
+name = "application"
+role = "firmware"
+size = "1 MiB"
+alignment = "64 KiB"
+[[partition]]
+name = "ota-0"
+role = "update"
+slot = 0
+size = "1 MiB"
+alignment = "64 KiB"
+[[partition]]
+name = "ota-1"
+role = "update"
+slot = 1
+size = "1 MiB"
+alignment = "64 KiB"
+[[partition]]
+name = "storage"
+role = "storage"
+filesystem = "littlefs"
+size = "remaining"
+`,
+  "arduino.toml": `[flash]
+size = "1 MiB"
+base-address = 0x0
+[[partition]]
+name = "bootloader"
+role = "bootloader"
+offset = 0x0
+size = 0x10000
+[[partition]]
+name = "application"
+role = "firmware"
+size = "remaining"
+[[partition]]
+name = "storage"
+role = "storage"
+offset = 0xF0000
+size = "64 KiB"
+`,
+};
+
+export const MISSING = "missing";
+
+/** The recorded session for the WT32-SC01 Plus. */
+export function recordedSession(): Session {
+  const [session] = readSessions("esp32-s3");
+  if (session === undefined) throw new Error("no session");
+  return session;
+}
+
+/** The same session with a lost connection in place of its last events. */
+export function stoppedSession(missing: number): Session {
+  const session = recordedSession();
+  return {
+    ...session,
+    events: [...session.events.slice(0, -missing), { kind: "disconnect" }],
+  };
+}
+
+/** Types the name of the board, then starts the installation. */
+export async function install(dialog: Locator, board: string) {
+  await dialog.getByRole("textbox").fill(board);
+  await dialog.getByRole("button", { name: "Erase and install" }).click();
+}
+
+/** Opens the question of one board, with small files in place of the release. */
+export async function openQuestion(
+  page: Page,
+  board: string,
+  sessions: readonly (Session | null)[],
+  changes: Record<string, Buffer | string> = {},
+  action: "Erase and install" | "Update the firmware" = "Erase and install",
+) {
+  await useSessions(page, sessions);
+  await page.route("**/boards/*/*", (route) => {
+    const name = route.request().url().split("/").at(-1) ?? "";
+    const body = changes[name] ?? FILES[name];
+    return body === undefined
+      ? route.abort()
+      : route.fulfill(body === MISSING ? { status: 404 } : { body });
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Install or update Xila" }).click();
+  await page.getByRole("radio", { name: board }).first().check();
+  await page.getByRole("button", { name: action }).click();
+  return page.getByRole("dialog");
+}
+
+const COMMAND = { begin: 0x10, digest: 0x13 };
+type Events = Session["events"];
+
+/** The places of a command of the ROM loader in the events of a session. */
+function placesOf(events: Events, command: number): number[] {
+  return events.flatMap((event, index) =>
+    event.kind === "host" && event.tokens[2] === command ? [index] : [],
+  );
+}
+
+const little = (value: number) =>
+  [0, 8, 16, 24].map((shift) => (value >> shift) & 0xff);
+
+/** The bytes that the WT32-SC01 Plus of the release has as its partition table. */
+export function partitionTable(): Buffer {
+  const rows = RELEASE.updates["wt32-sc01-plus"]?.partitionTable.rows ?? [];
+  return Buffer.concat([
+    Buffer.from(rows.join(""), "hex"),
+    Buffer.alloc(32, 255),
+  ]);
+}
+
+/**
+ * The session of an update. It has the parts of the recorded installation: the
+ * connection, the write of the application and the restart. `answer` is the
+ * answer to the request for the digest of the partition table. A board that is
+ * refused gets the restart directly.
+ */
+export function updateSession(
+  answer: readonly number[],
+  { refused = false }: { refused?: boolean } = {},
+): Session {
+  const session = recordedSession();
+  const { events } = session;
+  const [firstWrite] = placesOf(events, COMMAND.begin);
+  const write = placesOf(events, COMMAND.begin).at(-1);
+  const check = placesOf(events, COMMAND.digest).at(-1);
+  if (firstWrite === undefined || write === undefined || check === undefined)
+    throw new Error("the session has no write");
+  const request = [
+    ...[0xc0, 0x00, 0x13, 0x10, 0x00, 0, 0, 0, 0],
+    ...little(0x10000),
+    ...little(partitionTable().length),
+    ...Array.from({ length: 8 }, () => 0),
+    0xc0,
+  ];
+  return {
+    ...session,
+    events: [
+      ...events.slice(0, firstWrite),
+      { kind: "host", tokens: request },
+      { kind: "device", bytes: answer },
+      // The start of the write, its data, and the answer to each one.
+      ...(refused ? [] : events.slice(write, write + 4)),
+      ...(refused ? [] : events.slice(check, check + 2)),
+      ...events.slice(check + 2),
+    ],
+  };
+}

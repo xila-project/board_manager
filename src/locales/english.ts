@@ -8,6 +8,8 @@ const NO_DOWNLOAD =
 /** A text about a board, with a page of the website that continues it. */
 export interface Note {
   readonly text: string;
+  /** The note is only for an installation. */
+  readonly installation?: boolean;
   readonly link?: { readonly name: string; readonly path: string };
 }
 
@@ -49,18 +51,18 @@ export const english = {
   start: {
     title: "Manage your Xila board",
     introduction:
-      "Install Xila on a board through a USB cable, or look at a simulated board first. You need no account.",
-    install: "Install Xila",
+      "Install or update Xila on a board through a USB cable, or look at a simulated board first. You need no account.",
+    install: "Install or update Xila",
     connect: "Connect a board",
     explore: "Explore the demonstration",
     screen: "Simulated screen",
     limits:
-      "On a real board, this page installs the firmware. The demonstration also shows applications and settings.",
+      "On a real board, this page installs and updates the firmware. The demonstration also shows applications and settings.",
     limitsWithSession:
-      "On a real board, this page installs the firmware, shows its version and signs you in. The demonstration also shows applications and settings.",
+      "On a real board, this page installs and updates the firmware, shows its version and signs you in. The demonstration also shows applications and settings.",
   },
   firmware: {
-    title: "Install Xila",
+    title: "Install or update Xila",
     introduction: (day: string) =>
       `This page writes the development build of ${day} to your board.`,
     boards: "Your board",
@@ -68,6 +70,7 @@ export const english = {
       "wt32-sc01-plus": [
         {
           text: "If the board has Xila from before 20 December 2026, an installation can leave old password hashes and the Wi-Fi password in the flash memory. Before you give this board away, erase its complete flash memory.",
+          installation: true,
           link: {
             name: "Give a panel away",
             path: "/how-to/look-after-a-panel/#give-a-panel-away",
@@ -75,6 +78,7 @@ export const english = {
         },
         {
           text: "To keep your files, copy the complete flash memory first. The copy is useful only with the Xila build that is on the board now. Keep it private: it holds password hashes and the Wi-Fi password. A restore of this copy is not tested on a board.",
+          installation: true,
           link: {
             name: "Back up",
             path: "/how-to/look-after-a-panel/#back-up",
@@ -122,17 +126,66 @@ export const english = {
     stays: "Stays",
     staysValue: "none of your data",
     staysWithCard: "the files on a microSD card",
+    replaced: "Replaced",
+    replacedValue: "the firmware",
     duration: "Duration",
     durationValue: "some minutes",
-    update:
-      "This page cannot update a board and keep its files, because it cannot compare the layout of the flash memory yet.",
     select:
-      "Select your board to see its files and what the installation erases.",
-    action: "Erase and install",
-    question: (name: string) => `Erase the ${name} and install Xila?`,
-    working: (name: string) => `Install Xila on the ${name}`,
-    warning:
-      "You cannot undo this. The page checks the chip of the board, not its model, so disconnect other boards.",
+      "Select your board to see what an update and an installation change.",
+    install: {
+      name: "Install",
+      purpose: "For a new board, or to erase a board and start again.",
+      action: "Erase and install",
+      question: (name: string) => `Erase the ${name} and install Xila?`,
+      working: (name: string) => `Install Xila on the ${name}`,
+      warning:
+        "You cannot undo this. The page checks the chip of the board, not its model, so disconnect other boards.",
+      steps: {
+        download: "Read the files",
+        connection: "Connect to the board",
+        writing: "Erase the board and write the files",
+        verification: "Compare the content of the board",
+        restart: "Restart the board",
+      },
+      done: (name: string) => `Xila is installed on the ${name}.`,
+      next: "Create the first account on the screen of the board, or on its serial console.",
+      nextWithoutScreen:
+        "Create the first account on the serial console of the board.",
+      written:
+        "The board possibly does not start before an installation is complete.",
+    },
+    update: {
+      name: "Update",
+      purpose:
+        "For a board that has Xila. Your data stays on the board, and the applications keep their version.",
+      staysValue: "accounts, applications, files, settings",
+      impossible: (name: string) =>
+        `This page cannot update the ${name}, because this board has no partition table that the page can compare. An installation is possible, and it erases your data.`,
+      action: "Update the firmware",
+      question: (name: string) => `Update the ${name}?`,
+      working: (name: string) => `Update the ${name}`,
+      warning:
+        "The page first compares the partition table of the board, which is the map of its flash memory. If it is different, the page stops and changes nothing.",
+      storage:
+        "This build cannot read the files of an earlier build: Xila then does not start, and only the earlier build can read the files. The page cannot see which build the board has. On the screen of the board, open Settings, then About.",
+      condition: (day: string) =>
+        `The build date of my board is ${day} or later.`,
+      steps: {
+        download: "Read the files",
+        connection: "Connect to the board and compare its partition table",
+        writing: "Write the firmware",
+        verification: "Compare the firmware of the board",
+        restart: "Restart the board",
+      },
+      done: (name: string) => `The firmware of the ${name} is updated.`,
+      next: "Sign in with your account. The page did not change the accounts, the applications, the files and the settings.",
+      written:
+        "The board possibly does not start before an update is complete. Your files are not changed.",
+      otherTable:
+        "The board has another partition table than this build needs, so the page stopped. This is usual for a board without Xila, or with an earlier build.",
+      wayOut:
+        "To use this build, erase the board and install Xila. This erases your data.",
+    },
     port: "After you continue, the browser asks which port this page can use.",
     portName: {
       "wt32-sc01-plus":
@@ -141,22 +194,11 @@ export const english = {
         'The name of this board in the list usually contains "CP210".',
     } as Partial<Record<string, string>>,
     note: "Do not disconnect the cable, and keep this page open.",
-    steps: {
-      download: "Read the files",
-      connection: "Connect to the board",
-      writing: "Erase the board and write the files",
-      verification: "Compare the content of the board",
-      restart: "Restart the board",
-    },
     bootloader: {
       message:
         "The board is now in its boot loader, and has another port. Select this port in the window of the browser. Nothing is changed yet: to cancel, press the reset button of the board one time.",
       action: "Select the port",
     },
-    done: (name: string) => `Xila is installed on the ${name}.`,
-    next: "Create the first account on the screen of the board, or on its serial console.",
-    nextWithoutScreen:
-      "Create the first account on the serial console of the board.",
     guide: "Installation guide and recovery",
     reset: "The board did not restart. Press its reset button.",
     notCompared:
@@ -164,8 +206,6 @@ export const english = {
     limits:
       "This page cannot manage the applications and the settings of the board yet.",
     unwritten: "Nothing is changed on the board.",
-    written:
-      "The board possibly does not start before an installation is complete.",
     errors: {
       "no-port-chosen": "No port is selected.",
       "port-request-refused": "The browser did not show the list of ports.",
@@ -188,9 +228,11 @@ export const english = {
         "A downloaded file is not correct. Load this page again and try again.",
       "image-source": NO_DOWNLOAD,
       "layout-file": NO_DOWNLOAD,
+      "partition-table-unreadable":
+        "The page cannot read the partition table of the board, so it cannot know if an update is safe.",
       "verification-failed":
         "The content of the board is not correct. Try again.",
-      unknown: "The installation stopped. Load this page again and try again.",
+      unknown: "The operation stopped. Load this page again and try again.",
     } as Partial<Record<string, string>> & { readonly unknown: string },
   },
   connection: {
