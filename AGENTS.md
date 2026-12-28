@@ -9,6 +9,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 | Path                       | Content                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------- |
 | `src/`                     | The page: TypeScript and Preact                                                       |
+| `src/firmware/`            | The supported boards and the pinned release                                           |
 | `src/locales/`             | Each text of the page                                                                 |
 | `src/board/`               | The `Board` interface and the simulated board                                         |
 | `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |

@@ -10,3 +10,4 @@ Each record gives the context, the decision, the impact, the alternatives and th
 | [0004](0004-limit-the-size-and-publish-from-main.md)     | Limit the size of the page and publish only from main         | Accepted | 2026-12-28 |
 | [0005](0005-simulated-board.md)                          | Use one interface for the simulated board and the real boards | Accepted | 2026-12-28 |
 | [0006](0006-keep-the-board-protocol-in-the-libraries.md) | Keep the board protocol in the libraries                      | Accepted | 2026-12-28 |
+| [0007](0007-copy-the-files-of-one-pinned-release.md)     | Copy the files of one pinned release                          | Accepted | 2026-12-28 |

@@ -22,11 +22,14 @@ The page is static. It has no server, no account and no analytics. The browser s
 | `mise run dependencies:install` | Installs the locked dependencies             |
 | `mise run development`          | Starts the development server                |
 | `mise run build`                | Builds the page into `dist/`                 |
+| `mise run release:pin <tag>`    | Pins another release of Platforms            |
 | `mise run ci:format`            | Checks the format                            |
 | `mise run ci:types`             | Checks the types                             |
 | `mise run ci:unit-tests`        | Runs the unit tests                          |
 | `mise run ci:size`              | Compares the built page with its size limits |
 | `mise run ci:browser-tests`     | Tests the page of `dist/` in Chromium        |
+
+The build downloads the files of the pinned release from GitHub. The variable `XILA_BOARD_RELEASE_DIRECTORY` selects a directory with a downloaded release instead. The digests are compared in both cases.
 
 The browser tests need a build and Chromium. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.
 
