@@ -7,14 +7,17 @@ import test, { type TestContext } from "node:test";
 import {
   copyRelease,
   describeRelease,
+  describeUpdate,
   filesOfManifest,
-  partitionSize,
   sha256,
   type Source,
 } from "../../scripts/release_files.ts";
+import { readLayout } from "../../scripts/layout.ts";
 import { BOARDS, type SupportedBoard } from "../../src/firmware/boards.ts";
 import {
   downloadSize,
+  expectedTable,
+  hasUpdate,
   manifestAddress,
   readTag,
   RELEASE,
@@ -37,6 +40,8 @@ size = "4 KiB"
 
 [[partition]]
 name = "storage"
+role = "storage"
+offset = 0x11000
 size = "8 KiB"
 `;
 const TAG = "development-2026-12-28-1fca2bf7b8";
@@ -55,11 +60,15 @@ function manifest(changes: object = {}): string {
 }
 
 /** The files of a small release, with correct sums. */
-function files(text = manifest()): Map<string, Uint8Array> {
+function files(
+  text = manifest(),
+  firmware = "firmware",
+): Map<string, Uint8Array> {
   const content = new Map([
     ["example-install.json", encode(text)],
     ["example-layout.toml", encode(LAYOUT)],
-    ["example.bin", encode("firmware")],
+    ["example.bin", encode(firmware)],
+    ["example-update.json", encode(manifest())],
   ]);
   const sums = [...content].map(([name, bytes]) => `${sha256(bytes)}  ${name}`);
   return content.set("SHA256SUMS", encode(`${sums.join("\n")}\n`));
@@ -91,9 +100,9 @@ test("the pinned release holds an installation for each board", () => {
     const names = (RELEASE.boards[board.identifier] ?? []).map(
       ({ name }) => name,
     );
-    assert.ok(names.includes(path.basename(manifestAddress(board))));
+    assert.ok(names.includes(path.basename(manifestAddress(board, "install"))));
     assert.ok(names.includes(`${board.identifier}-storage.img`));
-    assert.ok(downloadSize(board) > 500_000);
+    assert.ok(downloadSize(board, "install") > 500_000);
   }
   assert.deepEqual(readTag(TAG), { date: "2026-12-28", commit: "1fca2bf7b8" });
   assert.throws(() => readTag("v0.1.0"));
@@ -137,19 +146,28 @@ test("the copy keeps correct files, replaces wrong ones and refuses the others",
   const directory = temporaryDirectory(t);
   const content = files();
   const release = await describeFiles(content);
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 3);
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 0);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    3,
+  );
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    0,
+  );
   fs.writeFileSync(path.join(directory, "example.bin"), "damaged!");
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 1);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    1,
+  );
   content.set("example.bin", encode("changed!"));
   fs.writeFileSync(path.join(directory, "example.bin"), "damaged!");
   await assert.rejects(
-    copyRelease(release, sourceOf(content), directory),
+    copyRelease(release, [BOARD], sourceOf(content), directory),
     /different from release.json/,
   );
   fs.writeFileSync(path.join(directory, "foreign"), "");
   await assert.rejects(
-    copyRelease(release, sourceOf(files()), directory),
+    copyRelease(release, [BOARD], sourceOf(files()), directory),
     /not in the release/,
   );
 });
@@ -162,9 +180,12 @@ test("a filled image covers its partition, and the manifest has its digest", asy
     ...BOARD,
     fillFirmware: true,
   });
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 3);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    3,
+  );
   const image = read("example.bin");
-  assert.equal(image.length, partitionSize(LAYOUT, "firmware"));
+  assert.equal(image.length, 4096);
   assert.equal(image.subarray(0, 8).toString(), "firmware");
   assert.ok(image.subarray(8).every((byte) => byte === 0xff));
   const [entry] = filesOfManifest(
@@ -172,20 +193,60 @@ test("a filled image covers its partition, and the manifest has its digest", asy
     read("example-install.json").toString(),
   ).filter(({ name }) => name === "example.bin");
   assert.equal(entry?.sha256, sha256(image));
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 0);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    0,
+  );
   // The files of the release without the filling are replaced.
   fs.writeFileSync(path.join(directory, "example.bin"), "firmware");
   fs.writeFileSync(path.join(directory, "example-install.json"), manifest());
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 2);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    2,
+  );
   assert.equal(read("example.bin").length, 4096);
   assert.ok(read("example-install.json").includes(sha256(image)));
 });
 
-test("an image that does not fit in its partition is refused", async () => {
-  const small = files().set("example-layout.toml", encode("[[partition]]"));
-  assert.throws(() => partitionSize("[[partition]]", "firmware"));
-  assert.equal(partitionSize(LAYOUT, "storage"), 8192);
-  await assert.rejects(describeFiles(small, { ...BOARD, fillFirmware: true }));
+test("an image that does not fit in its partition is refused", async (t) => {
+  const large = "f".repeat(4097);
+  const image = {
+    partition: "firmware",
+    path: "example.bin",
+    sha256: sha256(encode(large)),
+  };
+  const content = files(manifest({ image: [image] }), large);
+  for (const fillFirmware of [false, true])
+    await assert.rejects(
+      describeFiles(content, { ...BOARD, fillFirmware }),
+      /example.bin is larger than the partition firmware/,
+    );
+  await assert.rejects(
+    describeFiles(
+      files(manifest({ image: [{ ...image, partition: "x" }] }), large),
+    ),
+    /example.bin has no partition/,
+  );
+  // The build refuses such an image too, if release.json has it.
+  const names = ["example-install.json", "example-layout.toml", "example.bin"];
+  const entries = names.map((name) => {
+    const bytes = content.get(name) ?? new Uint8Array();
+    return { name, size: bytes.length, sha256: sha256(bytes) };
+  });
+  await assert.rejects(
+    copyRelease(
+      {
+        repository: "owner/name",
+        tag: TAG,
+        boards: { example: entries },
+        updates: {},
+      },
+      [BOARD],
+      sourceOf(content),
+      temporaryDirectory(t),
+    ),
+    /larger than the partition/,
+  );
 });
 
 test("an installation on the Arduino leaves no byte of an earlier storage", () => {
@@ -198,4 +259,177 @@ test("an installation on the Arduino leaves no byte of an earlier storage", () =
   };
   assert.equal(0x10000 + sizeOf("nano-33-ble.bin"), 0x90000);
   assert.equal(0x90000 + sizeOf("nano-33-ble-storage.img"), 0x100000);
+});
+
+/** A layout as on the WT32-SC01 Plus: a boot selection, and one firmware slot. */
+const UPDATE_LAYOUT = `[flash]
+size = "1 MiB"
+alignment = "4 KiB"
+base-address = 0x0
+
+[[partition]]
+name = "bootloader"
+role = "bootloader"
+offset = 0x0
+size = "32 KiB"
+
+[[partition]]
+name = "partition-table"
+role = "partition-table"
+offset = 0x8000
+size = "4 KiB"
+
+[[partition]]
+name = "update-state"
+role = "custom"
+offset = 0x9000
+size = "8 KiB"
+espressif = { type = "data", subtype = "ota" }
+
+[[partition]]
+name = "firmware"
+role = "firmware"
+offset = 0x10000
+size = "64 KiB"
+
+[[partition]]
+name = "storage"
+role = "storage"
+offset = 0x20000
+size = "64 KiB"
+filesystem = "littlefs"
+`;
+const IMAGE = {
+  offset: 0x10000,
+  path: "example.bin",
+  sha256: sha256(encode("firmware")),
+};
+const update = (changes: object = {}) =>
+  JSON.stringify({
+    board: [
+      {
+        chip: "esp32",
+        erase: [{ offset: 0x9000, size: 0x2000 }],
+        image: [IMAGE],
+        ...changes,
+      },
+    ],
+  });
+const describe = async (text: string) =>
+  describeUpdate(
+    BOARD,
+    text,
+    await readLayout(UPDATE_LAYOUT),
+    filesOfManifest(BOARD, manifest()),
+  );
+
+test("an update has the partition table of its layout, without the padding", async () => {
+  const description = await describe(update());
+  assert.equal(description?.image, "example.bin");
+  assert.equal(description.partitionTable.offset, 0x8000);
+  const { rows } = description.partitionTable;
+  assert.deepEqual(
+    rows.map((row) => [row.length, row.slice(0, 4)]),
+    [
+      [64, "aa50"],
+      [64, "aa50"],
+      [64, "aa50"],
+      [64, "ebeb"],
+    ],
+  );
+  const { table } = await readLayout(UPDATE_LAYOUT);
+  const padded = Buffer.alloc(0xc00, 0xff);
+  Buffer.from(rows.join(""), "hex").copy(padded);
+  assert.ok(padded.equals(table ?? new Uint8Array()));
+});
+
+test("an update that touches more than the firmware is refused", async () => {
+  for (const [changes, message] of [
+    [{ chip: "esp32-s3" }, /chip/],
+    [{ layout: "example-layout.toml" }, /has a layout/],
+    [{ image: [] }, /one image/],
+    [{ image: [IMAGE, { ...IMAGE, offset: 0x20000 }] }, /one image/],
+    [{ image: [{ ...IMAGE, offset: 0x20000 }] }, /another place/],
+    [{ image: [{ ...IMAGE, path: "example-storage.img" }] }, /another firm/],
+    [{ image: [{ ...IMAGE, sha256: "0" }] }, /another firmware/],
+    [{ erase: [{ offset: 0x20000, size: 0x10000 }] }, /erases more/],
+    [{ erase: [{ offset: 0x9000, size: 0x20000 }] }, /erases more/],
+    [{ erase: [{ partition: "storage" }] }, /erases more/],
+  ] as const)
+    await assert.rejects(describe(update(changes)), message);
+});
+
+test("a board without a partition table has no update", async () => {
+  const layout = await readLayout(LAYOUT);
+  assert.equal(layout.table, undefined);
+  assert.equal(describeUpdate(BOARD, manifest(), layout, []), undefined);
+  assert.deepEqual((await describeFiles(files())).updates, {});
+  const withoutUpdate = BOARDS.filter((board) => !hasUpdate(board));
+  assert.deepEqual(
+    withoutUpdate.map(({ identifier }) => identifier),
+    ["nano-33-ble"],
+  );
+});
+
+test("the copy holds the update, and a changed table in release.json is refused", async (t) => {
+  const directory = temporaryDirectory(t);
+  const content = files();
+  content.set("example-layout.toml", encode(UPDATE_LAYOUT));
+  content.set("example-update.json", encode(update()));
+  content.delete("SHA256SUMS");
+  const sums = [...content].map(([name, bytes]) => `${sha256(bytes)}  ${name}`);
+  content.set("SHA256SUMS", encode(sums.join("\n")));
+  const release = await describeFiles(content);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    4,
+  );
+  const present = release.updates["example"];
+  assert.ok(present);
+  const { offset, rows } = present.partitionTable;
+  for (const partitionTable of [
+    { offset: 0x9000, rows },
+    { offset, rows: rows.slice(1) },
+  ])
+    await assert.rejects(
+      copyRelease(
+        {
+          ...release,
+          updates: { example: { ...present, partitionTable } },
+        },
+        [BOARD],
+        sourceOf(content),
+        directory,
+      ),
+      /differs from its layout/,
+    );
+});
+
+test("the page expects the table that Platforms names for the WT32-SC01 Plus", () => {
+  const [plus] = BOARDS;
+  assert.ok(plus);
+  const table = expectedTable(plus);
+  assert.equal(table?.offset, 0x10000);
+  const padded = Buffer.alloc(0xc00, 0xff);
+  padded.set(table.bytes);
+  // Platforms identifies a layout by this digest (its decision record 0073).
+  assert.equal(
+    sha256(padded),
+    "f94c1b07f70ca067fb498298c05bd118d1b2e4b3d4de1ccff9690266bb3bf244",
+  );
+  assert.equal(downloadSize(plus, "update"), 3_596_368 + 613);
+});
+
+test("the page asks for the build date of each board that needs it", () => {
+  // The table of these boards does not show the storage format of the release.
+  assert.deepEqual(
+    BOARDS.flatMap(({ identifier, storageSince }) =>
+      storageSince ? [[identifier, storageSince]] : [],
+    ),
+    [
+      ["wt32-sc01-plus", "2026-12-28"],
+      ["wt32-sc01", "2026-12-28"],
+      ["esp32-generic", "2026-12-28"],
+    ],
+  );
 });

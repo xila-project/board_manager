@@ -21,3 +21,8 @@ fs.writeFileSync(
   `${JSON.stringify(release, null, 2)}\n`,
 );
 console.log(`${tag}: ${BOARDS.length} boards`);
+for (const { name, storageSince } of BOARDS)
+  if (storageSince) console.log(`${name}: storage since ${storageSince}`);
+console.log(
+  "Compare the storage format with the earlier release (record 0009).",
+);

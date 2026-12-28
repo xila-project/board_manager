@@ -349,7 +349,7 @@ test("another view ends the session and closes the port", async ({ page }) => {
   await signIn(page);
   await expect(heading(page, "Signed in as alix")).toBeVisible();
   await page.goto("/#firmware");
-  await expect(heading(page, "Install Xila")).toBeVisible();
+  await expect(heading(page, "Install or update Xila")).toBeVisible();
   await expect.poll(() => isPortOpen(page)).toBe(false);
   await page.goto("/#connection");
   await expect(heading(page, "Your board")).toBeVisible();

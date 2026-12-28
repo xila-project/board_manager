@@ -16,6 +16,14 @@ export interface SupportedBoard {
    */
   readonly fillFirmware?: boolean;
   /**
+   * The day of the first release whose storage this release can read. Set it
+   * when an earlier release has the same partition table and another storage
+   * format, also when its table is at another place of the flash memory:
+   * nanoflash does not see this difference, so the page asks for the day of the
+   * build (decision record 0009).
+   */
+  readonly storageSince?: string;
+  /**
    * An image for each development board with this chip. The website records no
    * test of these images on a board.
    */
@@ -34,6 +42,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chipName: "ESP32-S3",
     screen: true,
     memoryCard: true,
+    storageSince: "2026-12-28",
   },
   {
     identifier: "wt32-sc01",
@@ -41,6 +50,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32",
     chipName: "ESP32",
     screen: true,
+    storageSince: "2026-12-28",
   },
   {
     identifier: "nano-33-ble",
@@ -55,6 +65,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32",
     chipName: "ESP32",
     generic: true,
+    storageSince: "2026-12-28",
   },
   {
     identifier: "esp32-s3-generic",

@@ -1,6 +1,6 @@
 # 0008. Offer only a new installation of the firmware
 
-- Status: Accepted
+- Status: Superseded by [0009](0009-update-only-a-board-with-the-expected-partition-table.md)
 - Date: 2026-12-28
 - Source: Recorded (https://github.com/xila-project/board_manager/issues/1)
 - Review trigger: nanoflash can refuse a board with another partition table before the first erase, or Platforms puts the layout in the update manifests

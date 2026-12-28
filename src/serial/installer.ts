@@ -1,4 +1,9 @@
-import type { FlashReport, Prepared, ProgressEvent } from "nanoflash";
+import type {
+  ExpectedPartitionTable,
+  FlashReport,
+  Prepared,
+  ProgressEvent,
+} from "nanoflash";
 
 export const INSTALLATION_STEPS = [
   "download",
@@ -19,18 +24,6 @@ interface Ready {
   readonly library: Library;
   readonly manifest: Prepared;
 }
-
-/**
- * These errors stop nanoflash after the contact with the board and before the
- * first write. They do not say what nanoflash was doing.
- */
-const KINDS_BEFORE_WRITE: ReadonlySet<string> = new Set([
-  "flash-too-small",
-  "no-bootloader",
-  "no-sync",
-  "not-in-download-mode",
-  "wrong-chip",
-]);
 
 /** An installation stopped. */
 export class InstallationError extends Error {
@@ -60,6 +53,15 @@ function kindOf(error: unknown): string {
     : "unknown";
 }
 
+/** Whether nanoflash sent a command that changes the flash memory, if it knows. */
+function changeOf(error: unknown): boolean | undefined {
+  const changed =
+    error instanceof Error && "flashChanged" in error
+      ? error.flashChanged
+      : undefined;
+  return typeof changed === "boolean" ? changed : undefined;
+}
+
 export type InstallationResult =
   | {
       readonly name: "done";
@@ -82,25 +84,33 @@ const STEP_OF_STAGE: Record<ProgressEvent["stage"], InstallationStep> = {
   resetting: "restart",
 };
 
+interface InstallerOptions {
+  /** nanoflash refuses a board with another partition table, and changes nothing. */
+  readonly expectedTable?: ExpectedPartitionTable | undefined;
+  readonly load?: () => Promise<Library>;
+}
+
 /**
- * Installs one manifest on one board with nanoflash. The code of this class
- * holds no protocol (decision record 0006).
+ * Writes the files of one manifest to one board with nanoflash. The code of
+ * this class holds no protocol (decision record 0006).
  */
 export class Installer {
   readonly #address: string;
   readonly #size: number;
+  readonly #expectedTable: ExpectedPartitionTable | undefined;
   readonly #load: () => Promise<Library>;
   #ready: Promise<Ready> | undefined;
   #inBootloader = false;
 
-  /** `size` is the number of bytes that the installation writes. */
+  /** `size` is the number of bytes that the installer writes. */
   constructor(
     address: string,
     size: number,
-    load: () => Promise<Library> = () => import("nanoflash"),
+    { expectedTable, load = () => import("nanoflash") }: InstallerOptions = {},
   ) {
     this.#address = address;
     this.#size = size;
+    this.#expectedTable = expectedTable;
     this.#load = load;
   }
 
@@ -121,19 +131,17 @@ export class Installer {
     return this.#ready;
   }
 
-  /** Asks for a port, then erases the board and installs the files on it. */
+  /** Asks for a port, then writes the files to the board. */
   async install(
     progress: (step: InstallationStep, completed: number) => void,
   ): Promise<InstallationResult> {
     // nanoflash reports `connecting` after it opened the port and read each file.
     let contacted = false;
-    let written = false;
     let compared = false;
     const done = new Map<string, number>();
     const report = ({ stage, offset, done: bytes }: ProgressEvent) => {
       const step = STEP_OF_STAGE[stage];
       contacted = true;
-      written ||= step === "writing";
       compared ||= step === "verification";
       if (stage === "writing" || stage === "verifying")
         done.set(`${stage} ${offset}`, bytes);
@@ -147,7 +155,12 @@ export class Installer {
         this.#inBootloader ? manifest.bootloaderFilters : manifest.filters,
       );
       progress("download", 0);
-      const result = await manifest.flash({ port, onProgress: report });
+      const table = this.#expectedTable;
+      const result = await manifest.flash({
+        port,
+        onProgress: report,
+        ...(table ? { expectPartitionTable: table } : {}),
+      });
       this.#inBootloader = false;
       return { name: "done", restarted: !hasFailedReset(result), compared };
     } catch (error) {
@@ -157,11 +170,8 @@ export class Installer {
         this.#inBootloader = false;
         return { name: "done", restarted: false, compared };
       }
-      // nanoflash reports the progress of a write only after its first block.
-      written ||=
-        contacted &&
-        placeOf(error) !== "connecting" &&
-        !KINDS_BEFORE_WRITE.has(kind);
+      // Without an answer of nanoflash, a contact with the board is a possible change.
+      const written = changeOf(error) ?? contacted;
       if (kind === "not-granted" && !written && (await this.#hasSecondPort())) {
         this.#inBootloader = true;
         return { name: "bootloader" };

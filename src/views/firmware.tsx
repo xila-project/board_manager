@@ -13,12 +13,15 @@ import { WEBSITE } from "../environment.ts";
 import { BOARDS, type SupportedBoard } from "../firmware/boards.ts";
 import {
   downloadSize,
+  expectedTable,
+  hasUpdate,
   manifestAddress,
   readTag,
   RELEASE,
+  type Variant,
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
-import { english, type Note } from "../locales/english.ts";
+import { english, GUIDE, type Note } from "../locales/english.ts";
 import {
   INSTALLATION_STEPS,
   InstallationError,
@@ -33,52 +36,116 @@ const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RE
 /** Asks before the page closes: an interrupted write leaves a board that does not start. */
 const keepOpen = (event: Event) => event.preventDefault();
 
-function errorOf(error: unknown): unknown {
+function errorOf(
+  error: unknown,
+  board: SupportedBoard,
+  variant: Variant,
+  onInstall: () => void,
+) {
   if (!(error instanceof InstallationError)) return error;
+  if (error.kind === "wrong-partition-table")
+    return new OperationError(
+      `${text.update.otherTable} ${text.unwritten}`,
+      undefined,
+      {
+        message: [text.update.wayOut, text.update.copy[board.identifier]].join(
+          " ",
+        ),
+        action: text.install.action,
+        dangerous: true,
+        open: onInstall,
+      },
+    );
   const cause = text.errors[error.kind] ?? text.errors.unknown;
-  const effect = error.written ? text.written : text.unwritten;
+  const effect = error.written ? text[variant].written : text.unwritten;
   const detail = error.kind === "no-port-chosen" ? undefined : error.message;
   return new OperationError(`${cause} ${effect}`, detail);
 }
 
-function installation(
+/** When an update is wrong for the board. The page cannot see this. */
+function StorageQuestion({
+  since,
+  screen,
+}: {
+  since: string;
+  screen: boolean;
+}) {
+  const { refusal, reason, date, dateWithoutScreen, otherWays } = text.update;
+  const day = formatDay(since);
+  return (
+    <>
+      <p>{refusal(day)}</p>
+      <p>{reason}</p>
+      <p>{screen ? date : dateWithoutScreen(day, RELEASE.tag)}</p>
+      <p>{otherWays}</p>
+    </>
+  );
+}
+
+/** The installation or the update of the firmware of a board. */
+function writing(
   board: SupportedBoard,
-  onChange: (installed: Installed | undefined) => void,
+  variant: Variant,
+  onChange: (written: Written | undefined) => void,
+  onInstall: () => void,
 ): Operation {
-  const installer = new Installer(manifestAddress(board), downloadSize(board));
-  // An error shows when the user starts the installation.
+  const words = text[variant];
+  const isUpdate = variant === "update";
+  const installer = new Installer(
+    manifestAddress(board, variant),
+    downloadSize(board, variant),
+    isUpdate ? { expectedTable: expectedTable(board) } : {},
+  );
+  // An error shows when the user starts the operation.
   installer.prepare().catch(() => undefined);
   return {
-    question: text.question(board.name),
-    title: text.working(board.name),
+    question: words.question(board.name),
+    title: words.working(board.name),
     content: (
-      <div class="warning stack">
-        <Facts rows={effects(board)} />
-        <p>{text.warning}</p>
+      <div class={isUpdate ? "stack" : "warning stack"}>
+        {isUpdate && board.storageSince && (
+          <StorageQuestion
+            since={board.storageSince}
+            screen={board.screen ?? false}
+          />
+        )}
+        <Facts
+          rows={[
+            ...effects(board, variant),
+            [text.duration, text.durationValue],
+          ]}
+        />
+        <p>{words.warning}</p>
         <p>
           {text.port} {text.portName[board.identifier]}
         </p>
       </div>
     ),
-    action: text.action,
-    dangerous: true,
-    confirmation: board.name,
+    action: words.action,
+    ...(isUpdate
+      ? board.storageSince && {
+          condition: text.update.condition(formatDay(board.storageSince)),
+        }
+      : { dangerous: true, confirmation: board.name }),
     steps: Object.fromEntries(
-      INSTALLATION_STEPS.map((step) => [step, text.steps[step]]),
+      INSTALLATION_STEPS.map((step) => [
+        step,
+        { ...text.steps, ...words }[step],
+      ]),
     ),
     note: text.note,
-    done: text.done(board.name),
+    done: words.done(board.name),
     run: async (progress) => {
-      // The result of an earlier installation is not true any more.
+      // The result of an earlier operation is not true any more.
       onChange(undefined);
       addEventListener("beforeunload", keepOpen);
       try {
         const result = await installer.install(progress);
         if (result.name === "bootloader") return text.bootloader;
-        onChange({ ...result, board });
+        onChange({ ...result, board, variant });
         return undefined;
       } catch (error) {
-        throw errorOf(error);
+        throw errorOf(error, board, variant, onInstall);
       } finally {
         removeEventListener("beforeunload", keepOpen);
       }
@@ -86,14 +153,19 @@ function installation(
   };
 }
 
-function effects({
-  memoryCard,
-}: SupportedBoard): [string, ComponentChildren][] {
-  return [
-    [text.erased, text.erasedValue],
-    [text.stays, memoryCard ? text.staysWithCard : text.staysValue],
-    [text.duration, text.durationValue],
-  ];
+function effects(
+  { memoryCard }: SupportedBoard,
+  variant: Variant,
+): [string, ComponentChildren][] {
+  return variant === "update"
+    ? [
+        [text.replaced, text.replacedValue(formatDay(BUILD.date))],
+        [text.stays, text.update.staysValue],
+      ]
+    : [
+        [text.erased, text.erasedValue],
+        [text.stays, memoryCard ? text.staysWithCard : text.staysValue],
+      ];
 }
 
 function BoardList({
@@ -122,21 +194,10 @@ function BoardList({
   );
 }
 
-function BoardDetails({
-  board,
-  onInstall,
-}: {
-  board: SupportedBoard;
-  onInstall: () => void;
-}) {
-  const notes = [
-    ...(board.generic ? text.generic : []),
-    ...(text.notes[board.identifier] ?? []),
-  ];
+function Notes({ notes }: { notes: readonly Note[] }) {
   return (
-    <div class="stack">
-      <h2>{board.name}</h2>
-      {notes.map(({ text, link }: Note) => (
+    <>
+      {notes.map(({ text, link }) => (
         <p key={text}>
           {text}
           {link && (
@@ -147,54 +208,123 @@ function BoardDetails({
           )}
         </p>
       ))}
+    </>
+  );
+}
+
+/** One of the two ways to write the firmware, with its effects. */
+function Way({
+  board,
+  variant,
+  notes = [],
+  onStart,
+}: {
+  board: SupportedBoard;
+  variant: Variant;
+  notes?: readonly Note[];
+  onStart: () => void;
+}) {
+  const words = text[variant];
+  return (
+    <div class="way stack">
+      <h3>{words.name}</h3>
+      <p class="dim">{words.purpose}</p>
+      <Notes notes={notes} />
+      <Facts
+        rows={[
+          ...effects(board, variant),
+          [text.download, formatSize(downloadSize(board, variant))],
+        ]}
+      />
+      {hasWebSerial() && (
+        <button
+          type="button"
+          class={variant === "install" ? "button danger" : "button"}
+          onClick={onStart}
+        >
+          {words.action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BoardDetails({
+  board,
+  onStart,
+}: {
+  board: SupportedBoard;
+  onStart: (variant: Variant) => void;
+}) {
+  const notes: Note[] = [
+    ...(board.generic ? text.generic : []),
+    ...(text.notes[board.identifier] ?? []),
+  ];
+  return (
+    <div class="stack">
+      <h2>{board.name}</h2>
+      <Notes notes={notes.filter(({ installation }) => !installation)} />
       <Facts
         rows={[
           [text.chip, board.chipName],
           [text.firmware, <a href={RELEASE_PAGE}>{BUILD.commit}</a>],
-          [text.download, formatSize(downloadSize(board))],
-          ...effects(board),
         ]}
       />
-      {hasWebSerial() ? (
-        <button type="button" class="button danger" onClick={onInstall}>
-          {text.action}
-        </button>
+      {!hasWebSerial() && <Unsupported />}
+      {hasUpdate(board) ? (
+        <Way board={board} variant="update" onStart={() => onStart("update")} />
       ) : (
-        <Unsupported />
+        <p>{text.update.impossible(board.name)}</p>
       )}
-      <p class="small dim">{text.update}</p>
+      <Way
+        board={board}
+        variant="install"
+        notes={notes.filter(({ installation }) => installation)}
+        onStart={() => onStart("install")}
+      />
       <p class="small">
-        <a href={`${WEBSITE}/how-to/install-on-a-board/`}>{text.guide}</a>
+        <a href={`${WEBSITE}${GUIDE}`}>{text.guide}</a>
       </p>
     </div>
   );
 }
 
-interface Installed {
+interface Written {
   readonly board: SupportedBoard;
+  readonly variant: Variant;
   readonly restarted: boolean;
   readonly compared: boolean;
 }
 
-/** What the user does after an installation. The title takes the focus. */
+/** What the user does after the operation. The title takes the focus. */
 function Result({
-  installed: { board, restarted, compared },
+  written: { board, variant, restarted, compared },
 }: {
-  installed: Installed;
+  written: Written;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, []);
+  const { install, update } = text;
+  const next =
+    variant === "update"
+      ? update.next
+      : board.screen
+        ? install.next
+        : install.nextWithoutScreen;
   return (
     <div class="result" role="region" aria-labelledby="result">
       <h2 id="result" ref={title} tabIndex={-1}>
-        {text.done(board.name)}
+        {text[variant].done(board.name)}
       </h2>
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
-      <p>{board.screen ? text.next : text.nextWithoutScreen}</p>
+      <p>{next}</p>
+      {variant === "update" && board.storageSince && (
+        <Notes notes={[update.notStarted]} />
+      )}
       <p>{text.limits}</p>
     </div>
   );
@@ -202,10 +332,13 @@ function Result({
 
 export function FirmwareView() {
   const [board, setBoard] = useState<SupportedBoard>();
-  const [open, setOpen] = useState(false);
-  const [installed, setInstalled] = useState<Installed>();
+  const [open, setOpen] = useState<Variant>();
+  const [written, setWritten] = useState<Written>();
   const operation = useMemo(
-    () => (open && board ? installation(board, setInstalled) : undefined),
+    () =>
+      open && board
+        ? writing(board, open, setWritten, () => setOpen("install"))
+        : undefined,
     [board, open],
   );
   return (
@@ -215,20 +348,21 @@ export function FirmwareView() {
         <p class="lead">{text.introduction(formatDay(BUILD.date))}</p>
       </div>
       {/* An open window keeps the focus, so the result shows after it. */}
-      {installed && !open && <Result installed={installed} />}
+      {written && !open && <Result written={written} />}
       <div class="two">
         <BoardList selected={board} onSelect={setBoard} />
         {board ? (
-          <BoardDetails board={board} onInstall={() => setOpen(true)} />
+          <BoardDetails board={board} onStart={setOpen} />
         ) : (
           <p class="dim">{text.select}</p>
         )}
       </div>
       {operation && (
         <OperationDialog
+          key={open}
           operation={operation}
           onDone={() => undefined}
-          onClose={() => setOpen(false)}
+          onClose={() => setOpen(undefined)}
         />
       )}
     </>

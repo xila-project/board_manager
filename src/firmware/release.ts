@@ -9,6 +9,19 @@ export interface ReleaseFile {
   readonly filled?: { readonly size: number; readonly sha256: string };
 }
 
+/** What an update of the firmware writes, and the board that it needs. */
+export interface UpdateDescription {
+  readonly manifest: ReleaseFile;
+  /** The name of the firmware image, which is also a file of the installation. */
+  readonly image: string;
+  /** The partition table that the board must have. */
+  readonly partitionTable: {
+    readonly offset: number;
+    /** Hexadecimal rows of 32 bytes: the partitions, then the MD5 digest. */
+    readonly rows: readonly string[];
+  };
+}
+
 /**
  * The files of one release of xila-project/platforms. `scripts/pin_release.ts`
  * writes release.json, and `scripts/copy_release.ts` copies the files to
@@ -19,6 +32,8 @@ export interface Release {
   readonly tag: string;
   /** The files for a new installation of each board. */
   readonly boards: Readonly<Record<string, readonly ReleaseFile[]>>;
+  /** The updates that keep the data. A board without a partition table has none. */
+  readonly updates: Readonly<Record<string, UpdateDescription>>;
 }
 
 export const RELEASE: Release = pinned;
@@ -33,20 +48,51 @@ export function readTag(tag: string): { date: string; commit: string } {
   return { date, commit };
 }
 
-export function manifestName({ identifier }: SupportedBoard): string {
-  return `${identifier}-install.json`;
+export type Variant = "install" | "update";
+
+export function manifestName(
+  { identifier }: SupportedBoard,
+  variant: Variant,
+): string {
+  return `${identifier}-${variant}.json`;
 }
 
-/** The address of the manifest of a board, relative to the page. */
-export function manifestAddress(board: SupportedBoard): string {
-  return `boards/${RELEASE.tag}/${manifestName(board)}`;
+/** The address of a manifest of a board, relative to the page. */
+export function manifestAddress(
+  board: SupportedBoard,
+  variant: Variant,
+): string {
+  return `boards/${RELEASE.tag}/${manifestName(board, variant)}`;
+}
+
+export function hasUpdate({ identifier }: SupportedBoard): boolean {
+  return identifier in RELEASE.updates;
 }
 
 /** The bytes that the browser downloads for a board. */
-export function downloadSize({ identifier }: SupportedBoard): number {
+export function downloadSize(
+  { identifier }: SupportedBoard,
+  variant: Variant,
+): number {
   const files = RELEASE.boards[identifier] ?? [];
-  return files.reduce(
-    (sum, { size, filled }) => sum + (filled?.size ?? size),
-    0,
-  );
+  const sizeOf = (used: readonly ReleaseFile[]) =>
+    used.reduce((sum, { size, filled }) => sum + (filled?.size ?? size), 0);
+  if (variant === "install") return sizeOf(files);
+  const { manifest, image } = RELEASE.updates[identifier] ?? {};
+  return manifest
+    ? sizeOf([manifest, ...files.filter(({ name }) => name === image)])
+    : 0;
+}
+
+/** The partition table that a board must have before an update. */
+export function expectedTable({
+  identifier,
+}: SupportedBoard): { bytes: Uint8Array; offset: number } | undefined {
+  const table = RELEASE.updates[identifier]?.partitionTable;
+  if (table === undefined) return undefined;
+  const digits = table.rows.join("").match(/../g) ?? [];
+  return {
+    bytes: Uint8Array.from(digits, (byte) => Number.parseInt(byte, 16)),
+    offset: table.offset,
+  };
 }
