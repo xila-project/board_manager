@@ -3,18 +3,26 @@ import { expect, test, type Page } from "@playwright/test";
 const SANDBOX =
   "allow-scripts allow-popups allow-popups-to-escape-sandbox" as const;
 
-/** Opens the page in a frame of another site, and counts each use of Web Serial. */
+/** Opens the page in a frame of another site. Counts each read and each `in` check of Web Serial. */
 async function openInFrame(page: Page, address: string, sandbox?: string) {
   await page.addInitScript(() => {
     const uses = { count: 0 };
     Object.assign(globalThis, { serialUses: uses });
-    Object.defineProperty(Navigator.prototype, "serial", {
-      configurable: true,
-      get() {
-        uses.count += 1;
-        return undefined;
-      },
-    });
+    const parent = Object.getPrototypeOf(Navigator.prototype) as object;
+    delete (Navigator.prototype as { serial?: unknown }).serial;
+    Object.setPrototypeOf(
+      Navigator.prototype,
+      new Proxy(parent, {
+        has(target, name) {
+          if (name === "serial") uses.count += 1;
+          return Reflect.has(target, name);
+        },
+        get(target, name, receiver) {
+          if (name === "serial") uses.count += 1;
+          return Reflect.get(target, name, receiver) as unknown;
+        },
+      }),
+    );
   });
   // The same server under another name is another site for the browser.
   const host = `${address.replace("127.0.0.1", "localhost")}host/`;
