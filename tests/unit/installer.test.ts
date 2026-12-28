@@ -101,6 +101,39 @@ test("a board with a bridge shows the usual bridges, or all ports", async () => 
   ]);
 });
 
+test("a storage format decides before the write", async () => {
+  let writes = 0;
+  const { load, requests } = library(() => {
+    writes += 1;
+    return Promise.resolve(report());
+  });
+  const formats = [2, undefined, 1, undefined];
+  const installer = new Installer("manifest", 1, {
+    load,
+    storage: { expected: 2, read: () => Promise.resolve(formats.shift()) },
+  });
+  const steps: string[] = [];
+  const install = () => installer.install((step) => steps.push(step));
+
+  assert.equal((await install()).name, "done");
+  assert.deepEqual(steps, ["storage", "download"]);
+  // The next call writes to the port of the unknown board, without a request.
+  assert.equal((await install()).name, "unknown-storage");
+  assert.equal(writes, 1);
+  assert.equal((await install()).name, "done");
+  assert.equal(requests.length, 2);
+  await assert.rejects(install(), (error) => {
+    assert.ok(error instanceof InstallationError);
+    assert.equal(error.kind, "other-storage-format");
+    assert.equal(error.written, false);
+    return true;
+  });
+  assert.equal(writes, 2);
+  // The permission was for one write: the page asks the next board again.
+  assert.equal((await install()).name, "unknown-storage");
+  assert.equal(requests.length, 4);
+});
+
 test("an error says whether the flash memory possibly changed", async () => {
   for (const [stage, error, written] of [
     // nanoflash knows if it sent a command that changes the flash memory.

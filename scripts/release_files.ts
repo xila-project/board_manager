@@ -10,6 +10,7 @@ import type { PartitionReport } from "nanoflash";
 import type { SupportedBoard } from "../src/firmware/boards.ts";
 import {
   manifestName,
+  readTag,
   type Release,
   type ReleaseFile,
   type UpdateDescription,
@@ -20,6 +21,8 @@ import { readLayout, type Layout } from "./layout.ts";
 export type Source = (name: string) => Promise<Uint8Array>;
 
 const SUMS = "SHA256SUMS";
+/** The facts of a release that are valid for all boards. */
+const FACTS = "release.json";
 const FILE_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 // The largest file of a release, the firmware or the storage of a board with
@@ -199,6 +202,16 @@ export function describeUpdate(
   return { image: firmware.path, partitionTable: { offset, rows } };
 }
 
+/** Reads the only fact that the page uses. Later releases can have others. */
+function readStorageFormat(text: string): number {
+  const format = (JSON.parse(text) as { "storage-format"?: unknown })[
+    "storage-format"
+  ];
+  if (typeof format !== "number" || !Number.isSafeInteger(format) || format < 1)
+    throw new Error(`${FACTS} has no storage format`);
+  return format;
+}
+
 /** Describes a release: the size and the digest of each file that the page needs. */
 export async function describeRelease(
   repository: string,
@@ -258,7 +271,18 @@ export async function describeRelease(
     if (description)
       updates[board.identifier] = { manifest: update.file, ...description };
   }
-  return { repository, tag, boards: entries, updates };
+  // A release from before this file does not name its storage format.
+  const facts = sums.has(FACTS) && (await read(FACTS));
+  return {
+    repository,
+    tag,
+    ...(facts && {
+      storageFormat: readStorageFormat(text.decode(facts.bytes)),
+      facts: facts.file,
+    }),
+    boards: entries,
+    updates,
+  };
 }
 
 type Content = Pick<ReleaseFile, "size" | "sha256">;
@@ -303,6 +327,7 @@ export async function copyRelease(
     const update = release.updates[identifier];
     return update ? [...files, update.manifest] : files;
   });
+  if (release.facts) boards.push([release.facts]);
   const names = new Set(boards.flat().map(({ name }) => name));
   for (const present of fs.readdirSync(directory))
     if (!names.has(present))
@@ -337,16 +362,50 @@ export async function copyRelease(
 }
 
 /**
- * Checks that each image fits in its partition, and compares the updates in
- * release.json with the copied files.
+ * Refuses a release with another storage format than the pinned one, if the
+ * page would not ask for the build date of a board. nanoflash does not see the
+ * difference on a board with an equal partition table, and the firmware does not
+ * start on the old storage.
+ */
+export function checkStorageChange(
+  earlier: Release,
+  release: Release,
+  supported: readonly SupportedBoard[],
+): void {
+  const [before, after] = [earlier.storageFormat, release.storageFormat];
+  if (before === undefined || after === undefined || before === after) return;
+  const { date } = readTag(earlier.tag);
+  const names = supported
+    .filter(({ identifier, storageSince = "" }) => {
+      const present = earlier.updates[identifier];
+      const next = release.updates[identifier];
+      return (
+        present &&
+        next &&
+        isDeepStrictEqual(present.partitionTable, next.partitionTable) &&
+        storageSince <= date
+      );
+    })
+    .map(({ name }) => name);
+  if (names.length > 0)
+    throw new Error(
+      `The storage format changed from ${before} to ${after}. Set storageSince in src/firmware/boards.ts to the day of the first release with the format ${after}, which must be after ${date}, for: ${names.join(", ")}`,
+    );
+}
+
+/**
+ * Checks that each image fits in its partition, and compares the updates and the
+ * storage format in release.json with the copied files.
  */
 async function checkRelease(
-  { updates }: Release,
+  { updates, storageFormat, facts }: Release,
   supported: readonly SupportedBoard[],
   directory: string,
 ): Promise<void> {
   const read = (name: string) =>
     fs.readFileSync(path.join(directory, name), "utf8");
+  if (storageFormat !== (facts && readStorageFormat(read(facts.name))))
+    throw new Error("the storage format differs from the file of the release");
   for (const board of supported) {
     const installation = filesOfManifest(
       board,

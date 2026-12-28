@@ -166,6 +166,13 @@ for (const [board, file, vendors] of [
     await expect(alert.locator(".error")).toHaveText(
       "No port is selected. Nothing is changed on the board.",
     );
+    // The choice stays until the window closes.
+    await expect(all).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(async () => (await portRequests(page)).at(2)).toEqual([]);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Erase and install" }).click();
+    await install(dialog, board);
     await expect(all).toBeVisible();
   });
 
@@ -294,9 +301,12 @@ test("only a board with a microSD card keeps the files on a card", async ({
   page,
 }) => {
   await page.goto("/#firmware");
-  const card = page.getByText("the files on a microSD card");
+  const card = page.getByText("the microSD card", { exact: true });
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
   await expect(card).toBeVisible();
+  await expect(
+    page.getByText("a card that a build from before 28 December 2026 wrote"),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "1fca2bf7b8" })).toHaveAttribute(
     "href",
     /platforms\/releases\/tag\/development-/,

@@ -3,9 +3,12 @@ import type {
   FlashReport,
   Prepared,
   ProgressEvent,
+  SerialPortLike,
 } from "nanoflash";
 
 export const INSTALLATION_STEPS = [
+  /** Only with a `StorageCheck`. */
+  "storage",
   "download",
   "connection",
   "writing",
@@ -74,7 +77,12 @@ export type InstallationResult =
    * needs an action of the user before the page can open this port. Call
    * `install` again in this action.
    */
-  | { readonly name: "bootloader" };
+  | { readonly name: "bootloader" }
+  /**
+   * The board does not give its storage format, and nothing is changed. Call
+   * `install` again to write to the same port without this check.
+   */
+  | { readonly name: "unknown-storage" };
 
 const STEP_OF_STAGE: Record<ProgressEvent["stage"], InstallationStep> = {
   connecting: "connection",
@@ -84,7 +92,15 @@ const STEP_OF_STAGE: Record<ProgressEvent["stage"], InstallationStep> = {
   resetting: "restart",
 };
 
+/** Compares the storage format of the board with the one of the release. */
+export interface StorageCheck {
+  readonly expected: number;
+  /** Leaves the port closed. The result is missing if the board gives none. */
+  read(port: SerialPortLike): Promise<number | undefined>;
+}
+
 interface InstallerOptions {
+  readonly storage?: StorageCheck | undefined;
   /** nanoflash refuses a board with another partition table, and changes nothing. */
   readonly expectedTable?: ExpectedPartitionTable | undefined;
   /** The USB vendors to show, if the manifest has no USB identifiers. */
@@ -101,9 +117,12 @@ export class Installer {
   readonly #size: number;
   readonly #expectedTable: ExpectedPartitionTable | undefined;
   readonly #bridges: readonly number[];
+  readonly #storage: StorageCheck | undefined;
   readonly #load: () => Promise<Library>;
   #ready: Promise<Ready> | undefined;
   #inBootloader = false;
+  /** The port of a board that did not give its storage format. */
+  #uncheckedPort: SerialPortLike | undefined;
 
   /** `size` is the number of bytes that the installer writes. */
   constructor(
@@ -112,6 +131,7 @@ export class Installer {
     {
       expectedTable,
       bridges = [],
+      storage,
       load = () => import("nanoflash"),
     }: InstallerOptions = {},
   ) {
@@ -119,6 +139,7 @@ export class Installer {
     this.#size = size;
     this.#expectedTable = expectedTable;
     this.#bridges = bridges;
+    this.#storage = storage;
     this.#load = load;
   }
 
@@ -163,9 +184,23 @@ export class Installer {
     };
     try {
       const { library, manifest } = await this.prepare();
-      const port = await library.requestPort(
-        allPorts ? [] : this.#filtersOf(manifest),
-      );
+      const uncheckedPort = this.#uncheckedPort;
+      this.#uncheckedPort = undefined;
+      const port =
+        uncheckedPort ??
+        (await library.requestPort(allPorts ? [] : this.#filtersOf(manifest)));
+      if (this.#storage && !uncheckedPort) {
+        progress("storage", 0);
+        const format = await this.#storage.read(port);
+        if (format === undefined) {
+          this.#uncheckedPort = port;
+          return { name: "unknown-storage" };
+        }
+        if (format !== this.#storage.expected)
+          throw Object.assign(new Error(`The storage format is ${format}`), {
+            kind: "other-storage-format",
+          });
+      }
       progress("download", 0);
       const table = this.#expectedTable;
       const result = await manifest.flash({

@@ -121,6 +121,10 @@ export const english = {
         text: "On Windows, the bridge can need a driver, for example CP210x from Silicon Labs or CH340 from WCH. Without it, the list of ports is empty.",
       },
     ] as readonly Note[],
+    memoryCard: (day: string): Note => ({
+      text: `An installation does not change a microSD card. But the new Xila cannot read a card that a build from before ${day} wrote, so do not use a card to move files from such a build.`,
+      installation: true,
+    }),
     chip: "Chip",
     firmware: "Firmware",
     download: "Download",
@@ -128,7 +132,7 @@ export const english = {
     erasedValue: "accounts, applications, files, settings",
     stays: "Stays",
     staysValue: "none of your data",
-    staysWithCard: "the files on a microSD card",
+    staysWithCard: "the microSD card",
     replaced: "Replaced",
     replacedValue: (day: string) => `the firmware, with the build of ${day}`,
     duration: "Duration",
@@ -136,6 +140,7 @@ export const english = {
     select:
       "Select your board to see what an update and an installation change.",
     steps: {
+      storage: "Ask the board for its storage format. This can take 40 seconds",
       download: "Read the files",
       verification: "Compare the content of the board",
       restart: "Restart the board",
@@ -196,10 +201,23 @@ export const english = {
       } as Note,
       written:
         "The board possibly does not start before an update is complete. Your files are not changed.",
-      otherTable:
-        "This board has another partition table than the new Xila needs, so the page stopped.",
-      wayOut:
-        "Check that you selected the correct board. Another table is usual for a board without Xila, or with an older Xila. To use the new Xila, erase the board and install it. This erases your data.",
+      refusals: {
+        "wrong-partition-table": {
+          cause:
+            "This board has another partition table than the new Xila needs, so the page stopped.",
+          wayOut:
+            "Check that you selected the correct board. Another table is usual for a board without Xila, or with an older Xila.",
+        },
+        "other-storage-format": {
+          cause:
+            "The Xila on this page has another storage format than the Xila on your board, so it cannot read the storage. The page stopped.",
+          wayOut: "You can keep the Xila on your board.",
+        },
+      } as Partial<Record<string, { cause: string; wayOut: string }>>,
+      erase:
+        "To use the Xila on this page, erase the board and install it. This erases your data.",
+      unknownStorage:
+        "The board did not say which storage format it has. Nothing is changed yet.",
       copy: {
         "wt32-sc01-plus":
           "To keep your files, close this window and copy the complete flash memory first. The installation part of this page has the link.",

@@ -5,6 +5,7 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 
 import {
+  checkStorageChange,
   copyRelease,
   describeRelease,
   describeUpdate,
@@ -21,6 +22,7 @@ import {
   manifestAddress,
   readTag,
   RELEASE,
+  type Release,
 } from "../../src/firmware/release.ts";
 
 const BOARD: SupportedBoard = {
@@ -118,6 +120,78 @@ test("a release is described with the size and the digest of each file", async (
       ["example.bin", 8],
     ],
   );
+});
+
+/** The files of a release with a file that has facts about it. */
+function filesWithFacts(facts: string): Map<string, Uint8Array> {
+  const content = files();
+  const sums = new TextDecoder().decode(content.get("SHA256SUMS"));
+  const line = `${sha256(encode(facts))}  release.json\n`;
+  return content
+    .set("release.json", encode(facts))
+    .set("SHA256SUMS", encode(`${sums}${line}`));
+}
+
+test("a release can name its storage format", async (t) => {
+  const content = filesWithFacts('{"storage-format": 3, "new": {}}');
+  const release = await describeFiles(content);
+  assert.equal(release.storageFormat, 3);
+  assert.ok(!("storageFormat" in (await describeFiles(files()))));
+  for (const wrong of [
+    "{}",
+    '{"storage-format": "1"}',
+    '{"storage-format": 0}',
+  ])
+    await assert.rejects(
+      describeFiles(filesWithFacts(wrong)),
+      /no storage format/,
+    );
+  // A number that a person changed does not pass the build.
+  const { storageFormat, ...unnamed } = release;
+  const { facts, ...unproved } = release;
+  const copy = (changed: Release) =>
+    copyRelease(changed, [BOARD], sourceOf(content), temporaryDirectory(t));
+  await copy(release);
+  for (const changed of [{ ...release, storageFormat: 4 }, unnamed, unproved])
+    await assert.rejects(copy(changed), /storage format differs/);
+});
+
+test("a new storage format needs the build date of each board with an equal table", () => {
+  const releaseOf = (
+    day: string,
+    format?: number,
+    offset = 0x8000,
+  ): Release => ({
+    repository: "owner/name",
+    tag: `development-${day}-1fca2bf7b8`,
+    ...(format !== undefined && { storageFormat: format }),
+    boards: {},
+    updates: {
+      example: {
+        manifest: { name: "example-update.json", size: 1, sha256: "" },
+        image: "example.bin",
+        partitionTable: { offset, rows: ["aa50"] },
+      },
+    },
+  });
+  const earlier = releaseOf("2026-12-28", 1);
+  const check = (release: Release, storageSince?: string, before = earlier) =>
+    checkStorageChange(before, release, [
+      { ...BOARD, ...(storageSince !== undefined && { storageSince }) },
+    ]);
+  const later = releaseOf("2027-01-05", 2);
+  assert.throws(
+    () => check(later),
+    /from 1 to 2\. Set storageSince .* after 2026-12-28, for: Example$/,
+  );
+  // The value of an earlier change does not protect against this one.
+  assert.throws(() => check(later, "2026-12-28"), /Set storageSince/);
+  check(later, "2027-01-05");
+  check(releaseOf("2027-01-05", 1));
+  // nanoflash refuses the update of a board with another table.
+  check(releaseOf("2027-01-05", 2, 0x9000));
+  check(releaseOf("2027-01-05"));
+  check(later, undefined, releaseOf("2026-12-28"));
 });
 
 test("a file with another digest than the sums or the manifest is refused", async () => {
