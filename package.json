@@ -9,8 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "development": "vite",
-    "build": "vite build",
+    "development": "node scripts/copy_release.ts && vite",
+    "build": "node scripts/copy_release.ts && vite build",
     "preview": "vite preview",
     "format": "prettier --write .",
     "check:format": "prettier --check .",
@@ -20,6 +20,7 @@
     "check:size": "node scripts/check_size.ts"
   },
   "dependencies": {
+    "nanoflash": "0.3.3",
     "preact": "11.3.0"
   },
   "devDependencies": {

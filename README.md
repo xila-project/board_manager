@@ -2,16 +2,20 @@
 
 A web application that manages one [Xila](https://www.xila.dev) board through a USB cable.
 
-Status: in development. No version is published yet. To install Xila on a board today, use the [board flasher](https://www.xila.dev/board-flasher/).
+## Functions
 
-## Purpose
+| Function                                                  | Real board | Demonstration |
+| --------------------------------------------------------- | ---------- | ------------- |
+| Install the firmware, which erases the accounts and files | Yes        | No            |
+| Update the firmware and keep the files                    | No         | No            |
+| List, install, update and remove applications             | No         | Yes           |
+| Change the settings                                       | No         | Yes           |
 
-- Install and update the firmware of a board.
-- List, add and remove applications, also when the board has no network.
-- Change settings.
-- Try a simulated board without hardware.
+The demonstration uses a simulated board in the browser. The applications and settings of a real board need [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). An update needs a comparison of the flash layout ([decision record 0008](documentation/decisions/0008-offer-only-a-new-installation.md)).
 
-The page is static. It has no server, no account and no analytics. The browser speaks to the board with Web Serial.
+`src/firmware/boards.ts` lists the supported boards. The installation needs a browser with Web Serial.
+
+The page is static. It has no server, no account and no analytics.
 
 ## Development
 
@@ -22,11 +26,14 @@ The page is static. It has no server, no account and no analytics. The browser s
 | `mise run dependencies:install` | Installs the locked dependencies             |
 | `mise run development`          | Starts the development server                |
 | `mise run build`                | Builds the page into `dist/`                 |
+| `mise run release:pin <tag>`    | Pins another release of Platforms            |
 | `mise run ci:format`            | Checks the format                            |
 | `mise run ci:types`             | Checks the types                             |
 | `mise run ci:unit-tests`        | Runs the unit tests                          |
 | `mise run ci:size`              | Compares the built page with its size limits |
 | `mise run ci:browser-tests`     | Tests the page of `dist/` in Chromium        |
+
+The build downloads the files of the pinned release from GitHub. The variable `XILA_BOARD_RELEASE_DIRECTORY` selects a directory with a downloaded release instead. The digests are compared in both cases.
 
 The browser tests need a build and Chromium. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.
 

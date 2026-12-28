@@ -17,8 +17,12 @@ description = "Start the development server"
 run = "npm run development"
 
 [tasks.build]
-description = "Build the page into dist/"
+description = "Copy the files of the pinned release and build the page into dist/"
 run = "npm run build"
+
+[tasks."release:pin"]
+description = "Pin another release of Platforms: mise run release:pin <tag>"
+run = "node scripts/pin_release.ts"
 
 [tasks."ci:format"]
 description = "Check the format of each file"
