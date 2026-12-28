@@ -70,7 +70,11 @@
       {
         "name": "nano-33-ble.bin",
         "size": 371228,
-        "sha256": "5f00e2c847dfa01c142fab58537c297ace2bb1ab10e177a6e09586f834fa29ef"
+        "sha256": "5f00e2c847dfa01c142fab58537c297ace2bb1ab10e177a6e09586f834fa29ef",
+        "filled": {
+          "size": 524288,
+          "sha256": "4163dde34c7a220b173ad43400ff5bd7d12a165259e31f450b773ea27e5a4c67"
+        }
       },
       {
         "name": "nano-33-ble-storage.img",

@@ -69,6 +69,7 @@ interface Manifest {
     readonly chip: string;
     readonly layout?: string;
     readonly image: readonly {
+      readonly partition?: string;
       readonly path: string;
       readonly sha256: string;
     }[];
@@ -82,7 +83,7 @@ interface Manifest {
 export function filesOfManifest(
   board: SupportedBoard,
   text: string,
-): { name: string; sha256?: string }[] {
+): { name: string; sha256?: string; partition?: string }[] {
   const name = manifestName(board);
   const [entry, ...others] = (JSON.parse(text) as Manifest).board;
   if (entry === undefined || others.length > 0)
@@ -92,12 +93,37 @@ export function filesOfManifest(
   if (entry.layout === undefined) throw new Error(`${name} has no layout`);
   const files = [
     { name: entry.layout },
-    ...entry.image.map((image) => ({ name: image.path, sha256: image.sha256 })),
+    ...entry.image.map(({ path: name, sha256, partition }) => ({
+      name,
+      sha256,
+      ...(partition === undefined ? {} : { partition }),
+    })),
   ];
   for (const file of files)
     if (!FILE_NAME.test(file.name) || !file.name.startsWith(board.identifier))
       throw new Error(`${name} names the file ${file.name}`);
   return files;
+}
+
+const FIRMWARE = "firmware";
+
+/** The size of a partition in a layout file of Platforms, in bytes. */
+export function partitionSize(layout: string, partition: string): number {
+  for (const block of layout.split("[[partition]]").slice(1)) {
+    if (/^name = "([^"]+)"$/m.exec(block)?.[1] !== partition) continue;
+    const size = /^size = "(\d+) KiB"$/m.exec(block)?.[1];
+    if (size !== undefined) return Number(size) * 1024;
+  }
+  throw new Error(`the layout gives no size of the partition ${partition}`);
+}
+
+/** Adds bytes with the value of erased flash memory. */
+function fill(bytes: Uint8Array, size: number): Uint8Array {
+  if (bytes.length > size)
+    throw new Error(`${bytes.length} bytes do not fit in ${size} bytes`);
+  const filled = new Uint8Array(size).fill(0xff);
+  filled.set(bytes);
+  return filled;
 }
 
 /** Describes a release: the size and the digest of each file that the page needs. */
@@ -129,24 +155,58 @@ export async function describeRelease(
   const entries: Record<string, ReleaseFile[]> = {};
   for (const board of boards) {
     const manifest = await read(manifestName(board));
-    const files = [manifest.file];
-    for (const { name, sha256 } of filesOfManifest(
+    const files: ReleaseFile[] = [manifest.file];
+    let layout = "";
+    for (const { name, sha256: expected, partition } of filesOfManifest(
       board,
       text.decode(manifest.bytes),
-    ))
-      files.push((await read(name, sha256)).file);
+    )) {
+      const { bytes, file } = await read(name, expected);
+      if (expected === undefined) layout = text.decode(bytes);
+      if (!board.fillFirmware || partition !== FIRMWARE) {
+        files.push(file);
+        continue;
+      }
+      const filled = fill(bytes, partitionSize(layout, FIRMWARE));
+      files.push({
+        ...file,
+        filled: { size: filled.length, sha256: sha256(filled) },
+      });
+    }
     entries[board.identifier] = files;
   }
   return { repository, tag, boards: entries };
 }
 
-function matches(bytes: Uint8Array, file: ReleaseFile): boolean {
-  return bytes.length === file.size && sha256(bytes) === file.sha256;
+type Content = Pick<ReleaseFile, "size" | "sha256">;
+
+function matches(bytes: Uint8Array, content: Content): boolean {
+  return bytes.length === content.size && sha256(bytes) === content.sha256;
 }
 
 /**
- * Copies the files of a release to a directory. A file that is there with the
- * correct digest is not read again. Returns the number of files that it read.
+ * Writes the digests of the filled files into a manifest, or takes them out.
+ * Each digest has the same length, so the size of the manifest stays.
+ */
+function changeDigests(
+  manifest: Uint8Array,
+  files: readonly ReleaseFile[],
+  direction: "fill" | "restore",
+): Uint8Array {
+  let text = new TextDecoder().decode(manifest);
+  for (const { sha256, filled } of files)
+    if (filled)
+      text =
+        direction === "fill"
+          ? text.replace(sha256, filled.sha256)
+          : text.replace(filled.sha256, sha256);
+  return new TextEncoder().encode(text);
+}
+
+/**
+ * Copies the files of a release to a directory, and fills the files that need
+ * it after the check of their digest. A file that is there with the correct
+ * content is not read again. Returns the number of files that it read.
  */
 export async function copyRelease(
   release: Release,
@@ -154,24 +214,35 @@ export async function copyRelease(
   directory: string,
 ): Promise<number> {
   fs.mkdirSync(directory, { recursive: true });
-  const files = Object.values(release.boards).flat();
-  const names = new Set(files.map(({ name }) => name));
+  const boards = Object.values(release.boards);
+  const names = new Set(boards.flat().map(({ name }) => name));
   for (const present of fs.readdirSync(directory))
     if (!names.has(present))
       throw new Error(`${path.join(directory, present)} is not in the release`);
   let count = 0;
-  for (const file of files) {
-    const destination = path.join(directory, file.name);
-    if (
-      fs.existsSync(destination) &&
-      matches(fs.readFileSync(destination), file)
-    )
-      continue;
-    const bytes = await source(file.name);
-    if (!matches(bytes, file))
-      throw new Error(`${file.name} is different from release.json`);
-    fs.writeFileSync(destination, bytes);
-    count += 1;
-  }
+  for (const files of boards)
+    for (const [index, file] of files.entries()) {
+      // The first file of a board is its manifest.
+      const change = (bytes: Uint8Array, direction: "fill" | "restore") =>
+        index === 0 ? changeDigests(bytes, files, direction) : bytes;
+      const destination = path.join(directory, file.name);
+      if (fs.existsSync(destination)) {
+        const present = fs.readFileSync(destination);
+        const restored = change(present, "restore");
+        if (
+          matches(restored, file.filled ?? file) &&
+          present.equals(change(restored, "fill"))
+        )
+          continue;
+      }
+      const bytes = await source(file.name);
+      if (!matches(bytes, file))
+        throw new Error(`${file.name} is different from release.json`);
+      const content = file.filled ? fill(bytes, file.filled.size) : bytes;
+      if (file.filled && !matches(content, file.filled))
+        throw new Error(`${file.name} is different after the filling`);
+      fs.writeFileSync(destination, change(content, "fill"));
+      count += 1;
+    }
   return count;
 }

@@ -5,6 +5,8 @@ export interface ReleaseFile {
   readonly name: string;
   readonly size: number;
   readonly sha256: string;
+  /** The file of the page, if the build fills the file of the release. */
+  readonly filled?: { readonly size: number; readonly sha256: string };
 }
 
 /**
@@ -43,5 +45,8 @@ export function manifestAddress(board: SupportedBoard): string {
 /** The bytes that the browser downloads for a board. */
 export function downloadSize({ identifier }: SupportedBoard): number {
   const files = RELEASE.boards[identifier] ?? [];
-  return files.reduce((sum, { size }) => sum + size, 0);
+  return files.reduce(
+    (sum, { size, filled }) => sum + (filled?.size ?? size),
+    0,
+  );
 }

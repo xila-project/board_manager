@@ -7,6 +7,14 @@ export interface SupportedBoard {
   readonly chipName: string;
   /** Xila shows its interface on the screen of the board. */
   readonly screen?: boolean;
+  /** The image mounts a microSD card, which an installation does not erase. */
+  readonly memoryCard?: boolean;
+  /**
+   * The build fills the firmware image with 0xFF up to the end of its partition.
+   * An installation then also erases the data that earlier releases stored there
+   * (decision record 0007).
+   */
+  readonly fillFirmware?: boolean;
   /**
    * An image for each development board with this chip. The website records no
    * test of these images on a board.
@@ -25,6 +33,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32-s3",
     chipName: "ESP32-S3",
     screen: true,
+    memoryCard: true,
   },
   {
     identifier: "wt32-sc01",
@@ -38,6 +47,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     name: "Arduino Nano 33 BLE",
     chip: "nrf52840",
     chipName: "nRF52840",
+    fillFirmware: true,
   },
   {
     identifier: "esp32-generic",
