@@ -94,13 +94,17 @@ export class BoardSession {
             userName: "",
             hasEnded: !isOpen && (last.hasEnded || isSignedIn(last.status)),
           });
-          void session.#describe();
+          // `onWake` comes after this and reads the board.
+          if (!last.isAsleep) void session.#describe();
         },
         onSleep: () => {
           if (session !== undefined) session.#change({ isAsleep: true });
         },
         onWake: () => {
-          if (session !== undefined) session.#change({ isAsleep: false });
+          if (session === undefined) return;
+          session.#change({ isAsleep: false });
+          // Another board can be on the port now.
+          void session.#describe();
         },
         onEnd: (error) => {
           if (session !== undefined) listener.onEnd(error);

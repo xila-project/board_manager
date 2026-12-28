@@ -24,7 +24,7 @@ export interface FalseBoardOptions {
   readonly writeTime?: number;
   /** Another program uses the port. */
   readonly busy?: boolean;
-  /** The board refuses each sign-in and each new account with this error. */
+  /** The board refuses each request that changes something with this error. */
   readonly refusal?: { readonly code: string; readonly message: string };
 }
 
@@ -126,13 +126,13 @@ export function createFalseBoard(options: FalseBoardOptions): {
       user = undefined;
       return { kind: "done" };
     }
+    if (options.refusal)
+      return failure(options.refusal.code, options.refusal.message);
     if (request.kind === "enable") {
       if (!user?.administrator) return failure("permission-denied");
       enabled = true;
       return welcome();
     }
-    if (options.refusal)
-      return failure(options.refusal.code, options.refusal.message);
     if (request.kind === "authenticate") {
       const account = accounts.find(
         ({ name, password }) =>

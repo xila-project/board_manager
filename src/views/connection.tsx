@@ -26,6 +26,8 @@ import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.connection;
 
+type Texts = Partial<Record<string, string>>;
+
 /** The errors with a text of the board, or for a report of the problem. */
 const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
   "failed",
@@ -35,8 +37,15 @@ const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
   "unknown",
 ]);
 
-function Failure({ error: { code, message } }: { error: ConnectionError }) {
-  const known = text.errors[code];
+/** `texts` has the texts of one request, which are better than the general ones. */
+function Failure({
+  error: { code, message },
+  texts = {},
+}: {
+  error: ConnectionError;
+  texts?: Texts | undefined;
+}) {
+  const known = texts[code] ?? text.errors[code];
   const hasDetail = CODES_WITH_DETAIL.has(code) || known === undefined;
   return (
     <div class="stack" role="alert">
@@ -79,9 +88,11 @@ function Field({
   label,
   type = "text",
   autocomplete = "off",
+  rule,
 }: {
   id: string;
   label: string;
+  rule?: string;
   type?: "text" | "password";
   autocomplete?: "off" | "new-password";
 }) {
@@ -92,6 +103,7 @@ function Field({
     autocapitalize: "none",
     spellcheck: false,
     required: true,
+    ...(rule && { "aria-describedby": `${id}-rule` }),
   } as const;
   return (
     <div class="field">
@@ -100,6 +112,11 @@ function Field({
         <input type="password" {...properties} />
       ) : (
         <input {...properties} />
+      )}
+      {rule && (
+        <p id={`${id}-rule`} class="small dim">
+          {rule}
+        </p>
       )}
     </div>
   );
@@ -114,6 +131,7 @@ function Form({
   introduction,
   action,
   working,
+  errors,
   onSubmit,
   onInput,
   children,
@@ -122,6 +140,7 @@ function Form({
   introduction: ComponentChildren;
   action: string;
   working: string;
+  errors?: Texts;
   onSubmit: (form: HTMLFormElement) => Promise<void>;
   onInput?: (event: { currentTarget: HTMLElement }) => void;
   children?: ComponentChildren;
@@ -140,8 +159,10 @@ function Form({
     try {
       await onSubmit(form);
     } catch (cause) {
-      emptyPasswords(form);
-      setError(connectionErrorOf(cause));
+      const failure = connectionErrorOf(cause);
+      // The page reads the board: the user can send the same input again.
+      if (failure.code !== "busy") emptyPasswords(form);
+      setError(failure);
       form.querySelector<HTMLInputElement>("input[type=password]")?.focus();
     } finally {
       setWorking(false);
@@ -162,7 +183,7 @@ function Form({
         {title}
       </h2>
       {introduction}
-      {error && <Failure error={error} />}
+      {error && <Failure error={error} texts={errors} />}
       {children}
       {/* A disabled button loses the focus. */}
       <button type="submit" class="button" aria-disabled={isWorking}>
@@ -205,13 +226,20 @@ function comparePasswords({ currentTarget }: { currentTarget: HTMLElement }) {
   );
 }
 
+function titleOf(userName: string): string {
+  if (userName === "") return text.signedIn.unknownUser;
+  // The board gives this name for each member of `sudo` who signed in here.
+  if (userName === "root") return text.signedIn.administrator;
+  return text.signedIn.title(userName);
+}
+
 function SignedIn({ status, userName }: { status: Status; userName: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <div class="stack">
       <h2 ref={heading} tabIndex={-1}>
-        {userName ? text.signedIn.title(userName) : text.signedIn.unknownUser}
+        {titleOf(userName)}
       </h2>
       <p>
         {status.state === "privileged"
@@ -257,24 +285,24 @@ function Access({
         <Form
           key="account"
           title={text.account.title}
-          introduction={
-            <>
-              <p>{text.account.introduction}</p>
-              <p class="small dim">{text.account.userNameRule}</p>
-              <p class="small dim">{text.account.passwordRule}</p>
-            </>
-          }
+          introduction={<p>{text.account.introduction}</p>}
           action={text.account.action}
           working={text.account.working}
+          errors={{ "invalid-argument": text.account.refused }}
           onInput={comparePasswords}
           onSubmit={(form) =>
             session.createFirstAccount(() => takeCredentials(form))
           }
         >
-          <Field id="user-name" label={text.signIn.userName} />
+          <Field
+            id="user-name"
+            label={text.signIn.userName}
+            rule={text.account.userNameRule}
+          />
           <Field
             id="password"
             label={text.signIn.password}
+            rule={text.account.passwordRule}
             type="password"
             autocomplete="new-password"
           />

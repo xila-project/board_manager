@@ -285,9 +285,11 @@ export const english = {
       introduction:
         "This board has no account. The first account is an administrator. Keep its password: this page cannot replace a lost password.",
       userNameRule:
-        "User name: 1 to 32 characters. The first one is a letter from A to Z or from a to z. Each other one is such a letter, a digit, _ or -.",
+        "1 to 32 characters. The first one is a letter from A to Z or from a to z. Each other one is such a letter, a digit, _ or -.",
       passwordRule:
-        "Password: at most 256 bytes, without control characters. It does not start with ~XC. The cable has a lower limit: about 175 bytes for the user name and the password together.",
+        "Do not use the Tab key or start with ~XC. The user name and the password together can have about 175 characters. Letters with accents count as two or more.",
+      refused:
+        "The user name or the password is not valid. Use another one. The reason is:",
       repeat: "Password again",
       different: "The two passwords are different.",
       action: "Create the account",
@@ -304,6 +306,7 @@ export const english = {
     signedIn: {
       title: (name: string) => `Signed in as ${name}`,
       unknownUser: "This board is already signed in",
+      administrator: "Signed in as an administrator",
       privileged: "This account is an administrator.",
       unprivileged: "This account cannot change the board.",
       limits:
@@ -316,8 +319,7 @@ export const english = {
       busy: "The board does another operation. Wait until it is complete.",
       "credentials-too-long":
         "The user name and the password are too long for the cable. Use the screen or the serial console of the board.",
-      "invalid-argument":
-        "The user name or the password is not valid. Use another one. The reason is:",
+      "invalid-argument": "The board cannot do this request. The reason is:",
       "board-changed":
         "Another board, or another firmware, is on this port now. The page did not send the password. Check the name and the firmware of the board, then try again.",
       "authentication-failed":

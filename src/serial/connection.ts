@@ -80,6 +80,7 @@ export class Connection {
   #lastMove = 0;
   /** The end of a sleep, until the board answers after it. */
   #sleepEnd: number | undefined;
+  #isOpeningAgain = false;
   /** `open` gave this connection to its caller. */
   #isConnected = false;
   #hasSession = false;
@@ -156,11 +157,12 @@ export class Connection {
    * the session. The board is possibly there.
    */
   async #openAgain(): Promise<void> {
-    this.#sleepEnd = undefined;
+    this.#isOpeningAgain = true;
     try {
-      this.#listener.onStatus(await this.#openSession());
-      // Another sleep in the meantime has its own `onWake`.
-      if (this.#sleepEnd === undefined) this.#listener.onWake();
+      const status = await this.#openSession();
+      this.#isOpeningAgain = false;
+      this.#listener.onStatus(status);
+      this.#wakeListener();
     } catch (error) {
       const cause = connectionErrorOf(error);
       // `disconnect` took the place of the request, and closes the port itself.
@@ -284,15 +286,17 @@ export class Connection {
         return this.#wait();
       }
     }
-    // An answer that waited during the sleep is not later than its end.
-    if (
-      this.#sleepEnd !== undefined &&
-      (this.#session.lastAnswer() ?? 0) > this.#sleepEnd
-    ) {
-      this.#sleepEnd = undefined;
-      this.#listener.onWake();
-    }
+    // `#openAgain` gives the new state first.
+    if (!this.#isOpeningAgain) this.#wakeListener();
     this.#wait();
+  }
+
+  /** An answer that waited during the sleep is not later than its end. */
+  #wakeListener(): void {
+    const answer = this.#session.lastAnswer() ?? 0;
+    if (this.#sleepEnd === undefined || answer <= this.#sleepEnd) return;
+    this.#sleepEnd = undefined;
+    this.#listener.onWake();
   }
 
   #wait(): void {

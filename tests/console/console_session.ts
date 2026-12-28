@@ -62,8 +62,8 @@ function useModule(): void {
  * The test double of the browser module of xila-project/tools. It keeps to the
  * approved interface: the states, the errors, the repeats, the time limits and
  * the order of the events. A request does not read a clock: it has the time of
- * the last `advance` or `receive`. Its messages are lines of JSON for `false_board.ts`. A real board does not
- * understand them.
+ * the last `advance` or `receive`. Its messages are lines of JSON for
+ * `false_board.ts`. A real board does not understand them.
  */
 class ConsoleSession implements Session {
   readonly #events: ConsoleEvent[] = [];

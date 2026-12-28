@@ -218,7 +218,12 @@ test("a password that no board accepts gives the rule, and the board gets nothin
   page,
 }) => {
   await connect(page, { accounts: [] });
-  await expect(page.getByText("It does not start with ~XC.")).toBeVisible();
+  await expect(
+    page.getByLabel("Password", { exact: true }),
+  ).toHaveAccessibleDescription(/start with ~XC/);
+  await expect(page.getByLabel("User name")).toHaveAccessibleDescription(
+    /1 to 32 characters/,
+  );
   await page.getByLabel("User name").fill("alix");
   await page.getByLabel("Password", { exact: true }).fill("~XC secret");
   await page.getByLabel("Password again").fill("~XC secret");
@@ -243,6 +248,53 @@ test("a session of another person has the name that the board gives", async ({
 }) => {
   await connect(page, { console: "privileged", consoleName: "guest" });
   await expect(heading(page, "Signed in as guest")).toBeVisible();
+});
+
+test("an administrator of the console has no name", async ({ page }) => {
+  await connect(page, { console: "privileged", consoleName: "root" });
+  await expect(heading(page, "Signed in as an administrator")).toBeVisible();
+});
+
+test("a request without a name has its own text for a refusal", async ({
+  page,
+}) => {
+  await connect(page, {
+    console: "privileged",
+    enabled: false,
+    refusal: { code: "invalid-argument", message: "a reason" },
+  });
+  await page.getByRole("button", { name: "Allow management" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("The board cannot do this request.");
+  await expect(alert).toContainText("a reason");
+  await expect(alert).not.toContainText("password");
+});
+
+test("a click as the first event after a sleep keeps the password", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await connect(page);
+  await page.getByLabel("User name").fill("alix");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill(PASSWORD);
+  await control(page, "silence");
+  // The page asks for the state, and gets no answer before the sleep.
+  await page.clock.runFor(3_500);
+  await page
+    .getByRole("button", { name: "Sign in" })
+    .evaluate((button: HTMLButtonElement) => {
+      (window as unknown as ControlledWindow).board.silence(false);
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 20_000;
+      button.click();
+    });
+  await expect(page.getByRole("alert")).toContainText(
+    "The board does another operation.",
+  );
+  await expect(password).toHaveValue(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(heading(page, "Signed in as alix")).toBeVisible();
 });
 
 test("a busy port names the other tabs, and the title has the focus", async ({

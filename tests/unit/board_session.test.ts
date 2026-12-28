@@ -334,6 +334,54 @@ test("the name of the board counts when another person has the session", async (
   assert.equal(session.snapshot.userName, "guest");
 });
 
+test("a second sleep during the new session gives the state before the wake", async (context) => {
+  const clock = falseClock(context);
+  const { connection, controls, calls } = await connectPort({
+    accounts: ACCOUNTS,
+  });
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  connection.wake();
+  await settle();
+  clock.sleep(15_000);
+  controls.silence(false);
+  connection.wake();
+  await clock.run(500);
+  assert.deepEqual(calls, ["sleep", "sleep", "sign-in-required", "wake"]);
+});
+
+test("a request that is the first event after a sleep does not take the password", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls } = await connect();
+  const session = await opening;
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  controls.silence(false);
+  const read = context.mock.fn(give("alix", "secret one"));
+  await assert.rejects(session.signIn(read), hasCode("busy"));
+  assert.equal(read.mock.callCount(), 0);
+  await clock.run(500);
+  await session.signIn(read);
+  assert.equal(session.snapshot.status.state, "privileged");
+});
+
+test("another board after a sleep has its own identity", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls } = await connect();
+  const session = await opening;
+  await settle();
+  clock.sleep(20_000);
+  controls.replace({ board: "wt32-sc01" });
+  const before = controls.requests().length;
+  session.wake();
+  await clock.run(500);
+  assert.equal(session.snapshot.isAsleep, false);
+  assert.deepEqual(session.snapshot.identity, { board: "wt32-sc01" });
+  assert.equal(controls.requests().length, before + 1);
+});
+
 test("the end after a sleep is not an error, when the board did not answer", async (context) => {
   const clock = falseClock(context);
   const { opening, controls, ends } = await connect();
