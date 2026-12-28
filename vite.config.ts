@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 import { contentSecurityPolicy } from "./configuration/content_security_policy.ts";
 import { frameIsolation } from "./configuration/frame_isolation.ts";
+import { nanoflashModules } from "./configuration/nanoflash_modules.ts";
 
 /** The page shows the commit that it was built from. */
 function commit(): string {
@@ -25,5 +26,5 @@ export default defineConfig({
   },
   // GitHub Pages sends the same header. A frame with a sandbox needs it.
   preview: { headers: { "Access-Control-Allow-Origin": "*" } },
-  plugins: [contentSecurityPolicy(), frameIsolation()],
+  plugins: [contentSecurityPolicy(), frameIsolation(), nanoflashModules()],
 });
