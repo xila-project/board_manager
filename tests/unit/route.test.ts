@@ -4,9 +4,9 @@ import test from "node:test";
 import { addressOf, readRoute } from "../../src/route.ts";
 
 test("an address selects a view of the demonstration", () => {
-  assert.deepEqual(readRoute(addressOf("board"), "complete"), {
+  assert.deepEqual(readRoute(addressOf("applications"), "complete"), {
     page: "demonstration",
-    view: "board",
+    view: "applications",
   });
 });
 

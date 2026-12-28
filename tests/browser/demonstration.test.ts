@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { checkView } from "./helpers.ts";
+import { checkView, collectErrors } from "./helpers.ts";
 
 test("the start view opens the demonstration", async ({ page }) => {
   await page.goto("/");
@@ -15,9 +15,78 @@ test("the start view opens the demonstration", async ({ page }) => {
   ).toBeFocused();
 });
 
-test("the view of the board is accessible at each width in both themes", async ({
+for (const view of ["board", "applications"])
+  test(`the view ${view} is accessible at each width in both themes`, async ({
+    page,
+  }) => {
+    await page.goto(`/#demonstration/${view}`);
+    await checkView(page);
+  });
+
+test("the windows of an operation are accessible", async ({ page }) => {
+  await page.goto("/#demonstration/applications");
+  for (const name of ["Install Weather", "Remove Clock"]) {
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog", { name: `${name}?` })).toBeVisible();
+    await checkView(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name })).toBeFocused();
+  }
+});
+
+test("an installation with the keyboard shows its steps and changes the board", async ({
   page,
 }) => {
-  await page.goto("/#demonstration/board");
-  await checkView(page);
+  const errors = collectErrors(page);
+  await page.goto("/#demonstration/applications");
+  await page.getByRole("button", { name: "Install Weather" }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("about 15 s")).toBeVisible();
+  await dialog.getByRole("button", { name: "Install" }).press("Enter");
+  await expect(
+    dialog.getByRole("progressbar", { name: "Install Weather" }),
+  ).toBeVisible();
+  // Escape does not stop or hide the operation.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Send the files to the board")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText([
+    "",
+    "Weather 0.7.0 is installed.",
+  ]);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Remove Weather" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Board", exact: true }).click();
+  await expect(
+    page.getByRole("img", { name: /^Screen of the simulated board:.*Weather/ }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("an application without sufficient storage has no button", async ({
+  page,
+}) => {
+  await page.goto("/#demonstration/applications");
+  await expect(page.getByText("needs 1.2 MB of free storage")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Install Story Writer" }),
+  ).toHaveCount(0);
+});
+
+test("the search reports its number of results", async ({ page }) => {
+  await page.goto("/#demonstration/applications");
+  const search = page.getByRole("searchbox", { name: "Search" });
+  await search.fill("snake");
+  await expect(
+    page.getByRole("button", { name: "Install Serpent" }),
+  ).toBeVisible();
+  await expect(page.getByText("1 application", { exact: true })).toBeAttached();
+  await search.fill("nothing like this");
+  await expect(
+    page.getByRole("status").filter({ hasText: "No other application" }),
+  ).toBeAttached();
 });

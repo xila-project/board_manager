@@ -53,6 +53,12 @@ for (const sandbox of [SANDBOX, undefined])
     await expect(
       frame.getByRole("link", { name: "Open the complete page" }),
     ).toHaveAttribute("href", `${baseURL ?? ""}#demonstration/board`);
+    await frame
+      .getByRole("link", { name: "Applications", exact: true })
+      .click();
+    await expect(
+      frame.getByRole("heading", { level: 1, name: "Applications" }),
+    ).toBeFocused();
     expect(files.filter((file) => /complete|nanoflash/.test(file))).toEqual([]);
     const inner = page.frames().find((entry) => entry !== page.mainFrame());
     expect(

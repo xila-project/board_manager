@@ -26,7 +26,11 @@ function Application({ mode }: { mode: Mode }) {
 
   return (
     <Page mode={mode} route={route}>
-      {route.page === "demonstration" ? <Demonstration /> : <StartView />}
+      {route.page === "demonstration" ? (
+        <Demonstration view={route.view} />
+      ) : (
+        <StartView />
+      )}
     </Page>
   );
 }
