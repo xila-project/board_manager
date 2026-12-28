@@ -20,21 +20,21 @@ interface Ready {
   readonly manifest: Prepared;
 }
 
-/** These errors stop nanoflash before it changes the flash memory. */
+/**
+ * These errors stop nanoflash after the contact with the board and before the
+ * first write. They do not say what nanoflash was doing.
+ */
 const KINDS_BEFORE_WRITE: ReadonlySet<string> = new Set([
-  "checksum-mismatch",
   "flash-too-small",
-  "image-source",
   "no-bootloader",
   "no-sync",
-  "not-granted",
   "not-in-download-mode",
   "wrong-chip",
 ]);
 
 /** An installation stopped. */
 export class InstallationError extends Error {
-  /** The kind of the error of nanoflash, or `unknown`. */
+  /** The kind of the error of nanoflash, `port-not-open`, or `unknown`. */
   readonly kind: string;
   /** Whether the flash memory possibly changed. */
   readonly written: boolean;
@@ -47,20 +47,26 @@ export class InstallationError extends Error {
   }
 }
 
-/** An error without a known place counts as one after the first write. */
-function isBeforeWrite(error: unknown): boolean {
-  const during = error instanceof Error && "during" in error && error.during;
-  return during === "connecting" || KINDS_BEFORE_WRITE.has(kindOf(error));
+/** What nanoflash was doing when the connection stopped. */
+function placeOf(error: unknown): unknown {
+  return error instanceof Error && "during" in error ? error.during : undefined;
 }
 
 function kindOf(error: unknown): string {
+  // nanoflash has the same kind for a port that does not open and a lost board.
+  if (placeOf(error) === "opening the port") return "port-not-open";
   return error instanceof Error && "kind" in error
     ? String(error.kind)
     : "unknown";
 }
 
 export type InstallationResult =
-  | { readonly name: "done"; readonly restarted: boolean }
+  | {
+      readonly name: "done";
+      readonly restarted: boolean;
+      /** Whether nanoflash compared the content of the board with the files. */
+      readonly compared: boolean;
+    }
   /**
    * The board is in its boot loader and has another USB identity. The browser
    * needs an action of the user before the page can open this port. Call
@@ -119,12 +125,16 @@ export class Installer {
   async install(
     progress: (step: InstallationStep, completed: number) => void,
   ): Promise<InstallationResult> {
-    let started = false;
+    // nanoflash reports `connecting` after it opened the port and read each file.
+    let contacted = false;
     let written = false;
+    let compared = false;
     const done = new Map<string, number>();
     const report = ({ stage, offset, done: bytes }: ProgressEvent) => {
       const step = STEP_OF_STAGE[stage];
+      contacted = true;
       written ||= step === "writing";
+      compared ||= step === "verification";
       if (stage === "writing" || stage === "verifying")
         done.set(`${stage} ${offset}`, bytes);
       let sum = 0;
@@ -137,21 +147,35 @@ export class Installer {
         this.#inBootloader ? manifest.bootloaderFilters : manifest.filters,
       );
       progress("download", 0);
-      started = true;
       const result = await manifest.flash({ port, onProgress: report });
       this.#inBootloader = false;
-      return { name: "done", restarted: !hasFailedReset(result) };
+      return { name: "done", restarted: !hasFailedReset(result), compared };
     } catch (error) {
-      // nanoflash reports the progress of a write after its first block.
-      written ||= started && !isBeforeWrite(error);
-      if (kindOf(error) === "not-granted" && !written) {
+      const kind = kindOf(error);
+      // Each file is on the board, so only the restart is missing.
+      if (placeOf(error) === "resetting into the application") {
+        this.#inBootloader = false;
+        return { name: "done", restarted: false, compared };
+      }
+      // nanoflash reports the progress of a write only after its first block.
+      written ||=
+        contacted &&
+        placeOf(error) !== "connecting" &&
+        !KINDS_BEFORE_WRITE.has(kind);
+      if (kind === "not-granted" && !written && (await this.#hasSecondPort())) {
         this.#inBootloader = true;
         return { name: "bootloader" };
       }
       // The user can press the reset button, or connect the board again.
-      if (kindOf(error) !== "no-port-chosen") this.#inBootloader = false;
+      if (kind !== "no-port-chosen") this.#inBootloader = false;
       throw new InstallationError(error, written);
     }
+  }
+
+  /** Whether the board has another USB identity in its boot loader. */
+  async #hasSecondPort(): Promise<boolean> {
+    const { manifest } = await this.prepare();
+    return manifest.bootloaderFilters.length > 0;
   }
 }
 

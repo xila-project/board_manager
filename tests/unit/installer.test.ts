@@ -14,13 +14,16 @@ const report = (warnings: object[] = []) => ({ warnings, verified: true });
 const ignore = () => undefined;
 
 /** A false nanoflash that records the filters of each request for a port. */
-function library(flash: (options: Parameters<Flash>[0]) => Promise<unknown>) {
+function library(
+  flash: (options: Parameters<Flash>[0]) => Promise<unknown>,
+  bootloaderFilters: readonly string[] = ["boot loader"],
+) {
   const requests: unknown[] = [];
   const functions = {
     prepare: () =>
       Promise.resolve({
         filters: ["application"],
-        bootloaderFilters: ["boot loader"],
+        bootloaderFilters,
         flash,
       }),
     requestPort: (filters: unknown) => {
@@ -49,7 +52,7 @@ test("the steps follow nanoflash, with the bytes of all images", async () => {
   const installer = new Installer("manifest", 100, load);
   assert.deepEqual(
     await installer.install((step, completed) => steps.push([step, completed])),
-    { name: "done", restarted: true },
+    { name: "done", restarted: true, compared: true },
   );
   assert.deepEqual(steps, [
     ["download", 0],
@@ -76,12 +79,17 @@ test("a board in its boot loader needs a second port", async () => {
   assert.deepEqual(await installer.install(ignore), {
     name: "done",
     restarted: false,
+    compared: false,
   });
   assert.deepEqual(requests, [["application"], ["boot loader"]]);
 });
 
 test("an error says whether the flash memory possibly changed", async () => {
   for (const [stage, error, written] of [
+    // nanoflash stopped before its first event: it sent nothing to the board.
+    [undefined, { during: "opening the port" }, false],
+    [undefined, { kind: "layout-file" }, false],
+    [undefined, {}, false],
     ["connecting", { during: "connecting" }, false],
     ["connecting", { during: "writing the first image" }, true],
     ["connecting", { kind: "wrong-chip" }, false],
@@ -89,15 +97,67 @@ test("an error says whether the flash memory possibly changed", async () => {
     ["erasing", { during: "connecting" }, true],
   ] as const) {
     const { load } = library((options) => {
-      options?.onProgress?.({ stage, offset: 0, done: 0, total: 0 });
+      if (stage) options?.onProgress?.({ stage, offset: 0, done: 0, total: 0 });
       return Promise.reject(Object.assign(failure("disconnected"), error));
     });
     await assert.rejects(
       new Installer("manifest", 1, load).install(ignore),
       (thrown) =>
         thrown instanceof InstallationError && thrown.written === written,
+      JSON.stringify([stage, error]),
     );
   }
+});
+
+test("a port that does not open has its own kind", async () => {
+  const { load } = library(() =>
+    Promise.reject(
+      Object.assign(failure("disconnected"), { during: "opening the port" }),
+    ),
+  );
+  await assert.rejects(
+    new Installer("manifest", 1, load).install(ignore),
+    (thrown) =>
+      thrown instanceof InstallationError && thrown.kind === "port-not-open",
+  );
+});
+
+test("a stop during the restart is a complete installation", async () => {
+  const { load } = library((options) => {
+    for (const stage of ["connecting", "writing", "verifying"] as const)
+      options?.onProgress?.({ stage, offset: 0, done: 1, total: 1 });
+    return Promise.reject(
+      Object.assign(failure("disconnected"), {
+        during: "resetting into the application",
+      }),
+    );
+  });
+  assert.deepEqual(await new Installer("manifest", 1, load).install(ignore), {
+    name: "done",
+    restarted: false,
+    compared: true,
+  });
+});
+
+test("a board without a second port does not get a request for one", async () => {
+  const { load } = library((options) => {
+    options?.onProgress?.({
+      stage: "connecting",
+      offset: 0,
+      done: 0,
+      total: 0,
+    });
+    return Promise.reject(
+      Object.assign(failure("not-granted"), { during: "connecting" }),
+    );
+  }, []);
+  await assert.rejects(
+    new Installer("manifest", 1, load).install(ignore),
+    (thrown) =>
+      thrown instanceof InstallationError &&
+      thrown.kind === "not-granted" &&
+      !thrown.written,
+  );
 });
 
 test("a failed download is tried again at the next call", async () => {
