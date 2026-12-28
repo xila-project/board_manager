@@ -10,7 +10,7 @@ import {
   type Session,
 } from "./false_serial.ts";
 import { BOARDS } from "../../src/firmware/boards.ts";
-import { hasUpdate, manifestAddress } from "../../src/firmware/release.ts";
+import { manifestAddress } from "../../src/firmware/release.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
   FILES,
@@ -21,8 +21,8 @@ import {
   stoppedSession,
 } from "./installation.ts";
 
-/** The boards whose partition table does not show the storage format. */
-const ASKED = ["wt32-sc01-plus", "wt32-sc01", "esp32-generic"];
+/** The boards on which nanoflash does not see an older storage. */
+const ASKED = ["wt32-sc01-plus", "wt32-sc01", "nano-33-ble", "esp32-generic"];
 
 test("the view is accessible at each width in both themes", async ({
   page,
@@ -320,11 +320,8 @@ for (const variant of ["install", "update"] as const)
   test(`nanoflash accepts the files of the release for each board, ${variant}`, async ({
     page,
   }) => {
-    const boards = BOARDS.filter(
-      (board) => variant === "install" || hasUpdate(board),
-    );
     // The cable is removed at the first contact, after the checks of the files.
-    const lost = boards.map((board): Session => {
+    const lost = BOARDS.map((board): Session => {
       const file = `../../public/${manifestAddress(board, variant)}`;
       const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
       const { board: entries } = JSON.parse(text) as {
@@ -339,7 +336,7 @@ for (const variant of ["install", "update"] as const)
     await useSessions(page, lost);
     await page.goto("/#firmware");
     const dialog = page.getByRole("dialog");
-    for (const { name, chipName, identifier } of boards) {
+    for (const { name, chipName, identifier } of BOARDS) {
       await page.getByRole("radio", { name: `${name} ${chipName}` }).check();
       if (variant === "install") {
         await page.getByRole("button", { name: "Erase and install" }).click();

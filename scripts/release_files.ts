@@ -160,27 +160,50 @@ const ROW_SIZE = 32;
 const DIGEST_ROW = "ebeb";
 
 /**
+ * The value that the firmware of a board without a partition table gives for its
+ * layout: the digest of one line for each partition (decision record 0118 of
+ * Platforms).
+ */
+function identifyLayout(partitions: Layout["partitions"]): string {
+  const lines = partitions.map(
+    ({ name, offset, size }) =>
+      `${name} 0x${offset.toString(16)} 0x${size.toString(16)}\n`,
+  );
+  return `sha256:${sha256(new TextEncoder().encode(lines.join("")))}`;
+}
+
+/**
  * Describes the update of a board, and refuses an update manifest that touches
  * more than the firmware and the boot selection. The page can then say that the
- * storage stays. Returns nothing for a board without a partition table.
+ * storage stays. A board without a partition table needs `storageSince`, because
+ * nanoflash cannot compare anything on it.
  */
 export function describeUpdate(
   board: SupportedBoard,
   text: string,
   { partitions, table }: Layout,
   installation: readonly ManifestFile[],
-): Omit<UpdateDescription, "manifest"> | undefined {
-  if (table === undefined) return undefined;
+): Omit<UpdateDescription, "manifest"> {
   const name = manifestName(board, "update");
   const { layout, image, erase = [] } = readBoard(board, name, text);
-  // With a layout, nanoflash would also write a partition table.
-  if (layout !== undefined) throw new Error(`${name} has a layout`);
   const [firmware, ...others] = image;
   if (firmware === undefined || others.length > 0)
     throw new Error(`${name} must hold one image`);
   const present = installation.find((file) => file.name === firmware.path);
   if (present === undefined || present.sha256 !== firmware.sha256)
     throw new Error(`${name} has another firmware than the installation`);
+  if (table === undefined) {
+    if (board.storageSince === undefined)
+      throw new Error(`${board.name} has no question before an update`);
+    if (layout !== installation[0]?.name)
+      throw new Error(`${name} has another layout`);
+    if (firmware.partition !== FIRMWARE || firmware.offset !== undefined)
+      throw new Error(`${name} writes the firmware at another place`);
+    if (erase.length > 0) throw new Error(`${name} erases a region`);
+    return { image: firmware.path, flashLayout: identifyLayout(partitions) };
+  }
+  // With a layout, nanoflash would also write a partition table.
+  if (layout !== undefined) throw new Error(`${name} has a layout`);
   const place = partitions.find((entry) => entry.name === present.partition);
   if (place === undefined || place.offset !== firmware.offset)
     throw new Error(`${name} writes the firmware at another place`);
@@ -262,14 +285,10 @@ export async function describeRelease(
     }
     entries[board.identifier] = files;
     const update = await read(manifestName(board, "update"));
-    const description = describeUpdate(
-      board,
-      text.decode(update.bytes),
-      layout,
-      installation,
-    );
-    if (description)
-      updates[board.identifier] = { manifest: update.file, ...description };
+    updates[board.identifier] = {
+      manifest: update.file,
+      ...describeUpdate(board, text.decode(update.bytes), layout, installation),
+    };
   }
   // A release from before this file does not name its storage format.
   const facts = sums.has(FACTS) && (await read(FACTS));
@@ -323,8 +342,12 @@ export async function copyRelease(
   directory: string,
 ): Promise<number> {
   fs.mkdirSync(directory, { recursive: true });
+  const manifests = new Set<string>();
   const boards = Object.entries(release.boards).map(([identifier, files]) => {
     const update = release.updates[identifier];
+    // The first file of a board is the manifest of its installation.
+    for (const manifest of [files[0], update?.manifest])
+      if (manifest) manifests.add(manifest.name);
     return update ? [...files, update.manifest] : files;
   });
   if (release.facts) boards.push([release.facts]);
@@ -334,10 +357,11 @@ export async function copyRelease(
       throw new Error(`${path.join(directory, present)} is not in the release`);
   let count = 0;
   for (const files of boards)
-    for (const [index, file] of files.entries()) {
-      // The first file of a board is its manifest.
+    for (const file of files) {
       const change = (bytes: Uint8Array, direction: "fill" | "restore") =>
-        index === 0 ? changeDigests(bytes, files, direction) : bytes;
+        manifests.has(file.name)
+          ? changeDigests(bytes, files, direction)
+          : bytes;
       const destination = path.join(directory, file.name);
       if (fs.existsSync(destination)) {
         const present = fs.readFileSync(destination);

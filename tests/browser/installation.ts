@@ -16,6 +16,21 @@ const BOOTLOADER = Buffer.from(
 /** The partition update-state, which an update erases. */
 const SELECTION = { offset: 0x11000, size: 0x2000 };
 
+const NANO_MANIFEST = JSON.stringify({
+  board: [
+    {
+      identifier: "nano-33-ble",
+      protocol: "samba",
+      chip: "nrf52840",
+      layout: "arduino.toml",
+      reset: "touch-1200",
+      "application-devices": [{ vendor: 0x2341, product: 0x805a }],
+      "bootloader-devices": [{ vendor: 0x2341, product: 0x005a }],
+      image: [{ partition: "application", path: "application.bin" }],
+    },
+  ],
+});
+
 export const FILES: Record<string, Buffer | string> = {
   "wt32-sc01-plus-install.json": JSON.stringify({
     board: [
@@ -46,20 +61,9 @@ export const FILES: Record<string, Buffer | string> = {
       },
     ],
   }),
-  "nano-33-ble-install.json": JSON.stringify({
-    board: [
-      {
-        identifier: "nano-33-ble",
-        protocol: "samba",
-        chip: "nrf52840",
-        layout: "arduino.toml",
-        reset: "touch-1200",
-        "application-devices": [{ vendor: 0x2341, product: 0x805a }],
-        "bootloader-devices": [{ vendor: 0x2341, product: 0x005a }],
-        image: [{ partition: "application", path: "application.bin" }],
-      },
-    ],
-  }),
+  // Both write the same file, because the recorded session has one image.
+  "nano-33-ble-install.json": NANO_MANIFEST,
+  "nano-33-ble-update.json": NANO_MANIFEST,
   "bootloader.bin": BOOTLOADER,
   "application.bin": APPLICATION,
   "espressif.toml": `[flash]
@@ -197,7 +201,7 @@ const little = (value: number) =>
 
 /** The bytes that the WT32-SC01 Plus of the release has as its partition table. */
 export function partitionTable(): Buffer {
-  const rows = RELEASE.updates["wt32-sc01-plus"]?.partitionTable.rows ?? [];
+  const rows = RELEASE.updates["wt32-sc01-plus"]?.partitionTable?.rows ?? [];
   return Buffer.concat([
     Buffer.from(rows.join(""), "hex"),
     Buffer.alloc(32, 255),

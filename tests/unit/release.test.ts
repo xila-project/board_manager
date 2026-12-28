@@ -18,7 +18,6 @@ import { BOARDS, type SupportedBoard } from "../../src/firmware/boards.ts";
 import {
   downloadSize,
   expectedTable,
-  hasUpdate,
   manifestAddress,
   readTag,
   RELEASE,
@@ -30,6 +29,7 @@ const BOARD: SupportedBoard = {
   name: "Example",
   chip: "esp32",
   chipName: "ESP32",
+  storageSince: "2026-12-28",
 };
 const LAYOUT = `[flash]
 size = "1 MiB"
@@ -222,7 +222,7 @@ test("the copy keeps correct files, replaces wrong ones and refuses the others",
   const release = await describeFiles(content);
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
-    3,
+    4,
   );
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
@@ -256,12 +256,13 @@ test("a filled image covers its partition, and the manifest has its digest", asy
   });
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
-    3,
+    4,
   );
   const image = read("example.bin");
   assert.equal(image.length, 4096);
   assert.equal(image.subarray(0, 8).toString(), "firmware");
   assert.ok(image.subarray(8).every((byte) => byte === 0xff));
+  assert.ok(read("example-update.json").equals(read("example-install.json")));
   const [entry] = filesOfManifest(
     BOARD,
     read("example-install.json").toString(),
@@ -399,8 +400,8 @@ const describe = async (text: string) =>
 
 test("an update has the partition table of its layout, without the padding", async () => {
   const description = await describe(update());
-  assert.equal(description?.image, "example.bin");
-  assert.equal(description.partitionTable.offset, 0x8000);
+  assert.equal(description.image, "example.bin");
+  assert.equal(description.partitionTable?.offset, 0x8000);
   const { rows } = description.partitionTable;
   assert.deepEqual(
     rows.map((row) => [row.length, row.slice(0, 4)]),
@@ -433,16 +434,40 @@ test("an update that touches more than the firmware is refused", async () => {
     await assert.rejects(describe(update(changes)), message);
 });
 
-test("a board without a partition table has no update", async () => {
+test("an update without a partition table writes only the firmware", async () => {
   const layout = await readLayout(LAYOUT);
   assert.equal(layout.table, undefined);
-  assert.equal(describeUpdate(BOARD, manifest(), layout, []), undefined);
-  assert.deepEqual((await describeFiles(files())).updates, {});
-  const withoutUpdate = BOARDS.filter((board) => !hasUpdate(board));
-  assert.deepEqual(
-    withoutUpdate.map(({ identifier }) => identifier),
-    ["nano-33-ble"],
-  );
+  const describe = (changes: object = {}, board = BOARD) =>
+    describeUpdate(
+      board,
+      manifest(changes),
+      layout,
+      filesOfManifest(BOARD, manifest()),
+    );
+  // The rule of Platforms for the value that the firmware gives.
+  const lines = "firmware 0x10000 0x1000\nstorage 0x11000 0x2000\n";
+  assert.deepEqual(describe(), {
+    image: "example.bin",
+    flashLayout: `sha256:${sha256(encode(lines))}`,
+  });
+  const image = {
+    partition: "firmware",
+    path: "example.bin",
+    sha256: sha256(encode("firmware")),
+  };
+  for (const [changes, message] of [
+    [{ layout: "example-other.toml" }, /another layout/],
+    [{ layout: undefined }, /another layout/],
+    [{ image: [image, image] }, /one image/],
+    [{ image: [{ ...image, sha256: "0" }] }, /another firmware/],
+    [{ image: [{ ...image, partition: "storage" }] }, /another place/],
+    [{ image: [{ ...image, offset: 0x11000 }] }, /another place/],
+    [{ erase: [{ partition: "storage" }] }, /erases a region/],
+  ] as const)
+    assert.throws(() => describe(changes), message);
+  // Without the question, nothing protects the data on the board.
+  const { storageSince, ...unasked } = BOARD;
+  assert.throws(() => describe({}, unasked), /no question/);
 });
 
 test("the copy holds the update, and a changed table in release.json is refused", async (t) => {
@@ -460,7 +485,7 @@ test("the copy holds the update, and a changed table in release.json is refused"
   );
   const present = release.updates["example"];
   assert.ok(present);
-  const { offset, rows } = present.partitionTable;
+  const { offset = 0, rows = [] } = present.partitionTable ?? {};
   for (const partitionTable of [
     { offset: 0x9000, rows },
     { offset, rows: rows.slice(1) },
@@ -503,6 +528,7 @@ test("the page asks for the build date of each board that needs it", () => {
     [
       ["wt32-sc01-plus", "2026-12-28"],
       ["wt32-sc01", "2026-12-28"],
+      ["nano-33-ble", "2026-12-28"],
       ["esp32-generic", "2026-12-28"],
     ],
   );

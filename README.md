@@ -14,7 +14,7 @@ A web application that manages one [Xila](https://www.xila.dev) board through a 
 
 The view that connects a board and signs in is complete, but the published page does not show it: the browser module of [xila-project/tools](https://github.com/xila-project/tools) has no release ([decision record 0010](documentation/decisions/0010-connect-a-board-through-the-browser-module.md)).
 
-The demonstration uses a simulated board in the browser. The applications and settings of a real board need [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). An update needs a board with the partition table of the release ([decision record 0009](documentation/decisions/0009-update-only-a-board-with-the-expected-partition-table.md)). The Arduino Nano 33 BLE has no partition table, so the page can only install Xila on it.
+The demonstration uses a simulated board in the browser. The applications and settings of a real board need [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). An update needs a board with the partition table of the release ([decision record 0009](documentation/decisions/0009-update-only-a-board-with-the-expected-partition-table.md)). The Arduino Nano 33 BLE has no partition table, so only the answer of the user about the build date protects its files.
 
 `src/firmware/boards.ts` lists the supported boards. An installation or an update needs a browser with Web Serial.
 
