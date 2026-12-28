@@ -187,7 +187,10 @@ export const english = {
       next: "Sign in with your account. The page did not change the accounts, the applications, the files and the settings.",
       notStarted: {
         text: "If Xila does not start, its files are possibly from an earlier build. Do not use Erase and install: it erases these files. The recovery steps in the installation guide write the earlier firmware as an update, which keeps them.",
-        link: { name: "Installation guide", path: GUIDE },
+        link: {
+          name: "Recovery steps",
+          path: `${GUIDE}#xila-does-not-start-after-an-update`,
+        },
       } as Note,
       written:
         "The board possibly does not start before an update is complete. Your files are not changed.",
