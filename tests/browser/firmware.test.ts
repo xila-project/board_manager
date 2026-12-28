@@ -316,6 +316,41 @@ test("only a board with a microSD card keeps the files on a card", async ({
   await expect(page.getByText("none of your data")).toBeVisible();
 });
 
+test("each board has only its own warnings", async ({ page }) => {
+  await useSessions(page, []);
+  await page.goto("/#firmware");
+  await expect(page.getByText("not in products in the field")).toBeVisible();
+  const warnings = {
+    "Nobody has tested this build on this board": ["nano-33-ble"],
+    "has only a shell": ["nano-33-ble", "esp32-c3-generic"],
+    "includes no application": [
+      "esp32-generic",
+      "esp32-s3-generic",
+      "esp32-c6-generic",
+    ],
+    "but not Home Assistant": ["wt32-sc01-plus"],
+    "This firmware has no Wi-Fi": ["wt32-sc01"],
+    "Find the driver": [
+      "wt32-sc01",
+      "esp32-generic",
+      "esp32-s3-generic",
+      "esp32-c3-generic",
+      "esp32-c6-generic",
+    ],
+    "from the command line": [],
+  };
+  for (const { name, chipName, identifier } of BOARDS) {
+    await page.getByRole("radio", { name: `${name} ${chipName}` }).check();
+    for (const [text, boards] of Object.entries(warnings))
+      await expect(page.getByText(text)).toHaveCount(
+        (boards as string[]).includes(identifier) ? 1 : 0,
+      );
+  }
+  await expect(
+    page.getByRole("link", { name: "Find the driver" }),
+  ).toHaveAttribute("href", /^https:\/\/docs\.espressif\.com\//);
+});
+
 for (const variant of ["install", "update"] as const)
   test(`nanoflash accepts the files of the release for each board, ${variant}`, async ({
     page,
@@ -373,6 +408,13 @@ test("a browser without Web Serial shows no button for an installation", async (
   await page.goto("/#firmware");
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
   await expect(page.getByText("cannot open a USB port")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Command line" }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.xila.dev/how-to/install-on-a-board/#before-you-build-the-firmware",
+  );
+  await checkView(page);
   await expect(
     page.getByRole("button", { name: "Erase and install" }),
   ).toHaveCount(0);

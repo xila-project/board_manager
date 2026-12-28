@@ -275,7 +275,7 @@ function Notes({ notes }: { notes: readonly Note[] }) {
           {link && (
             <>
               {" "}
-              <a href={`${WEBSITE}${link.path}`}>{link.name}</a>
+              <a href={new URL(link.path, WEBSITE).href}>{link.name}</a>
             </>
           )}
         </p>
@@ -346,7 +346,11 @@ function BoardDetails({
           [text.firmware, <a href={RELEASE_PAGE}>{BUILD.commit}</a>],
         ]}
       />
-      {!hasWebSerial() && <Unsupported />}
+      {!hasWebSerial() && (
+        <Unsupported>
+          <Notes notes={[text.commandLine]} />
+        </Unsupported>
+      )}
       <Way board={board} variant="update" onStart={() => onStart("update")} />
       <Way
         board={board}
