@@ -256,7 +256,7 @@ test("the Back button and a closed tab do not hide a write", async ({
   );
   await page.goBack();
   await expect(dialog.getByRole("progressbar")).toBeVisible();
-  await expect(page).toHaveURL(/#firmware$/);
+  await expect(page).toHaveURL(/#firmware\/wt32-sc01-plus$/);
   const question = page.waitForEvent("dialog");
   await page.close({ runBeforeUnload: true });
   expect((await question).type()).toBe("beforeunload");
@@ -314,6 +314,32 @@ test("only a board with a microSD card keeps the files on a card", async ({
   await page.getByRole("radio", { name: "WT32-SC01 ESP32" }).check();
   await expect(card).toHaveCount(0);
   await expect(page.getByText("none of your data")).toBeVisible();
+});
+
+test("an address selects a board, and starts nothing", async ({ page }) => {
+  await useSessions(page, []);
+  const radio = (name: string) => page.getByRole("radio", { name });
+  const dialog = page.getByRole("dialog");
+  await page.goto("/#firmware/nano-33-ble");
+  await expect(radio("Arduino Nano 33 BLE")).toBeChecked();
+  await expect(dialog).toHaveCount(0);
+  expect(await portRequests(page)).toEqual([]);
+  // A selection changes the address, without a new entry in the history.
+  await radio("WT32-SC01 Plus").check();
+  await expect(page).toHaveURL(/#firmware\/wt32-sc01-plus$/);
+  await page.reload();
+  await expect(radio("WT32-SC01 Plus")).toBeChecked();
+  // The name of one board must not confirm the installation on another one.
+  await page.getByRole("button", { name: "Erase and install" }).click();
+  await dialog.getByRole("textbox").fill("WT32-SC01 Plus");
+  await page.evaluate(() => (location.hash = "#firmware/nano-33-ble"));
+  await expect(dialog).toHaveCount(0);
+  await expect(radio("Arduino Nano 33 BLE")).toBeChecked();
+  for (const fragment of ["#firmware/other", "#firmware"]) {
+    await page.goto(`/${fragment}`);
+    await expect(page.getByText("Select your board to see")).toBeVisible();
+    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  }
 });
 
 test("each board has only its own warnings", async ({ page }) => {
