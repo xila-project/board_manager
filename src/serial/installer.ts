@@ -87,6 +87,8 @@ const STEP_OF_STAGE: Record<ProgressEvent["stage"], InstallationStep> = {
 interface InstallerOptions {
   /** nanoflash refuses a board with another partition table, and changes nothing. */
   readonly expectedTable?: ExpectedPartitionTable | undefined;
+  /** The USB vendors to show, if the manifest has no USB identifiers. */
+  readonly bridges?: readonly number[];
   readonly load?: () => Promise<Library>;
 }
 
@@ -98,6 +100,7 @@ export class Installer {
   readonly #address: string;
   readonly #size: number;
   readonly #expectedTable: ExpectedPartitionTable | undefined;
+  readonly #bridges: readonly number[];
   readonly #load: () => Promise<Library>;
   #ready: Promise<Ready> | undefined;
   #inBootloader = false;
@@ -106,11 +109,16 @@ export class Installer {
   constructor(
     address: string,
     size: number,
-    { expectedTable, load = () => import("nanoflash") }: InstallerOptions = {},
+    {
+      expectedTable,
+      bridges = [],
+      load = () => import("nanoflash"),
+    }: InstallerOptions = {},
   ) {
     this.#address = address;
     this.#size = size;
     this.#expectedTable = expectedTable;
+    this.#bridges = bridges;
     this.#load = load;
   }
 
@@ -131,9 +139,13 @@ export class Installer {
     return this.#ready;
   }
 
-  /** Asks for a port, then writes the files to the board. */
+  /**
+   * Asks for a port, then writes the files to the board. The browser shows the
+   * ports that fit the board, or all ports: a board can have another bridge.
+   */
   async install(
     progress: (step: InstallationStep, completed: number) => void,
+    { allPorts = false } = {},
   ): Promise<InstallationResult> {
     // nanoflash reports `connecting` after it opened the port and read each file.
     let contacted = false;
@@ -152,7 +164,7 @@ export class Installer {
     try {
       const { library, manifest } = await this.prepare();
       const port = await library.requestPort(
-        this.#inBootloader ? manifest.bootloaderFilters : manifest.filters,
+        allPorts ? [] : this.#filtersOf(manifest),
       );
       progress("download", 0);
       const table = this.#expectedTable;
@@ -180,6 +192,12 @@ export class Installer {
       if (kind !== "no-port-chosen") this.#inBootloader = false;
       throw new InstallationError(error, written);
     }
+  }
+
+  #filtersOf({ filters, bootloaderFilters }: Prepared): Prepared["filters"] {
+    if (this.#inBootloader) return bootloaderFilters;
+    if (filters.length > 0) return filters;
+    return this.#bridges.map((usbVendorId) => ({ usbVendorId }));
   }
 
   /** Whether the board has another USB identity in its boot loader. */

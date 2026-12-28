@@ -10,7 +10,11 @@ import {
 import { Title } from "../components/title.tsx";
 import { Unsupported } from "../components/unsupported.tsx";
 import { WEBSITE } from "../environment.ts";
-import { BOARDS, type SupportedBoard } from "../firmware/boards.ts";
+import {
+  BOARDS,
+  USUAL_BRIDGES,
+  type SupportedBoard,
+} from "../firmware/boards.ts";
 import {
   downloadSize,
   expectedTable,
@@ -40,14 +44,13 @@ function errorOf(
   error: unknown,
   board: SupportedBoard,
   variant: Variant,
+  allPorts: boolean,
   onInstall: () => void,
 ) {
   if (!(error instanceof InstallationError)) return error;
   if (error.kind === "wrong-partition-table")
-    return new OperationError(
-      `${text.update.otherTable} ${text.unwritten}`,
-      undefined,
-      {
+    return new OperationError(`${text.update.otherTable} ${text.unwritten}`, {
+      alternative: {
         message: [text.update.wayOut, text.update.copy[board.identifier]].join(
           " ",
         ),
@@ -55,11 +58,15 @@ function errorOf(
         dangerous: true,
         open: onInstall,
       },
-    );
+    });
   const cause = text.errors[error.kind] ?? text.errors.unknown;
   const effect = error.written ? text[variant].written : text.unwritten;
-  const detail = error.kind === "no-port-chosen" ? undefined : error.message;
-  return new OperationError(`${cause} ${effect}`, detail);
+  if (error.kind !== "no-port-chosen")
+    return new OperationError(`${cause} ${effect}`, { detail: error.message });
+  return new OperationError(
+    [cause, ...(allPorts ? [] : [text.allPorts.reason]), effect].join(" "),
+    { otherWay: text.allPorts },
+  );
 }
 
 /** When an update is wrong for the board. The page cannot see this. */
@@ -94,7 +101,10 @@ function writing(
   const installer = new Installer(
     manifestAddress(board, variant),
     downloadSize(board, variant),
-    isUpdate ? { expectedTable: expectedTable(board) } : {},
+    {
+      bridges: board.bridges ?? USUAL_BRIDGES,
+      ...(isUpdate && { expectedTable: expectedTable(board) }),
+    },
   );
   // An error shows when the user starts the operation.
   installer.prepare().catch(() => undefined);
@@ -136,17 +146,17 @@ function writing(
     ),
     note: text.note,
     done: words.done(board.name),
-    run: async (progress) => {
+    run: async (progress, allPorts) => {
       // The result of an earlier operation is not true any more.
       onChange(undefined);
       addEventListener("beforeunload", keepOpen);
       try {
-        const result = await installer.install(progress);
+        const result = await installer.install(progress, { allPorts });
         if (result.name === "bootloader") return text.bootloader;
         onChange({ ...result, board, variant });
         return undefined;
       } catch (error) {
-        throw errorOf(error, board, variant, onInstall);
+        throw errorOf(error, board, variant, allPorts, onInstall);
       } finally {
         removeEventListener("beforeunload", keepOpen);
       }

@@ -7,6 +7,12 @@ export interface SupportedBoard {
   readonly chipName: string;
   /** Xila shows its interface on the screen of the board. */
   readonly screen?: boolean;
+  /**
+   * The USB vendors of the serial bridges that this board can have, if they are
+   * not `USUAL_BRIDGES`. A board without a bridge has its identifiers in the
+   * manifest.
+   */
+  readonly bridges?: readonly number[];
   /** The image mounts a microSD card, which an installation does not erase. */
   readonly memoryCard?: boolean;
   /**
@@ -30,6 +36,16 @@ export interface SupportedBoard {
   readonly generic?: boolean;
 }
 
+const SILICON_LABS = 0x10c4;
+
+/** The USB vendors of the serial bridges on most development boards. */
+export const USUAL_BRIDGES: readonly number[] = [
+  SILICON_LABS,
+  0x1a86, // WCH, CH340 and CH910x
+  0x0403, // FTDI
+  0x067b, // Prolific
+];
+
 /**
  * The boards with release files. The development release workflow of
  * xila-project/platforms makes these files. The order is the one of the page.
@@ -50,6 +66,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32",
     chipName: "ESP32",
     screen: true,
+    bridges: [SILICON_LABS],
     storageSince: "2026-12-28",
   },
   {

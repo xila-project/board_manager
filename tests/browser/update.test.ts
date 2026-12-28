@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { readSessions, remainingEvents, type Session } from "./false_serial.ts";
+import {
+  portRequests,
+  readSessions,
+  remainingEvents,
+  type Session,
+} from "./false_serial.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
   digestAnswer,
@@ -125,6 +130,29 @@ test("a board with another partition table stays as it is", async ({
     page.getByRole("heading", { name: "Xila is installed" }),
   ).toBeFocused();
   expect(await remainingEvents(page)).toEqual([0, 0]);
+});
+
+test("an update shows all ports only when the user asks for them", async ({
+  page,
+}) => {
+  const dialog = await openUpdate(page, [null, updateSession(EQUAL)]);
+  await expect(dialog).not.toContainText("now shows all ports");
+  await update(dialog);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "use Show all ports. Nothing is changed on the board.",
+  );
+  // The page asks its question again, before each way to continue.
+  await dialog.getByRole("button", { name: "Show all ports" }).click();
+  await expect(dialog).toBeFocused();
+  await expect(dialog).toContainText("The browser now shows all ports.");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await checkView(page);
+  await update(dialog);
+  await expect(page.getByRole("heading", { name: "is updated" })).toBeFocused();
+  expect(await portRequests(page)).toEqual([
+    [{ usbVendorId: 0x303a, usbProductId: 0x1001 }],
+    [],
+  ]);
 });
 
 test("a refused update starts no installation when the user closes the window", async ({

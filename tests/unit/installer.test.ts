@@ -17,12 +17,13 @@ const ignore = () => undefined;
 function library(
   flash: (options: Parameters<Flash>[0]) => Promise<unknown>,
   bootloaderFilters: readonly string[] = ["boot loader"],
+  filters: readonly string[] = ["application"],
 ) {
   const requests: unknown[] = [];
   const functions = {
     prepare: () =>
       Promise.resolve({
-        filters: ["application"],
+        filters,
         bootloaderFilters,
         flash,
       }),
@@ -84,6 +85,20 @@ test("a board in its boot loader needs a second port", async () => {
     compared: false,
   });
   assert.deepEqual(requests, [["application"], ["boot loader"]]);
+});
+
+test("a board with a bridge shows the usual bridges, or all ports", async () => {
+  const { load, requests } = library(() => Promise.resolve(report()), [], []);
+  const installer = new Installer("manifest", 1, {
+    load,
+    bridges: [0x10c4, 0x1a86],
+  });
+  await installer.install(ignore);
+  await installer.install(ignore, { allPorts: true });
+  assert.deepEqual(requests, [
+    [{ usbVendorId: 0x10c4 }, { usbVendorId: 0x1a86 }],
+    [],
+  ]);
 });
 
 test("an error says whether the flash memory possibly changed", async () => {

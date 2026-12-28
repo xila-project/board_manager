@@ -206,6 +206,12 @@ export const english = {
       } as Partial<Record<string, string>>,
     },
     port: "After you continue, the browser asks which port this page can use.",
+    allPorts: {
+      reason:
+        "The list had only the usual ports for this board. If your board was not in it, use Show all ports.",
+      action: "Show all ports",
+      note: "The browser now shows all ports. Select the port of your board.",
+    },
     portName: {
       "wt32-sc01-plus":
         'The name of this board in the list is usually "USB JTAG/serial debug unit", or "USB Serial Device" on Windows.',

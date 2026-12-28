@@ -26,9 +26,13 @@ export interface Operation {
   readonly note: string;
   /** The text after the operation. */
   readonly done: string;
-  /** Does the action. A result is a step that only the user can do. */
+  /**
+   * Does the action, in the other way if a failure offered it and the user
+   * selected it. A result is a step that only the user can do.
+   */
   run(
     progress: (step: string, completed: number) => void,
+    isOtherWay: boolean,
   ): Promise<UserStep | undefined>;
 }
 
@@ -44,13 +48,33 @@ export class OperationError extends Error {
   readonly detail: string | undefined;
   /** What the user can do, if the same operation cannot succeed. */
   readonly alternative: Alternative | undefined;
+  /** Another way to do the same operation. */
+  readonly otherWay: OtherWay | undefined;
 
-  constructor(message: string, detail?: string, alternative?: Alternative) {
+  constructor(
+    message: string,
+    {
+      detail,
+      alternative,
+      otherWay,
+    }: {
+      detail?: string | undefined;
+      alternative?: Alternative;
+      otherWay?: OtherWay | undefined;
+    } = {},
+  ) {
     super(message);
     this.name = "OperationError";
     this.detail = detail;
     this.alternative = alternative;
+    this.otherWay = otherWay;
   }
+}
+
+export interface OtherWay {
+  readonly action: string;
+  /** What is different, if the page asks its question again before this way. */
+  readonly note: string;
 }
 
 /** Another operation. It asks its own question before it starts. */
@@ -63,12 +87,15 @@ export interface Alternative {
 }
 
 type State =
-  | { readonly name: "question" }
+  | { readonly name: "question"; readonly otherWay?: OtherWay }
   | { readonly name: "work"; readonly step: number; readonly completed: number }
   | ({ readonly name: "user" } & UserStep)
   | ({ readonly name: "failure" } & Failure);
 
-type Failure = Pick<OperationError, "message" | "detail" | "alternative">;
+type Failure = Pick<
+  OperationError,
+  "message" | "detail" | "alternative" | "otherWay"
+>;
 
 function failureOf(error: unknown): Failure {
   if (error instanceof OperationError) return error;
@@ -77,6 +104,7 @@ function failureOf(error: unknown): Failure {
     message: text.errors[kind],
     detail: undefined,
     alternative: undefined,
+    otherWay: undefined,
   };
 }
 
@@ -188,7 +216,7 @@ export function OperationDialog({
     if (operation.condition !== undefined) showStart();
   }, []);
 
-  const start = async () => {
+  const start = async (isOtherWay = false) => {
     const steps = Object.keys(operation.steps);
     setState({ name: "work", step: 0, completed: 0 });
     // The button that had the focus does not exist during the operation.
@@ -196,8 +224,10 @@ export function OperationDialog({
     running.current = true;
     const release = holdView();
     try {
-      const next = await operation.run((step, completed) =>
-        setState({ name: "work", step: steps.indexOf(step), completed }),
+      const next = await operation.run(
+        (step, completed) =>
+          setState({ name: "work", step: steps.indexOf(step), completed }),
+        isOtherWay,
       );
       running.current = false;
       if (next !== undefined) {
@@ -208,14 +238,26 @@ export function OperationDialog({
       dialog.current?.close();
     } catch (error) {
       running.current = false;
-      const { message, detail, alternative } = failureOf(error);
-      setState({ name: "failure", message, detail, alternative });
+      const { message, detail, alternative, otherWay } = failureOf(error);
+      setState({ name: "failure", message, detail, alternative, otherWay });
     } finally {
       release();
     }
   };
 
-  const alternative = state.name === "failure" ? state.alternative : undefined;
+  const startAgain = (otherWay?: OtherWay) => {
+    if (operation.condition === undefined)
+      return void start(otherWay !== undefined);
+    // The user can connect another board now.
+    setAccepted(false);
+    setState({ name: "question", ...(otherWay && { otherWay }) });
+    showStart();
+  };
+
+  const { alternative, otherWay } =
+    state.name === "failure"
+      ? state
+      : { alternative: undefined, otherWay: undefined };
   const { action, dangerous } = alternative ?? {
     action: {
       question: operation.action,
@@ -264,12 +306,11 @@ export function OperationDialog({
               if (alternative) {
                 afterwards.current = () => alternative.open();
                 dialog.current?.close();
-              } else if (state.name === "failure" && operation.condition) {
-                // The user can connect another board now.
-                setAccepted(false);
-                setState({ name: "question" });
-                showStart();
-              } else if (confirmed) void start();
+              } else if (state.name === "failure") startAgain();
+              else if (confirmed)
+                void start(
+                  state.name === "question" && Boolean(state.otherWay),
+                );
             }}
           >
             {state.name === "failure" && (
@@ -284,6 +325,7 @@ export function OperationDialog({
               <>
                 <div id="operation-content" class="stack">
                   {operation.content}
+                  {state.otherWay && <p>{state.otherWay.note}</p>}
                 </div>
                 {operation.condition && (
                   <Condition
@@ -307,6 +349,15 @@ export function OperationDialog({
               >
                 {state.name === "failure" ? text.close : text.cancel}
               </button>
+              {otherWay && (
+                <button
+                  type="button"
+                  class="button secondary"
+                  onClick={() => startAgain(otherWay)}
+                >
+                  {otherWay.action}
+                </button>
+              )}
               <button
                 type="submit"
                 class={dangerous ? "button danger" : "button"}
