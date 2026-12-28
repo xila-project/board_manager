@@ -34,6 +34,7 @@ export const english = {
     demonstration:
       "Look at a simulated board, and change its applications and settings. You need no hardware.",
     explore: "Explore the demonstration",
+    screen: "Simulated screen",
     development:
       "This page is in development and does not manage a real board yet. The board flasher of the website installs Xila on a board.",
     flasher: "Open the board flasher",

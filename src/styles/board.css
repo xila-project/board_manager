@@ -35,6 +35,10 @@
   font-family: var(--xila-font);
 }
 
+figcaption {
+  margin-top: 0.75rem;
+}
+
 .application-icon {
   flex: none;
   font-family: var(--xila-font);

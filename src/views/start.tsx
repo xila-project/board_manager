@@ -19,7 +19,10 @@ export function StartView() {
           {text.start.flasher}
         </a>
       </div>
-      <DeviceScreen applications={SIMULATED_CATALOG} />
+      <figure>
+        <DeviceScreen applications={SIMULATED_CATALOG} />
+        <figcaption class="small dim">{text.start.screen}</figcaption>
+      </figure>
     </div>
   );
 }
