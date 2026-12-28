@@ -5,6 +5,8 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
+import type { PartitionReport } from "nanoflash";
+
 import type { SupportedBoard } from "../src/firmware/boards.ts";
 import {
   manifestName,
@@ -94,18 +96,25 @@ function readBoard(board: SupportedBoard, name: string, text: string) {
   return entry;
 }
 
+interface ManifestFile {
+  readonly name: string;
+  /** Missing for the layout. */
+  readonly sha256?: string;
+  readonly partition?: string;
+}
+
 /**
- * Reads the files that a manifest names, and refuses a manifest that this page
+ * Reads the files that a manifest names, the layout first, and refuses a manifest that this page
  * cannot use for a new installation. nanoflash checks the rest.
  */
 export function filesOfManifest(
   board: SupportedBoard,
   text: string,
-): { name: string; sha256?: string; partition?: string }[] {
-  const name = manifestName(board);
+): [layout: ManifestFile, ...images: ManifestFile[]] {
+  const name = manifestName(board, "install");
   const entry = readBoard(board, name, text);
   if (entry.layout === undefined) throw new Error(`${name} has no layout`);
-  const files = [
+  const files: [ManifestFile, ...ManifestFile[]] = [
     { name: entry.layout },
     ...entry.image.map(({ path: name, sha256, partition }) => ({
       name,
@@ -121,20 +130,21 @@ export function filesOfManifest(
 
 const FIRMWARE = "firmware";
 
-/** The size of a partition in a layout file of Platforms, in bytes. */
-export function partitionSize(layout: string, partition: string): number {
-  for (const block of layout.split("[[partition]]").slice(1)) {
-    if (/^name = "([^"]+)"$/m.exec(block)?.[1] !== partition) continue;
-    const size = /^size = "(\d+) KiB"$/m.exec(block)?.[1];
-    if (size !== undefined) return Number(size) * 1024;
-  }
-  throw new Error(`the layout gives no size of the partition ${partition}`);
+/** Finds the partition of an image, and refuses an image that does not fit in it. */
+function partitionOf(
+  { partitions }: Layout,
+  { name, partition }: ManifestFile,
+  size: number,
+): PartitionReport {
+  const place = partitions.find((entry) => entry.name === partition);
+  if (place === undefined) throw new Error(`${name} has no partition`);
+  if (size > place.size)
+    throw new Error(`${name} is larger than the partition ${place.name}`);
+  return place;
 }
 
 /** Adds bytes with the value of erased flash memory. */
 function fill(bytes: Uint8Array, size: number): Uint8Array {
-  if (bytes.length > size)
-    throw new Error(`${bytes.length} bytes do not fit in ${size} bytes`);
   const filled = new Uint8Array(size).fill(0xff);
   filled.set(bytes);
   return filled;
@@ -155,11 +165,7 @@ export function describeUpdate(
   board: SupportedBoard,
   text: string,
   { partitions, table }: Layout,
-  installation: readonly {
-    name: string;
-    sha256?: string;
-    partition?: string;
-  }[],
+  installation: readonly ManifestFile[],
 ): Omit<UpdateDescription, "manifest"> | undefined {
   if (table === undefined) return undefined;
   const name = manifestName(board, "update");
@@ -222,18 +228,20 @@ export async function describeRelease(
   const entries: Record<string, ReleaseFile[]> = {};
   const updates: Record<string, UpdateDescription> = {};
   for (const board of boards) {
-    const manifest = await read(manifestName(board));
-    const files: ReleaseFile[] = [manifest.file];
-    let layout = "";
+    const manifest = await read(manifestName(board, "install"));
     const installation = filesOfManifest(board, text.decode(manifest.bytes));
-    for (const { name, sha256: expected, partition } of installation) {
-      const { bytes, file } = await read(name, expected);
-      if (expected === undefined) layout = text.decode(bytes);
-      if (!board.fillFirmware || partition !== FIRMWARE) {
+    const [layoutFile, ...images] = installation;
+    const { bytes, file } = await read(layoutFile.name);
+    const layout = await readLayout(text.decode(bytes));
+    const files: ReleaseFile[] = [manifest.file, file];
+    for (const image of images) {
+      const { bytes, file } = await read(image.name, image.sha256);
+      const place = partitionOf(layout, image, bytes.length);
+      if (!board.fillFirmware || image.partition !== FIRMWARE) {
         files.push(file);
         continue;
       }
-      const filled = fill(bytes, partitionSize(layout, FIRMWARE));
+      const filled = fill(bytes, place.size);
       files.push({
         ...file,
         filled: { size: filled.length, sha256: sha256(filled) },
@@ -244,7 +252,7 @@ export async function describeRelease(
     const description = describeUpdate(
       board,
       text.decode(update.bytes),
-      await readLayout(layout),
+      layout,
       installation,
     );
     if (description)
@@ -281,10 +289,12 @@ function changeDigests(
 /**
  * Copies the files of a release to a directory, and fills the files that need
  * it after the check of their digest. A file that is there with the correct
- * content is not read again. Returns the number of files that it read.
+ * content is not read again. Then it checks the images and the updates. Returns
+ * the number of files that it read.
  */
 export async function copyRelease(
   release: Release,
+  supported: readonly SupportedBoard[],
   source: Source,
   directory: string,
 ): Promise<number> {
@@ -322,32 +332,41 @@ export async function copyRelease(
       fs.writeFileSync(destination, change(content, "fill"));
       count += 1;
     }
+  await checkRelease(release, supported, directory);
   return count;
 }
 
 /**
- * Compares the partition tables and the images of the updates in release.json
- * with the copied files, which copyRelease compared with their digests.
+ * Checks that each image fits in its partition, and compares the updates in
+ * release.json with the copied files.
  */
-export async function checkUpdates(
-  { boards, updates }: Pick<Release, "boards" | "updates">,
+async function checkRelease(
+  { updates }: Release,
   supported: readonly SupportedBoard[],
   directory: string,
 ): Promise<void> {
   const read = (name: string) =>
     fs.readFileSync(path.join(directory, name), "utf8");
   for (const board of supported) {
+    const installation = filesOfManifest(
+      board,
+      read(manifestName(board, "install")),
+    );
+    const [layoutFile, ...images] = installation;
+    const layout = await readLayout(read(layoutFile.name));
+    for (const image of images)
+      partitionOf(
+        layout,
+        image,
+        fs.statSync(path.join(directory, image.name)).size,
+      );
     const { manifest, ...present } = updates[board.identifier] ?? {};
     if (manifest === undefined) continue;
-    const layout = boards[board.identifier]?.find(({ name }) =>
-      name.endsWith(".toml"),
-    );
-    if (layout === undefined) throw new Error(`${board.name} has no layout`);
     const correct = describeUpdate(
       board,
       read(manifest.name),
-      await readLayout(read(layout.name)),
-      filesOfManifest(board, read(manifestName(board))),
+      layout,
+      installation,
     );
     if (!isDeepStrictEqual(present, correct))
       throw new Error(`the update of ${board.name} differs from its layout`);

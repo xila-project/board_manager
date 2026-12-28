@@ -52,7 +52,7 @@ export type Variant = "install" | "update";
 
 export function manifestName(
   { identifier }: SupportedBoard,
-  variant: Variant = "install",
+  variant: Variant,
 ): string {
   return `${identifier}-${variant}.json`;
 }
@@ -60,7 +60,7 @@ export function manifestName(
 /** The address of a manifest of a board, relative to the page. */
 export function manifestAddress(
   board: SupportedBoard,
-  variant: Variant = "install",
+  variant: Variant,
 ): string {
   return `boards/${RELEASE.tag}/${manifestName(board, variant)}`;
 }
@@ -69,27 +69,19 @@ export function hasUpdate({ identifier }: SupportedBoard): boolean {
   return identifier in RELEASE.updates;
 }
 
-function contentSize({ size, filled }: ReleaseFile): number {
-  return filled?.size ?? size;
-}
-
 /** The bytes that the browser downloads for a board. */
 export function downloadSize(
   { identifier }: SupportedBoard,
-  variant: Variant = "install",
+  variant: Variant,
 ): number {
   const files = RELEASE.boards[identifier] ?? [];
-  const update = RELEASE.updates[identifier];
-  const used =
-    variant === "install"
-      ? files
-      : update
-        ? [
-            update.manifest,
-            ...files.filter(({ name }) => name === update.image),
-          ]
-        : [];
-  return used.reduce((sum, file) => sum + contentSize(file), 0);
+  const sizeOf = (used: readonly ReleaseFile[]) =>
+    used.reduce((sum, { size, filled }) => sum + (filled?.size ?? size), 0);
+  if (variant === "install") return sizeOf(files);
+  const { manifest, image } = RELEASE.updates[identifier] ?? {};
+  return manifest
+    ? sizeOf([manifest, ...files.filter(({ name }) => name === image)])
+    : 0;
 }
 
 /** The partition table that a board must have before an update. */

@@ -5,12 +5,10 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 
 import {
-  checkUpdates,
   copyRelease,
   describeRelease,
   describeUpdate,
   filesOfManifest,
-  partitionSize,
   sha256,
   type Source,
 } from "../../scripts/release_files.ts";
@@ -102,9 +100,9 @@ test("the pinned release holds an installation for each board", () => {
     const names = (RELEASE.boards[board.identifier] ?? []).map(
       ({ name }) => name,
     );
-    assert.ok(names.includes(path.basename(manifestAddress(board))));
+    assert.ok(names.includes(path.basename(manifestAddress(board, "install"))));
     assert.ok(names.includes(`${board.identifier}-storage.img`));
-    assert.ok(downloadSize(board) > 500_000);
+    assert.ok(downloadSize(board, "install") > 500_000);
   }
   assert.deepEqual(readTag(TAG), { date: "2026-12-28", commit: "1fca2bf7b8" });
   assert.throws(() => readTag("v0.1.0"));
@@ -148,19 +146,28 @@ test("the copy keeps correct files, replaces wrong ones and refuses the others",
   const directory = temporaryDirectory(t);
   const content = files();
   const release = await describeFiles(content);
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 3);
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 0);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    3,
+  );
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    0,
+  );
   fs.writeFileSync(path.join(directory, "example.bin"), "damaged!");
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 1);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    1,
+  );
   content.set("example.bin", encode("changed!"));
   fs.writeFileSync(path.join(directory, "example.bin"), "damaged!");
   await assert.rejects(
-    copyRelease(release, sourceOf(content), directory),
+    copyRelease(release, [BOARD], sourceOf(content), directory),
     /different from release.json/,
   );
   fs.writeFileSync(path.join(directory, "foreign"), "");
   await assert.rejects(
-    copyRelease(release, sourceOf(files()), directory),
+    copyRelease(release, [BOARD], sourceOf(files()), directory),
     /not in the release/,
   );
 });
@@ -173,9 +180,12 @@ test("a filled image covers its partition, and the manifest has its digest", asy
     ...BOARD,
     fillFirmware: true,
   });
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 3);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    3,
+  );
   const image = read("example.bin");
-  assert.equal(image.length, partitionSize(LAYOUT, "firmware"));
+  assert.equal(image.length, 4096);
   assert.equal(image.subarray(0, 8).toString(), "firmware");
   assert.ok(image.subarray(8).every((byte) => byte === 0xff));
   const [entry] = filesOfManifest(
@@ -183,30 +193,59 @@ test("a filled image covers its partition, and the manifest has its digest", asy
     read("example-install.json").toString(),
   ).filter(({ name }) => name === "example.bin");
   assert.equal(entry?.sha256, sha256(image));
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 0);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    0,
+  );
   // The files of the release without the filling are replaced.
   fs.writeFileSync(path.join(directory, "example.bin"), "firmware");
   fs.writeFileSync(path.join(directory, "example-install.json"), manifest());
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 2);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    2,
+  );
   assert.equal(read("example.bin").length, 4096);
   assert.ok(read("example-install.json").includes(sha256(image)));
 });
 
-test("an image that does not fit in its partition is refused", async () => {
+test("an image that does not fit in its partition is refused", async (t) => {
   const large = "f".repeat(4097);
-  const image = [
-    {
-      partition: "firmware",
-      path: "example.bin",
-      sha256: sha256(encode(large)),
-    },
-  ];
-  assert.throws(() => partitionSize("[[partition]]", "firmware"));
-  assert.equal(partitionSize(LAYOUT, "storage"), 8192);
-  const content = files(manifest({ image }), large);
+  const image = {
+    partition: "firmware",
+    path: "example.bin",
+    sha256: sha256(encode(large)),
+  };
+  const content = files(manifest({ image: [image] }), large);
+  for (const fillFirmware of [false, true])
+    await assert.rejects(
+      describeFiles(content, { ...BOARD, fillFirmware }),
+      /example.bin is larger than the partition firmware/,
+    );
   await assert.rejects(
-    describeFiles(content, { ...BOARD, fillFirmware: true }),
-    /4097 bytes do not fit/,
+    describeFiles(
+      files(manifest({ image: [{ ...image, partition: "x" }] }), large),
+    ),
+    /example.bin has no partition/,
+  );
+  // The build refuses such an image too, if release.json has it.
+  const names = ["example-install.json", "example-layout.toml", "example.bin"];
+  const entries = names.map((name) => {
+    const bytes = content.get(name) ?? new Uint8Array();
+    return { name, size: bytes.length, sha256: sha256(bytes) };
+  });
+  await assert.rejects(
+    copyRelease(
+      {
+        repository: "owner/name",
+        tag: TAG,
+        boards: { example: entries },
+        updates: {},
+      },
+      [BOARD],
+      sourceOf(content),
+      temporaryDirectory(t),
+    ),
+    /larger than the partition/,
   );
 });
 
@@ -341,8 +380,10 @@ test("the copy holds the update, and a changed table in release.json is refused"
   const sums = [...content].map(([name, bytes]) => `${sha256(bytes)}  ${name}`);
   content.set("SHA256SUMS", encode(sums.join("\n")));
   const release = await describeFiles(content);
-  assert.equal(await copyRelease(release, sourceOf(content), directory), 4);
-  await checkUpdates(release, [BOARD], directory);
+  assert.equal(
+    await copyRelease(release, [BOARD], sourceOf(content), directory),
+    4,
+  );
   const present = release.updates["example"];
   assert.ok(present);
   const { offset, rows } = present.partitionTable;
@@ -351,12 +392,13 @@ test("the copy holds the update, and a changed table in release.json is refused"
     { offset, rows: rows.slice(1) },
   ])
     await assert.rejects(
-      checkUpdates(
+      copyRelease(
         {
           ...release,
           updates: { example: { ...present, partitionTable } },
         },
         [BOARD],
+        sourceOf(content),
         directory,
       ),
       /differs from its layout/,
@@ -375,5 +417,5 @@ test("the page expects the table that Platforms names for the WT32-SC01 Plus", (
     sha256(padded),
     "f94c1b07f70ca067fb498298c05bd118d1b2e4b3d4de1ccff9690266bb3bf244",
   );
-  assert.ok(downloadSize(plus, "update") < downloadSize(plus));
+  assert.equal(downloadSize(plus, "update"), 3_596_368 + 613);
 });
