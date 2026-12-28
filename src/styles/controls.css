@@ -34,6 +34,52 @@
   background: var(--xila-hover);
 }
 
+.button.danger {
+  border-color: var(--xila-danger-fill);
+  background: var(--xila-danger-fill);
+  color: #fff;
+}
+
+.button.danger:hover {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--xila-danger-fill) 90%, #000);
+}
+
+.button.short {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.95rem;
+  font-size: 0.875rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.field label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--xila-button-border);
+  border-radius: var(--xila-radius-control);
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 1rem var(--xila-font);
+}
+
+input:hover,
+select:hover {
+  border-color: var(--foreground);
+}
+
 .icon-button {
   display: grid;
   place-items: center;

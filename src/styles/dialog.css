@@ -1,0 +1,103 @@
+/* The window of an operation, and the notice after it. */
+dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--xila-radius-large);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+dialog:focus {
+  outline: none;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+dialog .row {
+  justify-content: end;
+  width: 100%;
+}
+
+.capture {
+  width: min(100%, 22.5rem);
+  height: auto;
+  border-radius: var(--xila-radius-control);
+}
+
+progress {
+  appearance: none;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+
+progress::-webkit-progress-value {
+  background: var(--xila-signal);
+}
+
+progress::-moz-progress-bar {
+  background: var(--xila-signal);
+}
+
+.steps {
+  width: 100%;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding-block: 0.45rem;
+  color: var(--muted-foreground);
+}
+
+.steps span {
+  color: var(--xila-passed);
+  font-weight: 600;
+}
+
+.steps .done,
+.steps [aria-current] {
+  color: var(--foreground);
+}
+
+.steps [aria-current] {
+  font-weight: 600;
+}
+
+.error {
+  color: var(--xila-danger);
+  font-weight: 500;
+}
+
+.notice p {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 3;
+  max-width: calc(100vw - 2.5rem);
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--xila-radius-large);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+@media (max-width: 30rem) {
+  dialog .row {
+    flex-direction: column-reverse;
+  }
+}

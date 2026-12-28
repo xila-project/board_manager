@@ -1,0 +1,163 @@
+/* The parts that show a board and its applications. */
+.facts {
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.facts dt {
+  color: var(--muted-foreground);
+}
+
+.facts dd {
+  font-family: var(--xila-font-mono);
+  font-size: var(--xila-text-label);
+  line-height: 1.55rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* The edge of the housing around the drawn screen. */
+.device-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 0.75rem solid #1c1e20;
+  border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px var(--border);
+  font-family: var(--xila-font);
+}
+
+figcaption {
+  margin-top: 0.75rem;
+}
+
+.application-icon {
+  flex: none;
+  font-family: var(--xila-font);
+}
+
+.meter {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.meter span,
+.key span {
+  background: var(--xila-signal);
+}
+
+.meter .other,
+.key .other {
+  background: var(--muted-foreground);
+}
+
+.meter .free,
+.key .free {
+  background: var(--muted);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--xila-text-small);
+}
+
+.key span {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 2px;
+}
+
+.key .free {
+  box-shadow: inset 0 0 0 1px var(--xila-button-border);
+}
+
+.list {
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+
+.list > li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.list + section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.list .name {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  color: var(--muted-foreground);
+}
+
+.new {
+  color: var(--xila-signal-text);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (min-width: 62rem) {
+  .list.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(2rem, 6vw, 5rem);
+  }
+}
+
+@media (max-width: 40rem) {
+  .list > li > .row {
+    grid-column: 2 / -1;
+  }
+}
+
+/* The changed settings that the board does not have yet. */
+.changes {
+  position: sticky;
+  bottom: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 2.25rem;
+  padding: 0.875rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--xila-radius-large);
+  background: var(--muted);
+}

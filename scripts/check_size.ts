@@ -14,6 +14,11 @@ interface Group {
 const GROUPS: readonly Group[] = [
   { name: "fonts", limit: 41_000, holds: (file) => file.endsWith(".woff2") },
   {
+    name: "captures",
+    limit: 45_000,
+    holds: (file) => file.endsWith(".webp"),
+  },
+  {
     name: "page and styles",
     limit: 60_000,
     holds: (file) => /\.(html|css|js|svg)$/.test(file),

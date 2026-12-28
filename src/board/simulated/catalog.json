@@ -1,0 +1,210 @@
+[
+  {
+    "name": "dev.xila.calculator",
+    "displayName": "Calculator",
+    "summary": "Calculates arithmetic and scientific expressions with a touch keypad.",
+    "version": "0.7.0",
+    "size": 99328,
+    "previous": {
+      "version": "0.6.1",
+      "size": 98816
+    },
+    "icon": {
+      "text": "Ca",
+      "color": "#9e9e9e"
+    },
+    "screen": "calculator"
+  },
+  {
+    "name": "dev.xila.clock",
+    "displayName": "Clock",
+    "summary": "Shows the time and provides alarms, a stopwatch and a countdown timer.",
+    "version": "0.6.0",
+    "size": 122368,
+    "previous": {
+      "version": "0.5.2",
+      "size": 105472
+    },
+    "icon": {
+      "text": "Cl",
+      "color": "#62a0ea"
+    },
+    "screen": "clock"
+  },
+  {
+    "name": "dev.xila.dashboard",
+    "displayName": "Dashboard",
+    "summary": "Shows Grafana panel values and charts.",
+    "version": "0.5.0",
+    "size": 208384,
+    "previous": {
+      "version": "0.4.2",
+      "size": 204288
+    },
+    "icon": {
+      "text": "Da",
+      "color": "#ef5350"
+    },
+    "screen": "dashboard"
+  },
+  {
+    "name": "dev.xila.digits",
+    "displayName": "Digits",
+    "summary": "Recognizes handwritten digits from 0 to 9 with a neural network.",
+    "version": "0.6.0",
+    "size": 161280,
+    "previous": {
+      "version": "0.5.2",
+      "size": 161792
+    },
+    "icon": {
+      "text": "09",
+      "color": "#7986cb"
+    },
+    "screen": "digits"
+  },
+  {
+    "name": "dev.xila.hardware-lab",
+    "displayName": "Hardware Lab",
+    "summary": "Inspects, configures and drives the GPIO lines of /devices/gpio.",
+    "version": "0.2.0",
+    "size": 68608,
+    "previous": {
+      "version": "0.1.1",
+      "size": 69120
+    },
+    "icon": {
+      "text": "Hw",
+      "color": "#d67828"
+    },
+    "screen": "hardware-lab"
+  },
+  {
+    "name": "dev.xila.home-assistant",
+    "displayName": "Home Assistant",
+    "summary": "Shows and controls Home Assistant entities.",
+    "version": "0.5.0",
+    "size": 161280,
+    "previous": {
+      "version": "0.4.2",
+      "size": 161792
+    },
+    "icon": {
+      "text": "Ha",
+      "color": "#1885ed"
+    },
+    "screen": "home-assistant"
+  },
+  {
+    "name": "dev.xila.pixel-painter",
+    "displayName": "Pixel Painter",
+    "summary": "Draws pictures with a brush and a color palette.",
+    "version": "0.6.0",
+    "size": 59904,
+    "previous": {
+      "version": "0.5.2",
+      "size": 59392
+    },
+    "icon": {
+      "text": "Pi",
+      "color": "#d177e6"
+    },
+    "screen": "pixel-painter"
+  },
+  {
+    "name": "dev.xila.serpent",
+    "displayName": "Serpent",
+    "summary": "Steers a growing line to collect food. A snake-style game.",
+    "version": "0.2.0",
+    "size": 65024,
+    "previous": {
+      "version": "0.1.1",
+      "size": 65536
+    },
+    "icon": {
+      "text": "Sp",
+      "color": "#4caf50"
+    },
+    "screen": "serpent"
+  },
+  {
+    "name": "dev.xila.story-writer",
+    "displayName": "Story Writer",
+    "summary": "Writes short stories from a prompt with a tiny language model.",
+    "version": "0.2.0",
+    "size": 579584,
+    "previous": {
+      "version": "0.1.1",
+      "size": 580096
+    },
+    "icon": {
+      "text": "St",
+      "color": "#ab47bc"
+    },
+    "screen": "story-writer"
+  },
+  {
+    "name": "dev.xila.synth",
+    "displayName": "Synth",
+    "summary": "Plays notes on an eight-voice synthesizer.",
+    "version": "0.6.0",
+    "size": 56832,
+    "previous": {
+      "version": "0.5.2",
+      "size": 55296
+    },
+    "icon": {
+      "text": "Sy",
+      "color": "#eaa157"
+    },
+    "screen": "synth"
+  },
+  {
+    "name": "dev.xila.text-editor",
+    "displayName": "Text Editor",
+    "summary": "Opens, edits and saves UTF-8 text files one page at a time.",
+    "version": "0.6.0",
+    "size": 68096,
+    "previous": {
+      "version": "0.5.2",
+      "size": 67584
+    },
+    "icon": {
+      "text": "Te",
+      "color": "#6ac481"
+    },
+    "screen": "text-editor"
+  },
+  {
+    "name": "dev.xila.tile-merge",
+    "displayName": "Tile Merge",
+    "summary": "Slide and merge matching tiles to set a high score.",
+    "version": "0.2.0",
+    "size": 50688,
+    "previous": {
+      "version": "0.1.2",
+      "size": 51712
+    },
+    "icon": {
+      "text": "Tm",
+      "color": "#2aa69d"
+    },
+    "screen": "tile-merge"
+  },
+  {
+    "name": "dev.xila.weather",
+    "displayName": "Weather",
+    "summary": "Shows the current weather and the forecast for a chosen place.",
+    "version": "0.7.0",
+    "size": 86016,
+    "previous": {
+      "version": "0.6.1",
+      "size": 84480
+    },
+    "icon": {
+      "text": "We",
+      "color": "#38bdaf"
+    },
+    "screen": "weather"
+  }
+]
