@@ -96,3 +96,11 @@ select:hover {
 .icon-button:hover {
   background: var(--xila-hover);
 }
+
+.button:disabled,
+.button.danger:disabled {
+  border-color: var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}

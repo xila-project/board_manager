@@ -16,24 +16,50 @@ export interface Operation {
   /** The name of the action, on the button that starts it. */
   readonly action: string;
   readonly dangerous?: boolean;
+  /** The text that the user types before the action starts. */
+  readonly confirmation?: string;
   /** The name of each step, in the order of the steps. */
   readonly steps: Readonly<Record<string, string>>;
   /** The text below the steps. */
   readonly note: string;
   /** The text after the operation. */
   readonly done: string;
-  run(progress: (step: string, completed: number) => void): Promise<void>;
+  /** Does the action. A result is a step that only the user can do. */
+  run(
+    progress: (step: string, completed: number) => void,
+  ): Promise<UserStep | undefined>;
+}
+
+/** An action of the user in the middle of an operation, which then runs again. */
+export interface UserStep {
+  readonly message: string;
+  readonly action: string;
+}
+
+/** A failure with its texts for the user. */
+export class OperationError extends Error {
+  /** The text of a library, for a report of the problem. */
+  readonly detail: string | undefined;
+
+  constructor(message: string, detail?: string) {
+    super(message);
+    this.name = "OperationError";
+    this.detail = detail;
+  }
 }
 
 type State =
   | { readonly name: "question" }
   | { readonly name: "work"; readonly step: number; readonly completed: number }
-  | { readonly name: "failure"; readonly message: string };
+  | ({ readonly name: "user" } & UserStep)
+  | ({ readonly name: "failure" } & Failure);
 
-function messageOf(error: unknown): string {
-  return error instanceof BoardError
-    ? text.errors[error.kind]
-    : text.errors.unknown;
+type Failure = Pick<OperationError, "message" | "detail">;
+
+function failureOf(error: unknown): Failure {
+  if (error instanceof OperationError) return error;
+  const kind = error instanceof BoardError ? error.kind : "unknown";
+  return { message: text.errors[kind], detail: undefined };
 }
 
 function Steps({
@@ -70,6 +96,30 @@ function Steps({
   );
 }
 
+function Confirmation({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (correct: boolean) => void;
+}) {
+  return (
+    <div class="field">
+      <label for="confirmation">{text.confirmation(value)}</label>
+      <input
+        id="confirmation"
+        autocomplete="off"
+        spellcheck={false}
+        onInput={({ currentTarget }) =>
+          onChange(
+            currentTarget.value.trim().toLowerCase() === value.toLowerCase(),
+          )
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * Asks before an operation, shows its steps and shows its failure. Escape does
  * not close the dialog while the operation runs.
@@ -86,6 +136,9 @@ export function OperationDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const running = useRef(false);
   const [state, setState] = useState<State>({ name: "question" });
+  const [confirmed, setConfirmed] = useState(
+    operation.confirmation === undefined,
+  );
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -99,19 +152,31 @@ export function OperationDialog({
     running.current = true;
     const release = holdView();
     try {
-      await operation.run((step, completed) =>
+      const next = await operation.run((step, completed) =>
         setState({ name: "work", step: steps.indexOf(step), completed }),
       );
       running.current = false;
+      if (next !== undefined) {
+        setState({ name: "user", ...next });
+        return;
+      }
       onDone();
       dialog.current?.close();
     } catch (error) {
       running.current = false;
-      setState({ name: "failure", message: messageOf(error) });
+      const { message, detail } = failureOf(error);
+      setState({ name: "failure", message, detail });
     } finally {
       release();
     }
   };
+
+  const action = {
+    question: operation.action,
+    work: undefined,
+    user: state.name === "user" ? state.action : undefined,
+    failure: text.again,
+  }[state.name];
 
   return (
     <dialog
@@ -142,14 +207,25 @@ export function OperationDialog({
           />
         ) : (
           <>
-            {state.name === "failure" ? (
-              <p class="error" role="alert">
-                {state.message}
-              </p>
-            ) : (
-              <div id="operation-content" class="stack">
-                {operation.content}
+            {state.name === "failure" && (
+              <div class="stack" role="alert">
+                <p class="error">{state.message}</p>
+                {state.detail && <p class="mono dim">{state.detail}</p>}
               </div>
+            )}
+            {state.name === "user" && <p role="alert">{state.message}</p>}
+            {state.name === "question" && (
+              <>
+                <div id="operation-content" class="stack">
+                  {operation.content}
+                </div>
+                {operation.confirmation && (
+                  <Confirmation
+                    value={operation.confirmation}
+                    onChange={setConfirmed}
+                  />
+                )}
+              </>
             )}
             <div class="row">
               <button
@@ -159,15 +235,14 @@ export function OperationDialog({
               >
                 {state.name === "failure" ? text.close : text.cancel}
               </button>
-              {state.name === "question" && (
-                <button
-                  type="button"
-                  class={operation.dangerous ? "button danger" : "button"}
-                  onClick={() => void start()}
-                >
-                  {operation.action}
-                </button>
-              )}
+              <button
+                type="button"
+                class={operation.dangerous ? "button danger" : "button"}
+                disabled={!confirmed}
+                onClick={() => void start()}
+              >
+                {action}
+              </button>
             </div>
           </>
         )}

@@ -19,6 +19,8 @@ export const english = {
   navigation: "Board",
   cancel: "Cancel",
   close: "Close",
+  again: "Try again",
+  confirmation: (value: string) => `Type ${value} to continue`,
   views: { board: "Board", applications: "Applications", settings: "Settings" },
   frame: { complete: "Open the complete page" },
   demonstration: {

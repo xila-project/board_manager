@@ -71,7 +71,10 @@ export function installation(
     steps: namesOf(INSTALLATION_STEPS, text.installation.steps),
     note: text.demonstration.faster,
     done: text.installation.done(name, version),
-    run: (progress) => board.install(entry, progress),
+    run: async (progress) => {
+      await board.install(entry, progress);
+      return undefined;
+    },
   };
 }
 
@@ -88,7 +91,10 @@ export function removal(
     steps: namesOf(REMOVAL_STEPS, text.removal.steps),
     note: text.demonstration.faster,
     done: text.removal.done(displayName),
-    run: (progress) => board.remove(name, progress),
+    run: async (progress) => {
+      await board.remove(name, progress);
+      return undefined;
+    },
   };
 }
 
@@ -101,7 +107,10 @@ export function restart(board: Board, { name }: BoardDescription): Operation {
     steps: namesOf(RESTART_STEPS, text.restart.steps),
     note: text.demonstration.faster,
     done: text.restart.done,
-    run: (progress) => board.restart(progress),
+    run: async (progress) => {
+      await board.restart(progress);
+      return undefined;
+    },
   };
 }
 
@@ -117,6 +126,9 @@ export function settingsChange(board: Board, settings: Settings): Operation {
     }),
     note: text.demonstration.faster,
     done: text.settings.done,
-    run: (progress) => board.saveSettings(settings, progress),
+    run: async (progress) => {
+      await board.saveSettings(settings, progress);
+      return undefined;
+    },
   };
 }
