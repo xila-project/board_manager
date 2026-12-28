@@ -17,7 +17,7 @@ The browser must read the firmware from the address of the page. The answers of 
 - The script fills the firmware image of the Arduino Nano 33 BLE with `0xFF` up to the end of its partition, after the check of its digest. It writes the digest of the filled image into the manifest. The builds of 15 to 22 December 2026 had the storage at `0x80000`, and the firmware image of this release ends at `0x6b000`. Without the filling, the first 64 KiB of an old storage stay in the flash memory, with accounts and password hashes. `release.json` holds both digests.
 - The tag is a part of the address. A page that is open during a publication does not mix the files of two releases.
 - `src/firmware/boards.ts` lists the boards with release files. A board without release files is not on the page.
-- Only the files for a new installation are copied, because the page offers no update (record 0008).
+- The files for an installation and the update manifests are copied. An update uses the firmware image of the installation (record 0009).
 
 ## Impact on the design priorities
 

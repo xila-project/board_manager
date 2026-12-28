@@ -4,13 +4,16 @@
 // Access-Control-Allow-Origin header.
 import path from "node:path";
 
+import { BOARDS } from "../src/firmware/boards.ts";
 import { RELEASE } from "../src/firmware/release.ts";
-import { copyRelease, selectSource } from "./release_files.ts";
+import { checkUpdates, copyRelease, selectSource } from "./release_files.ts";
 
 const { repository, tag } = RELEASE;
+const directory = path.join(import.meta.dirname, "..", "public", "boards", tag);
 const count = await copyRelease(
   RELEASE,
   selectSource(repository, tag),
-  path.join(import.meta.dirname, "..", "public", "boards", tag),
+  directory,
 );
+await checkUpdates(RELEASE, BOARDS, directory);
 console.log(`${tag}: ${count} files copied`);

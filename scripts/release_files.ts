@@ -3,13 +3,16 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 
 import type { SupportedBoard } from "../src/firmware/boards.ts";
 import {
   manifestName,
   type Release,
   type ReleaseFile,
+  type UpdateDescription,
 } from "../src/firmware/release.ts";
+import { readLayout, type Layout } from "./layout.ts";
 
 /** Reads one file of a release by its name. */
 export type Source = (name: string) => Promise<Uint8Array>;
@@ -68,12 +71,27 @@ interface Manifest {
   readonly board: readonly {
     readonly chip: string;
     readonly layout?: string;
+    readonly erase?: readonly {
+      readonly offset?: number;
+      readonly size?: number;
+    }[];
     readonly image: readonly {
       readonly partition?: string;
+      readonly offset?: number;
       readonly path: string;
       readonly sha256: string;
     }[];
   }[];
+}
+
+/** Reads the only board of a manifest. */
+function readBoard(board: SupportedBoard, name: string, text: string) {
+  const [entry, ...others] = (JSON.parse(text) as Manifest).board;
+  if (entry === undefined || others.length > 0)
+    throw new Error(`${name} must hold one board`);
+  if (entry.chip !== board.chip)
+    throw new Error(`${name} is for the chip ${entry.chip}`);
+  return entry;
 }
 
 /**
@@ -85,11 +103,7 @@ export function filesOfManifest(
   text: string,
 ): { name: string; sha256?: string; partition?: string }[] {
   const name = manifestName(board);
-  const [entry, ...others] = (JSON.parse(text) as Manifest).board;
-  if (entry === undefined || others.length > 0)
-    throw new Error(`${name} must hold one board`);
-  if (entry.chip !== board.chip)
-    throw new Error(`${name} is for the chip ${entry.chip}`);
+  const entry = readBoard(board, name, text);
   if (entry.layout === undefined) throw new Error(`${name} has no layout`);
   const files = [
     { name: entry.layout },
@@ -126,6 +140,59 @@ function fill(bytes: Uint8Array, size: number): Uint8Array {
   return filled;
 }
 
+/** The boot loader reads the start of the firmware slot from this partition. */
+const BOOT_SELECTION = "update-state";
+const ROW_SIZE = 32;
+/** The first bytes of the row after the partitions: the MD5 digest of the table. */
+const DIGEST_ROW = "ebeb";
+
+/**
+ * Describes the update of a board, and refuses an update manifest that touches
+ * more than the firmware and the boot selection. The page can then say that the
+ * storage stays. Returns nothing for a board without a partition table.
+ */
+export function describeUpdate(
+  board: SupportedBoard,
+  text: string,
+  { partitions, table }: Layout,
+  installation: readonly {
+    name: string;
+    sha256?: string;
+    partition?: string;
+  }[],
+): Omit<UpdateDescription, "manifest"> | undefined {
+  if (table === undefined) return undefined;
+  const name = manifestName(board, "update");
+  const { layout, image, erase = [] } = readBoard(board, name, text);
+  // With a layout, nanoflash would also write a partition table.
+  if (layout !== undefined) throw new Error(`${name} has a layout`);
+  const [firmware, ...others] = image;
+  if (firmware === undefined || others.length > 0)
+    throw new Error(`${name} must hold one image`);
+  const present = installation.find((file) => file.name === firmware.path);
+  if (present === undefined || present.sha256 !== firmware.sha256)
+    throw new Error(`${name} has another firmware than the installation`);
+  const place = partitions.find((entry) => entry.name === present.partition);
+  if (place === undefined || place.offset !== firmware.offset)
+    throw new Error(`${name} writes the firmware at another place`);
+  const selection = partitions.find((entry) => entry.name === BOOT_SELECTION);
+  for (const { offset, size } of erase)
+    if (offset !== selection?.offset || size !== selection?.size)
+      throw new Error(`${name} erases more than the boot selection`);
+  const offset = partitions.find(
+    ({ role }) => role === "partition-table",
+  )?.offset;
+  const rows: string[] = [];
+  for (let start = 0; !rows.at(-1)?.startsWith(DIGEST_ROW); start += ROW_SIZE) {
+    if (start >= table.length) throw new Error("the table has no digest");
+    rows.push(
+      Buffer.from(table.subarray(start, start + ROW_SIZE)).toString("hex"),
+    );
+  }
+  if (offset === undefined) throw new Error("the table has no place");
+  return { image: firmware.path, partitionTable: { offset, rows } };
+}
+
 /** Describes a release: the size and the digest of each file that the page needs. */
 export async function describeRelease(
   repository: string,
@@ -153,14 +220,13 @@ export async function describeRelease(
     return { bytes, file: { name, size: bytes.length, sha256: digest } };
   };
   const entries: Record<string, ReleaseFile[]> = {};
+  const updates: Record<string, UpdateDescription> = {};
   for (const board of boards) {
     const manifest = await read(manifestName(board));
     const files: ReleaseFile[] = [manifest.file];
     let layout = "";
-    for (const { name, sha256: expected, partition } of filesOfManifest(
-      board,
-      text.decode(manifest.bytes),
-    )) {
+    const installation = filesOfManifest(board, text.decode(manifest.bytes));
+    for (const { name, sha256: expected, partition } of installation) {
       const { bytes, file } = await read(name, expected);
       if (expected === undefined) layout = text.decode(bytes);
       if (!board.fillFirmware || partition !== FIRMWARE) {
@@ -174,8 +240,17 @@ export async function describeRelease(
       });
     }
     entries[board.identifier] = files;
+    const update = await read(manifestName(board, "update"));
+    const description = describeUpdate(
+      board,
+      text.decode(update.bytes),
+      await readLayout(layout),
+      installation,
+    );
+    if (description)
+      updates[board.identifier] = { manifest: update.file, ...description };
   }
-  return { repository, tag, boards: entries };
+  return { repository, tag, boards: entries, updates };
 }
 
 type Content = Pick<ReleaseFile, "size" | "sha256">;
@@ -214,7 +289,10 @@ export async function copyRelease(
   directory: string,
 ): Promise<number> {
   fs.mkdirSync(directory, { recursive: true });
-  const boards = Object.values(release.boards);
+  const boards = Object.entries(release.boards).map(([identifier, files]) => {
+    const update = release.updates[identifier];
+    return update ? [...files, update.manifest] : files;
+  });
   const names = new Set(boards.flat().map(({ name }) => name));
   for (const present of fs.readdirSync(directory))
     if (!names.has(present))
@@ -245,4 +323,33 @@ export async function copyRelease(
       count += 1;
     }
   return count;
+}
+
+/**
+ * Compares the partition tables and the images of the updates in release.json
+ * with the copied files, which copyRelease compared with their digests.
+ */
+export async function checkUpdates(
+  { boards, updates }: Pick<Release, "boards" | "updates">,
+  supported: readonly SupportedBoard[],
+  directory: string,
+): Promise<void> {
+  const read = (name: string) =>
+    fs.readFileSync(path.join(directory, name), "utf8");
+  for (const board of supported) {
+    const { manifest, ...present } = updates[board.identifier] ?? {};
+    if (manifest === undefined) continue;
+    const layout = boards[board.identifier]?.find(({ name }) =>
+      name.endsWith(".toml"),
+    );
+    if (layout === undefined) throw new Error(`${board.name} has no layout`);
+    const correct = describeUpdate(
+      board,
+      read(manifest.name),
+      await readLayout(read(layout.name)),
+      filesOfManifest(board, read(manifestName(board))),
+    );
+    if (!isDeepStrictEqual(present, correct))
+      throw new Error(`the update of ${board.name} differs from its layout`);
+  }
 }
