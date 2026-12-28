@@ -92,12 +92,15 @@ const STEP_OF_STAGE: Record<ProgressEvent["stage"], InstallationStep> = {
   resetting: "restart",
 };
 
-/** Compares the storage format of the board with the one of the release. */
-export interface StorageCheck {
-  readonly expected: number;
-  /** Leaves the port closed. The result is missing if the board gives none. */
-  read(port: SerialPortLike): Promise<number | undefined>;
-}
+/**
+ * Whether the firmware of the release can read the storage of the board. The
+ * two last results are kinds of an `InstallationError`.
+ */
+export type StorageResult =
+  "readable" | "unknown" | "other-storage-format" | "other-flash-layout";
+
+/** Compares the storage of the board with the release. Leaves the port closed. */
+export type StorageCheck = (port: SerialPortLike) => Promise<StorageResult>;
 
 interface InstallerOptions {
   readonly storage?: StorageCheck | undefined;
@@ -192,15 +195,13 @@ export class Installer {
       // The page asked the firmware before the board went to its boot loader.
       if (this.#storage && !uncheckedPort && !this.#inBootloader) {
         progress("storage", 0);
-        const format = await this.#storage.read(port);
-        if (format === undefined) {
+        const storage = await this.#storage(port);
+        if (storage === "unknown") {
           this.#uncheckedPort = port;
           return { name: "unknown-storage" };
         }
-        if (format !== this.#storage.expected)
-          throw Object.assign(new Error(`The storage format is ${format}`), {
-            kind: "other-storage-format",
-          });
+        if (storage !== "readable")
+          throw Object.assign(new Error(storage), { kind: storage });
       }
       progress("download", 0);
       const table = this.#expectedTable;

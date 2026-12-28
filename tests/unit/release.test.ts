@@ -444,7 +444,12 @@ test("an update without a partition table writes only the firmware", async () =>
       layout,
       filesOfManifest(BOARD, manifest()),
     );
-  assert.deepEqual(describe(), { image: "example.bin" });
+  // The rule of Platforms for the value that the firmware gives.
+  const lines = "firmware 0x10000 0x1000\nstorage 0x11000 0x2000\n";
+  assert.deepEqual(describe(), {
+    image: "example.bin",
+    flashLayout: `sha256:${sha256(encode(lines))}`,
+  });
   const image = {
     partition: "firmware",
     path: "example.bin",

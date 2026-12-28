@@ -39,13 +39,34 @@ const BUILD = readTag(RELEASE.tag);
 const RELEASE_PAGE = `https://github.com/${RELEASE.repository}/releases/tag/${RELEASE.tag}`;
 
 /**
- * Compares the storage format of a board with the release. Missing without the
- * browser module, and for a release that does not name its format.
+ * Compares the storage of a board with the release. Missing without the browser
+ * module, and for a release that does not name its storage format.
  */
-const storageCheck =
-  loadConsole &&
-  RELEASE.storageFormat !== undefined &&
-  createStorageCheck(loadConsole, RELEASE.storageFormat);
+function storageCheckOf({ identifier }: SupportedBoard) {
+  if (!loadConsole || RELEASE.storageFormat === undefined) return undefined;
+  return createStorageCheck(
+    loadConsole,
+    RELEASE.storageFormat,
+    RELEASE.updates[identifier]?.flashLayout,
+  );
+}
+
+/** The texts of an installation or an update that depend on the board. */
+function wordsOf(
+  { screen, storageSince, storageMoved }: SupportedBoard,
+  variant: Variant,
+): { purpose: string; written: string; next: string } {
+  const { install, update } = text;
+  if (variant === "install")
+    return {
+      ...install,
+      next: screen ? install.next : install.nextWithoutScreen,
+    };
+  if (!storageMoved || storageSince === undefined) return update;
+  const day = formatDay(storageSince);
+  const { purpose, written, next } = update.moved;
+  return { purpose: purpose(day), written: written(day), next };
+}
 
 /** Asks before the page closes: an interrupted write leaves a board that does not start. */
 const keepOpen = (event: Event) => event.preventDefault();
@@ -73,7 +94,8 @@ function errorOf(
       },
     });
   const cause = text.errors[error.kind] ?? text.errors.unknown;
-  const effect = error.written ? text[variant].written : text.unwritten;
+  const words = wordsOf(board, variant);
+  const effect = error.written ? words.written : text.unwritten;
   if (error.kind !== "no-port-chosen")
     return new OperationError(`${cause} ${effect}`, { detail: error.message });
   return allPorts
@@ -91,14 +113,14 @@ function StorageQuestion({
   since: string;
   board: SupportedBoard;
 }) {
-  const { refusal, reason, reasonMoved, date, dateWithoutScreen, otherWays } =
+  const { refusal, reason, moved, date, dateWithoutScreen, otherWays } =
     text.update;
   const day = formatDay(since);
   return (
     <>
       <p>{refusal(day)}</p>
-      <p>{storageMoved ? reasonMoved : reason}</p>
-      <p>{screen ? date : dateWithoutScreen(day, RELEASE.tag)}</p>
+      <p>{storageMoved ? moved.reason : reason}</p>
+      <p>{screen ? date : dateWithoutScreen(RELEASE.tag)}</p>
       <p>{otherWays}</p>
     </>
   );
@@ -113,7 +135,7 @@ function writing(
 ): Operation {
   const words = text[variant];
   const isUpdate = variant === "update";
-  const storage = isUpdate && storageCheck;
+  const storage = isUpdate ? storageCheckOf(board) : undefined;
   const { storageSince } = board;
   /** The question about the build date, if the board needs it. */
   const storageQuestion = storageSince && {
@@ -129,7 +151,7 @@ function writing(
     {
       bridges: board.bridges ?? USUAL_BRIDGES,
       expectedTable: table,
-      ...(storage && { storage }),
+      storage,
     },
   );
   // An error shows when the user starts the operation.
@@ -147,7 +169,7 @@ function writing(
             [text.duration, text.durationValue],
           ]}
         />
-        <p>{hasNoTable ? text.update.warningWithoutTable : words.warning}</p>
+        {!hasNoTable && <p>{words.warning}</p>}
         <p>
           {text.port} {text.portName[board.identifier]}
         </p>
@@ -209,7 +231,7 @@ function effects(
 ): [string, ComponentChildren][] {
   return variant === "update"
     ? [
-        [text.replaced, text.replacedValue(formatDay(BUILD.date))],
+        [text.replaced, text.replacedValue],
         [text.stays, text.update.staysValue],
       ]
     : [
@@ -278,7 +300,7 @@ function Way({
   return (
     <div class="way stack">
       <h3>{words.name}</h3>
-      <p class="dim">{words.purpose}</p>
+      <p class="dim">{wordsOf(board, variant).purpose}</p>
       <Notes notes={notes} />
       <Facts
         rows={[
@@ -307,6 +329,7 @@ function BoardDetails({
   onStart: (variant: Variant) => void;
 }) {
   const notes: Note[] = [
+    ...(board.untested ? [text.untested] : []),
     ...(board.generic ? text.generic : []),
     ...(text.notes[board.identifier] ?? []),
     ...(board.memoryCard && board.storageSince
@@ -356,13 +379,6 @@ function Result({
     scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, []);
-  const { install, update } = text;
-  const next =
-    variant === "update"
-      ? update.next
-      : board.screen
-        ? install.next
-        : install.nextWithoutScreen;
   return (
     <div class="result" role="region" aria-labelledby="result">
       <h2 id="result" ref={title} tabIndex={-1}>
@@ -370,9 +386,9 @@ function Result({
       </h2>
       {!restarted && <p>{text.reset}</p>}
       {!compared && <p>{text.notCompared}</p>}
-      <p>{next}</p>
+      <p>{wordsOf(board, variant).next}</p>
       {variant === "update" && board.storageSince && !board.storageMoved && (
-        <Notes notes={[update.notStarted]} />
+        <Notes notes={[text.update.notStarted]} />
       )}
       <p>{text.limits}</p>
     </div>

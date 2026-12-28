@@ -34,6 +34,7 @@ async function openUpdate(
   page: Page,
   board: FalseBoardOptions,
   sessions: readonly Session[] = [session()],
+  name = "WT32-SC01 Plus",
 ) {
   await useSessions(page, sessions);
   await page.addInitScript(`{
@@ -68,7 +69,7 @@ async function openUpdate(
     return body === undefined ? route.abort() : route.fulfill({ body });
   });
   await page.goto("/#firmware");
-  await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
+  await page.getByRole("radio", { name }).check();
   await page.getByRole("button", { name: "Update the firmware" }).click();
   return page.getByRole("dialog");
 }
@@ -146,3 +147,27 @@ test("a port that another program uses gives no question", async ({ page }) => {
     "The browser cannot open the port.",
   );
 });
+
+for (const [identity, message] of [
+  [
+    { storageFormat: 2, flashLayout: "sha256:02" },
+    "An update would delete the accounts and the files, so the page stopped. Nothing is changed on the board.",
+  ],
+  [{ storageFormat: 2 }, "the page cannot find a wrong answer"],
+] as const)
+  test(`the Arduino needs the layout of the release: ${message}`, async ({
+    page,
+  }) => {
+    const dialog = await openUpdate(
+      page,
+      { identity },
+      [session()],
+      "Arduino Nano 33 BLE",
+    );
+    // The page asks the board first, so there is no answer of the user yet.
+    await expect(dialog).not.toContainText("wrong answer");
+    await dialog.getByRole("button", update).click();
+    await expect(dialog.getByRole("alert")).toContainText(message);
+    await checkView(page);
+    expect(await remainingEvents(page)).toEqual([session().events.length]);
+  });

@@ -160,6 +160,19 @@ const ROW_SIZE = 32;
 const DIGEST_ROW = "ebeb";
 
 /**
+ * The value that the firmware of a board without a partition table gives for its
+ * layout: the digest of one line for each partition (decision record 0118 of
+ * Platforms).
+ */
+function identifyLayout(partitions: Layout["partitions"]): string {
+  const lines = partitions.map(
+    ({ name, offset, size }) =>
+      `${name} 0x${offset.toString(16)} 0x${size.toString(16)}\n`,
+  );
+  return `sha256:${sha256(new TextEncoder().encode(lines.join("")))}`;
+}
+
+/**
  * Describes the update of a board, and refuses an update manifest that touches
  * more than the firmware and the boot selection. The page can then say that the
  * storage stays. A board without a partition table needs `storageSince`, because
@@ -187,7 +200,7 @@ export function describeUpdate(
     if (firmware.partition !== FIRMWARE || firmware.offset !== undefined)
       throw new Error(`${name} writes the firmware at another place`);
     if (erase.length > 0) throw new Error(`${name} erases a region`);
-    return { image: firmware.path };
+    return { image: firmware.path, flashLayout: identifyLayout(partitions) };
   }
   // With a layout, nanoflash would also write a partition table.
   if (layout !== undefined) throw new Error(`${name} has a layout`);

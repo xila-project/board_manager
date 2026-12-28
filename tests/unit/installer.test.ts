@@ -107,10 +107,16 @@ test("a storage format decides before the write", async () => {
     writes += 1;
     return Promise.resolve(report());
   });
-  const formats = [2, undefined, 1, undefined];
+  const results = [
+    "readable",
+    "unknown",
+    "other-storage-format",
+    "unknown",
+  ] as const;
+  let checks = 0;
   const installer = new Installer("manifest", 1, {
     load,
-    storage: { expected: 2, read: () => Promise.resolve(formats.shift()) },
+    storage: () => Promise.resolve(results[checks++] ?? "readable"),
   });
   const steps: string[] = [];
   const install = () => installer.install((step) => steps.push(step));
@@ -147,7 +153,10 @@ test("the page does not ask a boot loader for the storage format", async () => {
   let reads = 0;
   const installer = new Installer("manifest", 1, {
     load,
-    storage: { expected: 1, read: () => Promise.resolve(++reads) },
+    storage: () => {
+      reads += 1;
+      return Promise.resolve("readable");
+    },
   });
   assert.equal((await installer.install(ignore)).name, "bootloader");
   assert.equal((await installer.install(ignore)).name, "done");

@@ -36,11 +36,11 @@ test("an update writes the firmware on a board with the same partition table", a
   const errors = collectErrors(page);
   const dialog = await openUpdate(page, [updateSession(EQUAL)]);
   await expect(dialog).toHaveAccessibleDescription(
-    /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
+    /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware.*Stays.*accounts, applications, files, settings/,
   );
   await expect(dialog).toContainText("open Settings, then About");
   await expect(dialog).toContainText(
-    "newer than the build of 28 December 2026, the update replaces it with this older build.",
+    "If your Xila is newer than the build of 28 December 2026, the update replaces it with this older build.",
   );
   const button = dialog.getByRole("button", { name: "Update the firmware" });
   // The page cannot see the build of the board, so the user must confirm it.
@@ -90,7 +90,7 @@ test("a board without a screen gets the date from its release", async ({
   const board = "ESP32 generic board";
   const dialog = await openQuestion(page, board, [], {}, "Update the firmware");
   await expect(dialog).toContainText(
-    /the name of the release, for example development-[\d-]{10}-\w+\./,
+    /the name of the release that you installed, for example development-[\d-]{10}-\w+\./,
   );
   await expect(dialog).not.toContainText("open Settings");
   await checkView(page);
@@ -230,6 +230,12 @@ test("an update of the Arduino asks for the build date, then for both ports", as
     {},
     "Update the firmware",
   );
+  await expect(page.getByText("Nobody has tested this build")).toHaveCount(1);
+  await expect(
+    page.getByText(
+      "For a board that has the Xila of 28 December 2026 or later.",
+    ),
+  ).toHaveCount(1);
   await expect(dialog).toContainText(
     "built before 28 December 2026, or if you do not know its build date, do not update.",
   );
@@ -257,7 +263,40 @@ test("an update of the Arduino asks for the build date, then for both ports", as
   await expect(page.getByRole("link", { name: "Recovery steps" })).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText("If Xila asks for a first account"),
+  ).toBeVisible();
   expect(await remainingEvents(page)).toEqual([0, 0]);
+});
+
+test("a stopped update of the Arduino does not promise that the files stay", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const [application, loader] = readSessions("nano-33-ble");
+  if (!application || !loader) throw new Error("no session");
+  // The cable is removed in the middle of the write.
+  const events = [
+    ...loader.events.slice(0, 11),
+    { kind: "disconnect" } as const,
+  ];
+  const dialog = await openQuestion(
+    page,
+    "Arduino Nano 33 BLE",
+    [application, { ...loader, events }],
+    {},
+    "Update the firmware",
+  );
+  await update(dialog);
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: /^Connect to the board$/ }),
+  ).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(16_000);
+  await page.clock.resume();
+  await dialog.getByRole("button", { name: "Select the port" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The files stay only if the board had the build of 28 December 2026 or later.",
+  );
 });
 
 test("the view shows what each way changes", async ({ page }) => {

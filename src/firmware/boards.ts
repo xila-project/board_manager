@@ -35,6 +35,8 @@ export interface SupportedBoard {
    * new place, so an update deletes the old storage.
    */
   readonly storageMoved?: boolean;
+  /** Remove it after a test of the pinned release on a real board. */
+  readonly untested?: boolean;
   /**
    * An image for each development board with this chip. The website records no
    * test of these images on a board.
@@ -83,6 +85,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     fillFirmware: true,
     storageSince: "2026-12-28",
     storageMoved: true,
+    untested: true,
   },
   {
     identifier: "esp32-generic",

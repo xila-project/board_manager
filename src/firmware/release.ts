@@ -20,6 +20,11 @@ export interface UpdateDescription {
     /** Hexadecimal rows of 32 bytes: the partitions, then the MD5 digest. */
     readonly rows: readonly string[];
   };
+  /**
+   * The layout that the firmware names in its identity. Only for a board without
+   * a partition table: on another board, the table in the flash memory decides.
+   */
+  readonly flashLayout?: string;
 }
 
 /**

@@ -121,6 +121,9 @@ export const english = {
         text: "On Windows, the bridge can need a driver, for example CP210x from Silicon Labs or CH340 from WCH. Without it, the list of ports is empty.",
       },
     ] as readonly Note[],
+    untested: {
+      text: "Nobody has tested this build on this board yet.",
+    } as Note,
     memoryCard: (day: string): Note => ({
       text: `An installation does not change a microSD card. But the new Xila cannot read a card that a build from before ${day} wrote, so do not use a card to move files from such a build.`,
       installation: true,
@@ -134,7 +137,7 @@ export const english = {
     staysValue: "none of your data",
     staysWithCard: "the microSD card",
     replaced: "Replaced",
-    replacedValue: (day: string) => `the firmware, with the build of ${day}`,
+    replacedValue: "the firmware",
     duration: "Duration",
     durationValue: "some minutes",
     select:
@@ -167,24 +170,30 @@ export const english = {
       purpose:
         "For a board that has Xila. Your data stays on the board. The applications keep their version, so an application possibly does not work after the update.",
       staysValue: "accounts, applications, files, settings",
+      /** For a board with `storageMoved`. */
+      moved: {
+        purpose: (day: string) =>
+          `For a board that has the Xila of ${day} or later. Your data stays on the board.`,
+        reason:
+          "The storage of an older Xila is at another place, so the update would delete the accounts and the files of the board. This board has no partition table, so the page cannot find a wrong answer.",
+        next: "Sign in with your account. If Xila asks for a first account, the board had an older build, and its accounts and files are deleted.",
+        written: (day: string) =>
+          `The board possibly does not start before an update is complete. The files stay only if the board had the build of ${day} or later.`,
+      },
       action: "Update the firmware",
       question: (name: string) => `Update the ${name}?`,
       working: (name: string) => `Update the ${name}`,
       warning:
         "The page first compares the partition table of the board, which is the map of its flash memory. If it is different, the page stops and changes nothing.",
-      warningWithoutTable:
-        "This board has no partition table that the page can compare, so the page cannot find a wrong answer.",
       refusal: (day: string) =>
         `If the Xila on your board was built before ${day}, or if you do not know its build date, do not update.`,
       reason:
         "After the update, Xila would not start. Your files would stay on the board, but the new Xila cannot read them.",
-      reasonMoved:
-        "The storage of an older Xila is at another place, so the update would delete the accounts and the files of the board.",
       older: (day: string) =>
-        `The page does not know which Xila is on your board: if it is newer than the build of ${day}, the update replaces it with this older build.`,
+        `If your Xila is newer than the build of ${day}, the update replaces it with this older build.`,
       date: "To see the build date, open Settings, then About, on the screen of the board.",
-      dateWithoutScreen: (day: string, release: string) =>
-        `This board has no screen that shows the build date. If you installed Xila before ${day}, the date is earlier. If you installed it on this day or later, look at the name of the release, for example ${release}.`,
+      dateWithoutScreen: (release: string) =>
+        `This board has no screen that shows the build date. It is in the name of the release that you installed, for example ${release}.`,
       otherWays:
         "You can keep the Xila on your board, or erase the board and install the new Xila. If an earlier update stopped, use the date that the board had before it.",
       condition: (day: string) =>
@@ -213,6 +222,11 @@ export const english = {
         "other-storage-format": {
           cause:
             "The Xila on this page has another storage format than the Xila on your board, so it cannot read the storage. The page stopped.",
+          wayOut: "You can keep the Xila on your board.",
+        },
+        "other-flash-layout": {
+          cause:
+            "The Xila on this page has its storage at another place than the Xila on your board. An update would delete the accounts and the files, so the page stopped.",
           wayOut: "You can keep the Xila on your board.",
         },
       } as Partial<Record<string, { cause: string; wayOut: string }>>,
