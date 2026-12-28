@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 /** The WebAssembly modules of nanoflash that a supported board needs. */
 export const USED_MODULES = ["espressif", "samba"] as const;
 
-const MODULE = /\/nanoflash\/dist\/wasm\/nanoflash_([a-z0-9]+)\.js$/;
+const MODULE = /\/nanoflash\/dist\/wasm\/nanoflash_([a-z0-9-]+)\.js$/;
 
 /** Whether a file of nanoflash is a module for boards that the page does not have. */
 export function isUnusedModule(file: string): boolean {
