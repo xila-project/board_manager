@@ -10,7 +10,10 @@ import type {
   ConsoleModule,
   Identity,
 } from "../../src/serial/console_module.ts";
-import type { ConnectionError } from "../../src/serial/connection.ts";
+import {
+  Connection,
+  type ConnectionError,
+} from "../../src/serial/connection.ts";
 import { loadConsole } from "../console/console_session.ts";
 import {
   createFalseBoard,
@@ -70,6 +73,25 @@ function falseClock(context: TestContext) {
       now += milliseconds;
     },
   };
+}
+
+/** A connection without the rules of `BoardSession`. */
+async function connectPort(options: FalseBoardOptions) {
+  const { serial, controls } = createFalseBoard(options);
+  const port = await (serial as unknown as Serial).requestPort();
+  const calls: string[] = [];
+  const { connection } = await Connection.open(
+    port,
+    await loadConsole(),
+    {
+      onStatus: ({ state }) => calls.push(state),
+      onSleep: () => calls.push("sleep"),
+      onWake: () => calls.push("wake"),
+      onEnd: () => calls.push("end"),
+    },
+    new AbortController().signal,
+  );
+  return { connection, controls, calls };
 }
 
 async function connect(
@@ -225,7 +247,7 @@ test("after a sleep, the old state is marked until the board answers", async (co
   clock.sleep(20_000);
   session.wake();
   assert.equal(session.snapshot.isAsleep, true);
-  await settle();
+  await clock.run(500);
   assert.deepEqual(
     snapshots.map(({ isAsleep, hasEnded, status }) => [
       isAsleep,
@@ -234,8 +256,9 @@ test("after a sleep, the old state is marked until the board answers", async (co
     ]),
     [
       [true, false, "privileged"],
+      [true, true, "sign-in-required"],
       [false, true, "sign-in-required"],
-      [false, true, "sign-in-required"],
+      // The identity without the storage.
       [false, true, "sign-in-required"],
     ],
   );
@@ -243,6 +266,195 @@ test("after a sleep, the old state is marked until the board answers", async (co
   assert.equal(session.snapshot.identity.storageFree, undefined);
   await session.signIn(give("alix", "secret one"));
   assert.equal(session.snapshot.hasEnded, false);
+});
+
+test("an answer from before the sleep does not show the old state", async (context) => {
+  const clock = falseClock(context);
+  const { opening } = await connect();
+  const session = await opening;
+  await session.signIn(give("alix", "secret one"));
+  await settle();
+  // The page asks for the state, and sleeps before the answer.
+  clock.sleep(3_000);
+  session.wake();
+  clock.sleep(20_000);
+  await settle();
+  assert.equal(session.snapshot.isAsleep, true);
+  assert.equal(session.snapshot.status.state, "privileged");
+  await clock.run(3_500);
+  assert.equal(session.snapshot.isAsleep, false);
+});
+
+test("a board that did not answer before the sleep gets a new session", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls, ends } = await connect();
+  const session = await opening;
+  await session.signIn(give("alix", "secret one"));
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  controls.silence(false);
+  session.wake();
+  assert.equal(session.snapshot.isAsleep, true);
+  await clock.run(500);
+  assert.equal(session.snapshot.isAsleep, false);
+  assert.equal(session.snapshot.status.state, "sign-in-required");
+  assert.equal(session.snapshot.hasEnded, true);
+  await session.signIn(give("alix", "secret one"));
+
+  // A board that is not there any more ends the connection.
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  session.wake();
+  await clock.run(29_000);
+  assert.equal(ends.length, 0);
+  await clock.run(11_000);
+  assert.deepEqual(
+    ends.map((error) => error?.code),
+    ["no-answer"],
+  );
+  assert.equal(controls.state().open, false);
+});
+
+test("the name of the board counts when another person has the session", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls } = await connect();
+  const session = await opening;
+  await session.signIn(give("alix", "secret one"));
+  assert.equal(session.snapshot.userName, "alix");
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  controls.silence(false);
+  controls.signInOnConsole("guest");
+  session.wake();
+  await clock.run(500);
+  assert.equal(session.snapshot.status.state, "privileged");
+  assert.equal(session.snapshot.userName, "guest");
+});
+
+test("a second sleep during the new session gives the state before the wake", async (context) => {
+  const clock = falseClock(context);
+  const { connection, controls, calls } = await connectPort({
+    accounts: ACCOUNTS,
+  });
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  connection.wake();
+  await settle();
+  clock.sleep(15_000);
+  controls.silence(false);
+  connection.wake();
+  await clock.run(500);
+  assert.deepEqual(calls, ["sleep", "sleep", "sign-in-required", "wake"]);
+});
+
+test("a request that is the first event after a sleep does not take the password", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls } = await connect();
+  const session = await opening;
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  controls.silence(false);
+  const read = context.mock.fn(give("alix", "secret one"));
+  await assert.rejects(session.signIn(read), hasCode("busy"));
+  assert.equal(read.mock.callCount(), 0);
+  await clock.run(500);
+  await session.signIn(read);
+  assert.equal(session.snapshot.status.state, "privileged");
+});
+
+test("another board after a sleep has its own identity", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls } = await connect();
+  const session = await opening;
+  await settle();
+  clock.sleep(20_000);
+  controls.replace({ board: "wt32-sc01" });
+  const before = controls.requests().length;
+  session.wake();
+  await clock.run(500);
+  assert.equal(session.snapshot.isAsleep, false);
+  assert.deepEqual(session.snapshot.identity, { board: "wt32-sc01" });
+  assert.equal(controls.requests().length, before + 1);
+});
+
+test("the end after a sleep is not an error, when the board did not answer", async (context) => {
+  const clock = falseClock(context);
+  const { opening, controls, ends } = await connect();
+  const session = await opening;
+  controls.silence();
+  await clock.run(3_000);
+  clock.sleep(20_000);
+  const end = session.disconnect();
+  await clock.run(1_000);
+  await end;
+  assert.deepEqual(ends, [undefined]);
+  assert.equal(controls.state().open, false);
+});
+
+test("after a pause, the state comes before the sign-in", async (context) => {
+  const clock = falseClock(context);
+  const { opening } = await connect();
+  const session = await opening;
+  await settle();
+  // The board shows its login prompt again after 60 seconds. No timer ran.
+  clock.sleep(70_000);
+  await session.signIn(give("alix", "secret one"));
+  assert.equal(session.snapshot.status.state, "privileged");
+});
+
+test("each request with a password gives the module the time first", async (context) => {
+  const clock = falseClock(context);
+  const { ConsoleSession } = await loadConsole();
+  const calls: unknown[] = [];
+  for (const name of [
+    "advance",
+    "authenticate",
+    "createFirstAccount",
+  ] as const) {
+    const method = ConsoleSession.prototype[name] as (
+      ...values: unknown[]
+    ) => void;
+    context.mock.method(
+      ConsoleSession.prototype,
+      name,
+      function (this: unknown, ...values: unknown[]) {
+        calls.push(name === "advance" ? values[0] : name);
+        method.apply(this, values);
+      },
+    );
+  }
+  for (const [name, accounts] of [
+    ["authenticate", ACCOUNTS],
+    ["createFirstAccount", []],
+  ] as const) {
+    const { connection } = await connectPort({ accounts });
+    await settle();
+    clock.sleep(70_000);
+    calls.length = 0;
+    await connection[name]("alix", "secret one");
+    assert.deepEqual(calls.slice(0, 2), [performance.now(), name]);
+  }
+});
+
+test("a password does not leave the page when the state changed", async (context) => {
+  falseClock(context);
+  const { connection, controls, calls } = await connectPort({ accounts: [] });
+  controls.setAccounts(ACCOUNTS);
+  const refusal = assert.rejects(
+    connection.createFirstAccount("alix", "secret one"),
+    (error) => {
+      calls.push((error as ConnectionError).code);
+      return true;
+    },
+  );
+  await refusal;
+  assert.deepEqual(calls, ["sign-in-required", "not-permitted"]);
+  assert.deepEqual(controls.requests(), []);
 });
 
 test("a restart of the board asks for the sign-in again", async (context) => {
@@ -379,6 +591,38 @@ test("a person on the console of the board gives the rights of the session", asy
   const { snapshot } = await opening;
   assert.equal(snapshot.status.state, "unprivileged");
   assert.equal(snapshot.userName, "");
+
+  const named = await connect({ console: "privileged", consoleName: "guest" });
+  assert.equal((await named.opening).snapshot.userName, "guest");
+});
+
+test("the port gets the settings of the module", async (context) => {
+  falseClock(context);
+  const module = await loadConsole();
+  const { serial, controls } = createFalseBoard({});
+  await Connection.open(
+    await (serial as unknown as Serial).requestPort(),
+    {
+      ...module,
+      serialSettings: () => ({
+        baudRate: 9_600,
+        dataTerminalReady: false,
+        requestToSend: true,
+      }),
+    },
+    {
+      onStatus: () => undefined,
+      onSleep: () => undefined,
+      onWake: () => undefined,
+      onEnd: () => undefined,
+    },
+    new AbortController().signal,
+  );
+  const { rate, signals } = controls.state();
+  assert.deepEqual(
+    [rate, signals],
+    [9_600, [{ dataTerminalReady: false, requestToSend: true }]],
+  );
 });
 
 test("a board that is lost before its first description is not connected", async (context) => {
@@ -470,6 +714,7 @@ test("an error in the constructor of the module does not open the port", async (
   const { serial, controls } = createFalseBoard({});
   const port = await (serial as unknown as Serial).requestPort();
   const module = {
+    ...(await loadConsole()),
     ConsoleSession: class {
       constructor() {
         throw new Error("no memory");

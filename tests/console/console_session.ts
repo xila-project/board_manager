@@ -5,6 +5,7 @@ import type {
   ConsoleSession as Session,
   ErrorCode,
   Identity,
+  Options,
   SessionState,
   Status,
 } from "../../src/serial/console_module.ts";
@@ -15,6 +16,7 @@ const ANSWER_MILLISECONDS = 10_000;
 const CONTROL_C = 3;
 /** The longest user name and password that fit through a serial bridge. */
 const CREDENTIAL_BYTES = 175;
+const PASSWORD_BYTES = 256;
 
 type RequestName =
   | "open"
@@ -38,11 +40,30 @@ function errorOf(code: ErrorCode, message = `test double: ${code}`) {
   return { code, message } satisfies ConsoleError;
 }
 
+const lengthOf = (text: string) => new TextEncoder().encode(text).length;
+
+function isNewPassword(password: string): boolean {
+  return (
+    password !== "" &&
+    lengthOf(password) <= PASSWORD_BYTES &&
+    !/\p{Cc}/u.test(password) &&
+    !password.startsWith("~XC")
+  );
+}
+
+let isStarted = false;
+
+/** WebAssembly that is not loaded has no functions. */
+function useModule(): void {
+  if (!isStarted) throw new Error("the module is not started");
+}
+
 /**
  * The test double of the browser module of xila-project/tools. It keeps to the
- * approved interface: the states, the errors, the repeats and the time limits.
- * Its messages are lines of JSON for `false_board.ts`. A real board does not
- * understand them.
+ * approved interface: the states, the errors, the repeats, the time limits and
+ * the order of the events. A request does not read a clock: it has the time of
+ * the last `advance` or `receive`. Its messages are lines of JSON for
+ * `false_board.ts`. A real board does not understand them.
  */
 class ConsoleSession implements Session {
   readonly #events: ConsoleEvent[] = [];
@@ -52,7 +73,8 @@ class ConsoleSession implements Session {
   #state: SessionState | undefined;
   #line = "";
   #number = 0;
-  #now = performance.now();
+  #now = 0;
+  readonly #answerTimeout: number;
   /** The message without an answer: a request, or the sign of an open session. */
   #waiting:
     | { request: RequestName | undefined; text: string; start: number }
@@ -60,6 +82,12 @@ class ConsoleSession implements Session {
   #nextSend = 0;
   /** A request that waits for the answer to the sign of an open session. */
   #held: (() => void) | undefined;
+  #lastAnswer: number | undefined;
+
+  constructor({ answerTimeout = ANSWER_MILLISECONDS }: Options = {}) {
+    useModule();
+    this.#answerTimeout = answerTimeout;
+  }
 
   free(): void {
     this.#isFree = true;
@@ -78,7 +106,7 @@ class ConsoleSession implements Session {
   advance(now: number): void {
     this.#use(now);
     const waiting = this.#waiting;
-    if (waiting && now - waiting.start >= ANSWER_MILLISECONDS) {
+    if (waiting && now - waiting.start >= this.#answerTimeout) {
       this.#close(waiting.request === "end" ? undefined : errorOf("no-answer"));
     } else if (now >= this.#nextSend) {
       if (waiting) this.#write(waiting.text);
@@ -89,7 +117,12 @@ class ConsoleSession implements Session {
   nextDeadline(): number | undefined {
     this.#use(this.#now);
     if (!this.#waiting) return this.#state && this.#nextSend;
-    return Math.min(this.#nextSend, this.#waiting.start + ANSWER_MILLISECONDS);
+    return Math.min(this.#nextSend, this.#waiting.start + this.#answerTimeout);
+  }
+
+  lastAnswer(): number | undefined {
+    this.#use(this.#now);
+    return this.#lastAnswer;
   }
 
   takeOutput(): Uint8Array<ArrayBuffer> | undefined {
@@ -115,6 +148,8 @@ class ConsoleSession implements Session {
   }
 
   createFirstAccount(userName: string, password: string): void {
+    this.#check("account-required");
+    if (!isNewPassword(password)) throw errorOf("invalid-argument");
     this.#signIn(
       "create-first-account",
       "account-required",
@@ -124,8 +159,7 @@ class ConsoleSession implements Session {
   }
 
   enable(): void {
-    if (this.#state !== "disabled") throw errorOf("not-permitted");
-    this.#start("enable", "enable");
+    this.#start("enable", "enable", {}, "disabled");
   }
 
   end(): void {
@@ -133,7 +167,7 @@ class ConsoleSession implements Session {
   }
 
   interrupt(): void {
-    this.#use(performance.now());
+    this.#use(this.#now);
     this.#output.push(Uint8Array.of(CONTROL_C));
     this.#close();
   }
@@ -144,21 +178,36 @@ class ConsoleSession implements Session {
     userName: string,
     password: string,
   ): void {
-    if (this.#waiting?.request) throw errorOf("busy");
-    if (this.#state !== state) throw errorOf("not-permitted");
-    const { length } = new TextEncoder().encode(userName + password);
-    if (length > CREDENTIAL_BYTES) throw errorOf("credentials-too-long");
-    this.#start(request, request, { userName, password });
+    this.#check(state);
+    if (lengthOf(userName + password) > CREDENTIAL_BYTES)
+      throw errorOf("credentials-too-long");
+    // The password leaves the module only after the board shows its state.
+    if (!this.#waiting) this.#send(undefined, "hello");
+    this.#start(request, request, { userName, password }, state);
   }
 
-  #start(request: RequestName, kind: string, fields: object = {}): void {
-    this.#use(performance.now());
-    if (this.#waiting?.request) throw errorOf("busy");
-    if (request !== "open" && !this.#state) throw errorOf("not-permitted");
-    if (this.#held) throw errorOf("busy");
-    const send = () => this.#send(request, kind, fields);
+  /** Without `state`, each state of an open session permits the request. */
+  #start(
+    request: RequestName,
+    kind: string,
+    fields: object = {},
+    state?: SessionState,
+  ): void {
+    if (request === "open") this.#use(this.#now);
+    else this.#check(state);
+    const send = () => {
+      if (state && this.#state !== state)
+        this.#events.push({ type: "failed", error: errorOf("not-permitted") });
+      else this.#send(request, kind, fields);
+    };
     if (this.#waiting) this.#held = send;
     else send();
+  }
+
+  #check(state = this.#state): void {
+    this.#use(this.#now);
+    if (this.#waiting?.request || this.#held) throw errorOf("busy");
+    if (!this.#state || this.#state !== state) throw errorOf("not-permitted");
   }
 
   #send(request: RequestName | undefined, kind: string, fields: object = {}) {
@@ -178,6 +227,7 @@ class ConsoleSession implements Session {
     if (!waiting || number !== this.#number) return;
     const { request } = waiting;
     this.#waiting = undefined;
+    this.#lastAnswer = this.#now;
     this.#nextSend = this.#now + REPEAT_MILLISECONDS;
     if (kind === "failure") {
       const { code = "failed", message } = answer;
@@ -226,5 +276,16 @@ class ConsoleSession implements Session {
   }
 }
 
-export const loadConsole = (): Promise<ConsoleModule> =>
-  Promise.resolve({ ConsoleSession });
+const consoleModule: ConsoleModule = {
+  default: () => Promise.resolve().then(() => void (isStarted = true)),
+  serialSettings() {
+    useModule();
+    return { baudRate: 115_200, dataTerminalReady: true, requestToSend: true };
+  },
+  ConsoleSession,
+};
+
+export async function loadConsole(): Promise<ConsoleModule> {
+  await consoleModule.default();
+  return consoleModule;
+}

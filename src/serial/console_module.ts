@@ -29,9 +29,16 @@ export interface Identity {
   readonly target?: string;
   readonly flashLayout?: string;
   readonly locale?: string;
+  /** The format of the storage that this firmware reads and writes. */
+  readonly storageFormat?: number;
   /** In bytes. Only after the sign-in. */
   readonly storageSize?: number;
   readonly storageFree?: number;
+  /**
+   * The user of the session. Only after the sign-in. It is `root` for a member
+   * of `sudo` who signed in through this session.
+   */
+  readonly userName?: string;
 }
 
 export type ErrorCode =
@@ -70,37 +77,68 @@ export type ConsoleEvent =
   | { readonly type: "completed"; readonly result: Result }
   | { readonly type: "failed"; readonly error: ConsoleError }
   | { readonly type: "progress"; readonly bytes: number }
-  /** The state changed without a request. */
+  /**
+   * The state changed without a request. It comes before the event that ends the
+   * next request.
+   */
   | { readonly type: "status"; readonly status: Status }
   | { readonly type: "text"; readonly text: Uint8Array }
   /** The session is over. It ends the present request too. */
   | { readonly type: "closed"; readonly error?: ConsoleError };
 
+export interface Options {
+  /** The longest frame. `short` is the default, and safe on each board. */
+  readonly frames?: "short" | "long";
+  /** The milliseconds without an answer before `no-answer`. 10,000 without it. */
+  readonly answerTimeout?: number;
+  /** The largest file to read, in bytes. */
+  readonly maximumSize?: number;
+}
+
 /** Each request throws a `ConsoleError` when it cannot start. */
 export interface ConsoleSession {
   free(): void;
   receive(bytes: Uint8Array, now: number): void;
+  /** Necessary before each request too: a request does not know the time. */
   advance(now: number): void;
+  /** It can be in the past. */
   nextDeadline(): number | undefined;
+  /** The time of the last answer to a request or to a sign of the session. */
+  lastAnswer(): number | undefined;
   takeOutput(): Uint8Array<ArrayBuffer> | undefined;
   nextEvent(): ConsoleEvent | undefined;
   open(): void;
   describe(): void;
   authenticate(userName: string, password: string): void;
+  /**
+   * Throws `invalid-argument` before it sends a password that no board accepts.
+   * The board gives this code too, for the name or for the password.
+   */
   createFirstAccount(userName: string, password: string): void;
   enable(): void;
   end(): void;
   interrupt(): void;
 }
 
+/** For `SerialPort.open` and `SerialPort.setSignals`. */
+export interface SerialSettings {
+  readonly baudRate: number;
+  readonly dataTerminalReady: boolean;
+  readonly requestToSend: boolean;
+}
+
 export interface ConsoleModule {
-  readonly ConsoleSession: new () => ConsoleSession;
+  /** Loads the WebAssembly. Necessary before each other use of the module. */
+  default(source?: string | URL): Promise<void>;
+  serialSettings(): SerialSettings;
+  readonly ConsoleSession: new (options?: Options) => ConsoleSession;
 }
 
 /**
- * Loads the module. The value is missing, because the module has no release:
- * the page then does not show the connection to a board. The build with the
- * test double replaces this file (`vite.config.ts`).
+ * Imports the module, waits for its `default`, then returns it. The value is
+ * missing, because the module has no release: the page then does not show the
+ * connection to a board. The build with the test double replaces this file
+ * (`configuration/console_module.ts`).
  */
 export const loadConsole: (() => Promise<ConsoleModule>) | undefined =
   undefined;
