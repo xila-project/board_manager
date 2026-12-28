@@ -22,6 +22,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 ## Rules
 
 - **Dependencies.** At run time, only Preact and nanoflash. Each version is exact and at least seven days old. The age does not apply to a package of the maintainer, such as nanoflash (record 0002). No package runs an installation script (`.npmrc`). A new dependency needs a decision record.
+- **Protocols.** No code of a board protocol in this repository (decision record 0006). A new operation goes into the library and the `xila` command first.
 - **Files.** No script, font, image or data from another site, and no analytics.
 - **Text of a board or a registry.** Show it as a text node only. Do not use `innerHTML`, `dangerouslySetInnerHTML` or a Trusted Types policy.
 - **Texts of the page.** Put them in `src/locales/`. A text states what the page does today. Use Simplified Technical English. Do not write marketing text.
