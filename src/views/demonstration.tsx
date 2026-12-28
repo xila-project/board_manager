@@ -10,12 +10,17 @@ import type { View } from "../route.ts";
 import { ApplicationsView } from "./applications.tsx";
 import { BoardView } from "./board.tsx";
 import type { ViewProperties } from "./operations.tsx";
+import { SettingsView } from "./settings.tsx";
 
 const NOTICE_MILLISECONDS = 5000;
 const CONTENT: Record<
   View,
   (properties: ViewProperties) => preact.JSX.Element
-> = { board: BoardView, applications: ApplicationsView };
+> = {
+  board: BoardView,
+  applications: ApplicationsView,
+  settings: SettingsView,
+};
 
 /** The views of the simulated board. A new visit starts a new board. */
 export function Demonstration({ view }: { view: View }) {

@@ -19,19 +19,20 @@ export const english = {
   navigation: "Board",
   cancel: "Cancel",
   close: "Close",
-  views: { board: "Board", applications: "Applications" },
+  views: { board: "Board", applications: "Applications", settings: "Settings" },
   frame: { complete: "Open the complete page" },
   demonstration: {
     name: "Demonstration",
     title: "Demonstration. No board is connected.",
-    limits: "This page does not manage applications on a real board yet.",
+    limits:
+      "This page does not manage applications or settings on a real board yet.",
     leave: "Leave the demonstration",
     faster: "The demonstration is faster than a board.",
   },
   start: {
     title: "Manage your Xila board",
     demonstration:
-      "Look at a simulated board, and add, update and remove its applications. You need no hardware.",
+      "Look at a simulated board, and change its applications and settings. You need no hardware.",
     explore: "Explore the demonstration",
     development:
       "This page is in development and does not manage a real board yet. The board flasher of the website installs Xila on a board.",
@@ -116,6 +117,24 @@ export const english = {
       "The programs that run on the board stop. All files stay on the board.",
     done: "The board started again.",
     steps: { end: "Stop the programs", start: "Start the board" },
+  },
+  settings: {
+    time: "Time",
+    timeZone: "Time zone",
+    timeServer: "Time server",
+    wireless: "Wi-Fi",
+    network: "Name of the network",
+    noPassword: "The demonstration does not ask for the password of a network.",
+    changes: (count: number) =>
+      `${count} ${count === 1 ? "change" : "changes"}. The board restarts one time.`,
+    question: "Save the settings and restart?",
+    action: "Save and restart",
+    write: "Write the settings",
+    done: "The board started again with the new settings.",
+    faults: {
+      "time-server": "Type the name of a server, such as pool.ntp.org.",
+      network: "The name of a network has at most 32 bytes.",
+    },
   },
   errors: {
     busy: "The board does another operation. Wait until it is complete.",

@@ -64,7 +64,8 @@
   font-weight: 500;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 0.875rem;
@@ -75,7 +76,8 @@ input {
   font: 400 1rem var(--xila-font);
 }
 
-input:hover {
+input:hover,
+select:hover {
   border-color: var(--foreground);
 }
 

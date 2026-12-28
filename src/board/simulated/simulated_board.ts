@@ -5,11 +5,13 @@ import {
   necessaryStorage,
   REMOVAL_STEPS,
   RESTART_STEPS,
+  SETTINGS_STEPS,
   type Application,
   type Board,
   type BoardDescription,
   type CatalogEntry,
   type Progress,
+  type Settings,
 } from "../board.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
 
@@ -47,6 +49,11 @@ export class SimulatedBoard implements Board {
       previousVersion("dev.xila.pixel-painter"),
     ].map((entry) => [entry.name, entry]),
   );
+  #settings: Settings = {
+    timeZone: "Europe/Paris",
+    timeServer: "pool.ntp.org",
+    network: "",
+  };
   #busy = false;
 
   constructor(waitFor: Wait = wait) {
@@ -100,6 +107,20 @@ export class SimulatedBoard implements Board {
 
   restart(progress: Progress<(typeof RESTART_STEPS)[number]>): Promise<void> {
     return this.#operate(() => this.#simulate(RESTART_STEPS, progress));
+  }
+
+  settings(): Promise<Settings> {
+    return Promise.resolve(this.#settings);
+  }
+
+  saveSettings(
+    settings: Settings,
+    progress: Progress<(typeof SETTINGS_STEPS)[number]>,
+  ): Promise<void> {
+    return this.#operate(async () => {
+      await this.#simulate(SETTINGS_STEPS, progress);
+      this.#settings = { ...settings, network: "" };
+    });
   }
 
   async #operate(operation: () => Promise<void>): Promise<void> {

@@ -53,7 +53,20 @@ export const INSTALLATION_STEPS = [
   "installation",
 ] as const;
 export const REMOVAL_STEPS = ["removal", "records"] as const;
+export interface Settings {
+  /** A zone of the time zone database, such as `Europe/Paris`. */
+  readonly timeZone: string;
+  readonly timeServer: string;
+  /**
+   * The name of the network to write, or an empty text to keep the present
+   * record. The page never reads this record, because it holds a password.
+   */
+  readonly network: string;
+}
+
 export const RESTART_STEPS = ["end", "start"] as const;
+
+export const SETTINGS_STEPS = ["write", ...RESTART_STEPS] as const;
 
 /** Receives the step that runs and its completed part, from 0 to 1. */
 export type Progress<Step extends string> = (
@@ -93,6 +106,12 @@ export interface Board {
     progress: Progress<(typeof REMOVAL_STEPS)[number]>,
   ): Promise<void>;
   restart(progress: Progress<(typeof RESTART_STEPS)[number]>): Promise<void>;
+  settings(): Promise<Settings>;
+  /** Writes the settings, then restarts the board, which reads them at its start. */
+  saveSettings(
+    settings: Settings,
+    progress: Progress<(typeof SETTINGS_STEPS)[number]>,
+  ): Promise<void>;
 }
 
 /** The free bytes of the storage. */

@@ -1,6 +1,6 @@
 import type { Mode } from "./environment.ts";
 
-export const VIEWS = ["board", "applications"] as const;
+export const VIEWS = ["board", "applications", "settings"] as const;
 export type View = (typeof VIEWS)[number];
 
 /** What the page shows. An address never starts an operation. */

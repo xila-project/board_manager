@@ -3,10 +3,12 @@ import {
   necessaryStorage,
   REMOVAL_STEPS,
   RESTART_STEPS,
+  SETTINGS_STEPS,
   type Application,
   type Board,
   type BoardDescription,
   type CatalogEntry,
+  type Settings,
 } from "../board/board.ts";
 import type { BoardState } from "../board/session.ts";
 import { transferSeconds } from "../board/transfer.ts";
@@ -106,5 +108,21 @@ export function restart(board: Board, { name }: BoardDescription): Operation {
     note: text.demonstration.faster,
     done: text.restart.done,
     run: (progress) => board.restart(progress),
+  };
+}
+
+export function settingsChange(board: Board, settings: Settings): Operation {
+  return {
+    question: text.settings.question,
+    title: text.settings.action,
+    content: <p>{text.restart.content}</p>,
+    action: text.settings.action,
+    steps: namesOf(SETTINGS_STEPS, {
+      write: text.settings.write,
+      ...text.restart.steps,
+    }),
+    note: text.demonstration.faster,
+    done: text.settings.done,
+    run: (progress) => board.saveSettings(settings, progress),
   };
 }
