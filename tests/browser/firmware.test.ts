@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 
 import {
+  portRequests,
   readSessions,
   remainingEvents,
   useSessions,
@@ -118,11 +119,55 @@ test("a failure tells whether the board changed", async ({ page }) => {
   const alert = dialog.getByRole("alert");
   await expect(alert).toContainText("No port is selected.");
   await expect(alert).toContainText("Nothing is changed on the board.");
+  await checkView(page);
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(alert).toContainText("The connection to the board stopped.");
   await expect(alert).toContainText("possibly does not start");
+  await expect(
+    dialog.getByRole("button", { name: "Show all ports" }),
+  ).toHaveCount(0);
   await checkView(page);
 });
+
+const bridgeManifest = JSON.stringify({
+  board: [
+    {
+      identifier: "board",
+      protocol: "espressif",
+      chip: "esp32",
+      layout: "espressif.toml",
+      reset: "espressif-classic",
+      image: [{ partition: "application", path: "application.bin" }],
+    },
+  ],
+});
+
+for (const [board, file, vendors] of [
+  ["WT32-SC01", "wt32-sc01", [0x10c4]],
+  ["ESP32 generic board", "esp32-generic", [0x10c4, 0x1a86, 0x0403, 0x067b]],
+] as const)
+  test(`an installation on the ${board} shows its usual ports, then all ports`, async ({
+    page,
+  }) => {
+    const dialog = await openQuestion(page, board, [], {
+      [`${file}-install.json`]: bridgeManifest,
+    });
+    const all = dialog.getByRole("button", { name: "Show all ports" });
+    await expect(all).toHaveCount(0);
+    await install(dialog, board);
+    const alert = dialog.getByRole("alert");
+    await expect(alert).toContainText("The list had only the usual ports");
+    await all.click();
+    await expect.poll(async () => (await portRequests(page)).length).toBe(2);
+    expect(await portRequests(page)).toEqual([
+      vendors.map((usbVendorId) => ({ usbVendorId })),
+      [],
+    ]);
+    await expect(alert.locator(".error")).toHaveText(
+      "No port is selected. Nothing is changed on the board.",
+    );
+    await expect(all).toBeVisible();
+  });
 
 test("a port that another program uses has its own text", async ({ page }) => {
   const session = recordedSession();

@@ -173,6 +173,8 @@ export const english = {
         `If the Xila on your board was built before ${day}, or if you do not know its build date, do not update.`,
       reason:
         "After the update, Xila would not start. Your files would stay on the board, but the new Xila cannot read them.",
+      older: (day: string) =>
+        `The page does not know which Xila is on your board: if it is newer than the build of ${day}, the update replaces it with this older build.`,
       date: "To see the build date, open Settings, then About, on the screen of the board.",
       dateWithoutScreen: (day: string, release: string) =>
         `This board has no screen that shows the build date. If you installed Xila before ${day}, the date is earlier. If you installed it on this day or later, look at the name of the release, for example ${release}.`,
@@ -204,6 +206,12 @@ export const english = {
       } as Partial<Record<string, string>>,
     },
     port: "After you continue, the browser asks which port this page can use.",
+    allPorts: {
+      reason:
+        "The list had only the usual ports for this board. If your board was not in it, use Show all ports.",
+      action: "Show all ports",
+      note: "The browser now shows all ports. Select the port of your board.",
+    },
     portName: {
       "wt32-sc01-plus":
         'The name of this board in the list is usually "USB JTAG/serial debug unit", or "USB Serial Device" on Windows.',

@@ -85,6 +85,15 @@ export function remainingEvents(page: Page): Promise<number[]> {
   );
 }
 
+/** The USB filters of each request for a port. None means all ports. */
+export function portRequests(page: Page): Promise<SerialPortFilter[][]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { portRequests: SerialPortFilter[][] })
+        .portRequests,
+  );
+}
+
 // The browser receives the text of this function: it uses no other name of
 // this file.
 function playSessions(sessions: readonly (Session | null)[]): void {
@@ -184,8 +193,10 @@ function playSessions(sessions: readonly (Session | null)[]): void {
 
   const waiting = [...sessions];
   const granted: ReturnType<typeof createPort>[] = [];
+  const requests: SerialPortFilter[][] = [];
   const serial = Object.assign(new EventTarget(), {
-    requestPort() {
+    requestPort(options: SerialPortRequestOptions = {}) {
+      requests.push(options.filters ?? []);
       const session = waiting.shift();
       if (!session)
         return Promise.reject(
@@ -203,5 +214,6 @@ function playSessions(sessions: readonly (Session | null)[]): void {
   Object.defineProperty(navigator, "serial", { value: serial });
   Object.assign(window, {
     remaining: () => granted.map((entry) => entry.remaining()),
+    portRequests: requests,
   });
 }

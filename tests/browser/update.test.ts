@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { readSessions, remainingEvents, type Session } from "./false_serial.ts";
+import {
+  portRequests,
+  readSessions,
+  remainingEvents,
+  type Session,
+} from "./false_serial.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 import {
   digestAnswer,
@@ -34,6 +39,9 @@ test("an update writes the firmware on a board with the same partition table", a
     /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware, with the build of 28 December 2026.*Stays.*accounts, applications, files, settings/,
   );
   await expect(dialog).toContainText("open Settings, then About");
+  await expect(dialog).toContainText(
+    "newer than the build of 28 December 2026, the update replaces it with this older build.",
+  );
   const button = dialog.getByRole("button", { name: "Update the firmware" });
   // The page cannot see the build of the board, so the user must confirm it.
   await expect(button).toBeDisabled();
@@ -122,6 +130,29 @@ test("a board with another partition table stays as it is", async ({
     page.getByRole("heading", { name: "Xila is installed" }),
   ).toBeFocused();
   expect(await remainingEvents(page)).toEqual([0, 0]);
+});
+
+test("an update shows all ports only when the user asks for them", async ({
+  page,
+}) => {
+  const dialog = await openUpdate(page, [null, updateSession(EQUAL)]);
+  await expect(dialog).not.toContainText("now shows all ports");
+  await update(dialog);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "use Show all ports. Nothing is changed on the board.",
+  );
+  // The page asks its question again, before each way to continue.
+  await dialog.getByRole("button", { name: "Show all ports" }).click();
+  await expect(dialog).toBeFocused();
+  await expect(dialog).toContainText("The browser now shows all ports.");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await checkView(page);
+  await update(dialog);
+  await expect(page.getByRole("heading", { name: "is updated" })).toBeFocused();
+  expect(await portRequests(page)).toEqual([
+    [{ usbVendorId: 0x303a, usbProductId: 0x1001 }],
+    [],
+  ]);
 });
 
 test("a refused update starts no installation when the user closes the window", async ({

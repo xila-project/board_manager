@@ -171,7 +171,10 @@ export async function openQuestion(
   });
   await page.goto("/");
   await page.getByRole("link", { name: "Install or update Xila" }).click();
-  await page.getByRole("radio", { name: board }).first().check();
+  // The label has the chip after the name: "WT32-SC01" starts two labels.
+  await page
+    .getByRole("radio", { name: RegExp(`^${board} ?(ESP|nRF)`) })
+    .check();
   await page.getByRole("button", { name: action }).click();
   return page.getByRole("dialog");
 }
