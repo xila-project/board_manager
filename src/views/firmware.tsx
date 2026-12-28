@@ -26,6 +26,7 @@ import {
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english, GUIDE, type Note } from "../locales/english.ts";
+import { addressOfBoard, type FirmwareRoute } from "../route.ts";
 import {
   INSTALLATION_STEPS,
   InstallationError,
@@ -399,10 +400,25 @@ function Result({
   );
 }
 
-export function FirmwareView() {
-  const [board, setBoard] = useState<SupportedBoard>();
+function boardOf({ board }: FirmwareRoute): SupportedBoard | undefined {
+  return BOARDS.find(({ identifier }) => identifier === board);
+}
+
+/** Selects the board of the address. An address never starts an operation. */
+export function FirmwareView({ route }: { route: FirmwareRoute }) {
+  const [board, setBoard] = useState(() => boardOf(route));
   const [open, setOpen] = useState<Variant>();
   const [written, setWritten] = useState<Written>();
+  useEffect(() => {
+    // An open question is for the board before it.
+    setOpen(undefined);
+    setBoard(boardOf(route));
+  }, [route]);
+  const select = (board: SupportedBoard) => {
+    setBoard(board);
+    // The user can copy the address or load the page again.
+    history.replaceState(null, "", addressOfBoard(board.identifier));
+  };
   const operation = useMemo(
     () =>
       open && board
@@ -419,7 +435,7 @@ export function FirmwareView() {
       {/* An open window keeps the focus, so the result shows after it. */}
       {written && !open && <Result written={written} />}
       <div class="two">
-        <BoardList selected={board} onSelect={setBoard} />
+        <BoardList selected={board} onSelect={select} />
         {board ? (
           <BoardDetails board={board} onStart={setOpen} />
         ) : (

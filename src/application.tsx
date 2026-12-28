@@ -4,7 +4,12 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { Page } from "./components/frame.tsx";
 import type { Mode } from "./environment.ts";
 import { english as text } from "./locales/english.ts";
-import { readRoute, restoreView, type Route } from "./route.ts";
+import {
+  readRoute,
+  restoreView,
+  type FirmwareRoute,
+  type Route,
+} from "./route.ts";
 import { Demonstration } from "./views/demonstration.tsx";
 import { StartView } from "./views/start.tsx";
 
@@ -23,7 +28,7 @@ function titleOf(route: Route): string {
 
 /** The views that load serial code. Only the complete page gives them. */
 interface SerialViews {
-  readonly Firmware?: ComponentType;
+  readonly Firmware?: ComponentType<{ route: FirmwareRoute }>;
   /** Missing in a build without the browser module of `tools`. */
   readonly Connection?: ComponentType;
 }
@@ -55,7 +60,7 @@ function Application({
       {route.page === "demonstration" ? (
         <Demonstration view={route.view} />
       ) : route.page === "firmware" && Firmware ? (
-        <Firmware />
+        <Firmware route={route} />
       ) : route.page === "connection" && Connection ? (
         <Connection />
       ) : (
