@@ -10,8 +10,23 @@ export interface Note {
   readonly text: string;
   /** The note is only for an installation. */
   readonly installation?: boolean;
+  /** A path of the website, or an address of another website. */
   readonly link?: { readonly name: string; readonly path: string };
 }
+
+const DRIVERS = {
+  name: "Find the driver",
+  path: "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/establish-serial-connection.html",
+};
+
+// The storage images of the pinned release decide these texts.
+const NO_APPLICATION: Note = {
+  text: "The installation includes no application.",
+  installation: true,
+};
+const SHELL_ONLY: Note = {
+  text: "This firmware has only a shell. It cannot run applications.",
+};
 
 /** The path of the installation guide on the website. */
 export const GUIDE = "/how-to/install-on-a-board/";
@@ -35,7 +50,7 @@ export const english = {
     website: "xila.dev",
   },
   unsupported:
-    "This browser cannot open a USB port. Open this page in Chrome, Edge or Opera on a computer. You can still explore the demonstration.",
+    "This browser cannot open a USB port. Open this page in Chrome, Edge, Opera or Zen on a computer. You can still explore the demonstration.",
   navigation: "Board",
   cancel: "Cancel",
   close: "Close",
@@ -67,10 +82,21 @@ export const english = {
   firmware: {
     title: "Install or update Xila",
     introduction: (day: string) =>
-      `This page writes the development build of ${day} to your board.`,
+      `This page writes the development build of ${day} to your board. Use it to evaluate Xila, not in products in the field.`,
+    commandLine: {
+      text: "On Linux, you can also build Xila and write it to the board from the command line.",
+      link: {
+        name: "Command line",
+        path: `${GUIDE}#before-you-build-the-firmware`,
+      },
+    } as Note,
     boards: "Your board",
     notes: {
       "wt32-sc01-plus": [
+        {
+          text: "The installation includes applications, but not Home Assistant or Dashboard.",
+          installation: true,
+        },
         {
           text: "If the board has Xila from before 20 December 2026, an installation can leave old password hashes and the Wi-Fi password in the flash memory. Before you give this board away, erase its complete flash memory.",
           installation: true,
@@ -91,24 +117,36 @@ export const english = {
       "wt32-sc01": [
         {
           text: "On Windows, this board can need the CP210x driver from Silicon Labs. Without it, the list of ports is empty.",
+          link: DRIVERS,
+        },
+        {
+          text: "The installation includes the applications Calculator and Digits. This firmware has no Wi-Fi, so it cannot use Home Assistant or Dashboard.",
+          installation: true,
         },
       ],
       "nano-33-ble": [
+        SHELL_ONLY,
         {
           text: "The board changes its port during an installation or an update. After about 15 seconds, the page can ask for the port a second time.",
         },
       ],
-      "esp32-generic": [{ text: "The chip must have revision 1.0 or later." }],
+      "esp32-generic": [
+        { text: "The chip must have revision 1.0 or later." },
+        NO_APPLICATION,
+      ],
       "esp32-s3-generic": [
+        NO_APPLICATION,
         {
           text: "Modules with octal flash memory, for example the ESP32-S3-WROOM-2, do not work.",
         },
       ],
       "esp32-c3-generic": [
+        SHELL_ONLY,
         {
           text: "The chip must have revision 0.3 or later. An older chip accepts the installation, but Xila does not start.",
         },
       ],
+      "esp32-c6-generic": [NO_APPLICATION],
     } as Partial<Record<string, readonly Note[]>>,
     generic: [
       {
@@ -119,6 +157,7 @@ export const english = {
       },
       {
         text: "On Windows, the bridge can need a driver, for example CP210x from Silicon Labs or CH340 from WCH. Without it, the list of ports is empty.",
+        link: DRIVERS,
       },
     ] as readonly Note[],
     untested: {

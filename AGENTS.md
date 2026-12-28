@@ -31,7 +31,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 - **Dangerous actions.** Before the action, show the name of the board, what is erased or replaced, what stays and the duration. The button names the action. Do not use a dialog of the browser.
 - **Colours and fonts.** Use the tokens of `src/styles/tokens.css`. Do not add a colour in a component.
 - **Views.** Check each view at 390, 768, 1024 and 1440 pixels, in both themes, with the keyboard and with reduced motion. `checkView` in `tests/browser/helpers.ts` does the measurable part.
-- **Firmware.** An update always gives nanoflash the expected partition table. When you pin a release, compare its storage format with the earlier releases (`release:pin` shows the numbers, if the releases name them) and set `storageSince` in `src/firmware/boards.ts` (decision record 0009).
+- **Firmware.** An update always gives nanoflash the expected partition table. When you pin a release, compare its storage format with the earlier releases (`release:pin` shows the numbers, if the releases name them) and set `storageSince` in `src/firmware/boards.ts` (decision record 0009). Compare the notes about the applications in `src/locales/english.ts` with the storage images.
 - **Passwords.** Only in the input element, and empty before an answer can arrive (decision record 0010). Never in a state, an address, a log or the storage of the browser.
 - **Session with a board.** The tests use a false board and a test double of the browser module (`tests/console/`). Keep the double equal to the interface of `tools`, and never put it in the published page.
 - **Serial ports.** The tests play recorded sessions on a false port (`tests/browser/false_serial.ts`). Do not open a real port in a test.
