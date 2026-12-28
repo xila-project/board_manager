@@ -7,7 +7,6 @@ import type {
   Status,
 } from "./console_module.ts";
 
-const BAUD_RATE = 115_200;
 /** A board needs some seconds to start after the port opens. */
 const START_MILLISECONDS = 30_000;
 /** The time for the last output, and for the board to answer the end. */
@@ -50,9 +49,11 @@ export interface ConnectionListener {
   /**
    * The page did not run for a longer time than a session stays open: the
    * computer slept, or the browser slowed a hidden page. The known state is
-   * possibly old, until the next request ends.
+   * possibly old until `onWake`.
    */
   onSleep(): void;
+  /** The board answered after the sleep. `onStatus` comes first. */
+  onWake(): void;
   /** The connection is over. Without an error, `disconnect` closed it. */
   onEnd(error: ConnectionError | undefined): void;
 }
@@ -77,7 +78,11 @@ export class Connection {
   #request: Request | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastMove = 0;
-  #isOpen = false;
+  /** The end of a sleep, until the board answers after it. */
+  #sleepEnd: number | undefined;
+  /** `open` gave this connection to its caller. */
+  #isConnected = false;
+  #hasSession = false;
   #end: Promise<void> | undefined;
 
   private constructor(
@@ -96,14 +101,15 @@ export class Connection {
    */
   static async open(
     port: SerialPort,
-    { ConsoleSession }: ConsoleModule,
+    { ConsoleSession, serialSettings }: ConsoleModule,
     listener: ConnectionListener,
     signal: AbortSignal,
   ): Promise<{ connection: Connection; status: Status }> {
     // Before the port opens: an error of the module must not lock the port.
+    const { baudRate, dataTerminalReady, requestToSend } = serialSettings();
     const session = new ConsoleSession();
     try {
-      await port.open({ baudRate: BAUD_RATE });
+      await port.open({ baudRate });
     } catch (error) {
       session.free();
       throw new ConnectionError(
@@ -115,8 +121,12 @@ export class Connection {
     const stop = () => void connection.#finish();
     signal.addEventListener("abort", stop);
     try {
-      const status = await connection.#start(signal);
-      connection.#isOpen = true;
+      signal.throwIfAborted();
+      await port.setSignals({ dataTerminalReady, requestToSend });
+      connection.#writer = port.writable?.getWriter();
+      connection.#reading = connection.#read();
+      const status = await connection.#openSession();
+      connection.#isConnected = true;
       return { connection, status };
     } catch (error) {
       await connection.#finish();
@@ -126,16 +136,8 @@ export class Connection {
     }
   }
 
-  async #start(signal: AbortSignal): Promise<Status> {
-    signal.throwIfAborted();
-    // An ESP32 resets when RTS is asserted and DTR is not, and the USB consoles
-    // send only while DTR is asserted.
-    await this.#port.setSignals({
-      dataTerminalReady: true,
-      requestToSend: true,
-    });
-    this.#writer = this.#port.writable?.getWriter();
-    this.#reading = this.#read();
+  /** Tries again while the board does not answer, because it possibly starts. */
+  async #openSession(): Promise<Status> {
     const start = performance.now();
     for (;;) {
       try {
@@ -146,6 +148,23 @@ export class Connection {
         if (!isSilent || performance.now() - start >= START_MILLISECONDS)
           throw error;
       }
+    }
+  }
+
+  /**
+   * A sign of the session had no answer before the sleep, so the module closed
+   * the session. The board is possibly there.
+   */
+  async #openAgain(): Promise<void> {
+    this.#sleepEnd = undefined;
+    try {
+      this.#listener.onStatus(await this.#openSession());
+      // Another sleep in the meantime has its own `onWake`.
+      if (this.#sleepEnd === undefined) this.#listener.onWake();
+    } catch (error) {
+      const cause = connectionErrorOf(error);
+      // `disconnect` took the place of the request, and closes the port itself.
+      if (cause.code !== "disconnected") void this.#finish(cause);
     }
   }
 
@@ -176,7 +195,7 @@ export class Connection {
 
   /** Reads the time at once. Call it when the page becomes visible. */
   wake(): void {
-    this.#move((now) => this.#session.advance(now));
+    this.#move();
   }
 
   /** Ends the session on the board and closes the port. */
@@ -190,9 +209,14 @@ export class Connection {
     await this.#finish();
   }
 
-  /** Starts one request before it returns. */
+  /**
+   * Starts one request before it returns. The module gets the time first: after
+   * a pause, it then asks for the state before it sends the request. If not, the
+   * request can go to the login prompt of the board.
+   */
   #ask(start: () => void): Promise<Result> {
     return new Promise((resolve, reject) => {
+      this.#move();
       if (this.#end) throw new ConnectionError("disconnected");
       start();
       this.#request?.reject(new ConnectionError("disconnected"));
@@ -201,12 +225,16 @@ export class Connection {
     });
   }
 
-  /** Gives the module its input. An error of the module ends the connection. */
-  #move(input?: (now: number) => void): void {
+  /**
+   * Gives the module the received bytes and the time. An error of the module
+   * ends the connection.
+   */
+  #move(bytes?: Uint8Array): void {
     if (this.#end) return;
     const now = performance.now();
     try {
-      input?.(now);
+      if (bytes) this.#session.receive(bytes, now);
+      this.#session.advance(now);
       this.#handle(now);
     } catch (error) {
       void this.#finish(connectionErrorOf(error));
@@ -216,10 +244,10 @@ export class Connection {
   /** The only loop: sends the output, handles the events, sets the timer. */
   #handle(now: number): void {
     const hasSlept =
-      this.#isOpen && now - this.#lastMove > SESSION_MILLISECONDS;
+      this.#isConnected && now - this.#lastMove > SESSION_MILLISECONDS;
     this.#lastMove = now;
     if (hasSlept) {
-      this.#session.advance(now);
+      this.#sleepEnd = now;
       this.#listener.onSleep();
     }
     for (
@@ -236,6 +264,7 @@ export class Connection {
       const request = this.#request;
       if (event.type === "completed") {
         this.#request = undefined;
+        if (event.result.request === "open") this.#hasSession = true;
         request?.resolve(event.result);
       } else if (event.type === "failed") {
         this.#request = undefined;
@@ -244,12 +273,24 @@ export class Connection {
         this.#listener.onStatus(event.status);
       } else if (event.type === "closed") {
         const error = event.error && connectionErrorOf(event.error);
+        const hadSession = this.#hasSession;
+        this.#hasSession = false;
         this.#request = undefined;
         request?.reject(error ?? new ConnectionError("disconnected"));
-        // `open` can start again after a session that closed.
-        if (this.#isOpen) void this.#finish(error);
+        // `#openSession` handles the end of its own request.
+        if (hadSession && hasSlept && error?.code === "no-answer")
+          void this.#openAgain();
+        else if (hadSession) void this.#finish(error);
         return this.#wait();
       }
+    }
+    // An answer that waited during the sleep is not later than its end.
+    if (
+      this.#sleepEnd !== undefined &&
+      (this.#session.lastAnswer() ?? 0) > this.#sleepEnd
+    ) {
+      this.#sleepEnd = undefined;
+      this.#listener.onWake();
     }
     this.#wait();
   }
@@ -282,7 +323,7 @@ export class Connection {
         for (;;) {
           const { value, done } = await this.#reader.read();
           if (done || this.#end) break;
-          this.#move((now) => this.#session.receive(value, now));
+          this.#move(value);
         }
       } catch {
         // A damaged byte: the port has a new stream. A lost port has none.
@@ -323,7 +364,7 @@ export class Connection {
       this.#writer.releaseLock();
     }
     await this.#port.close().catch(() => undefined);
-    if (this.#isOpen) this.#listener.onEnd(error);
+    if (this.#isConnected) this.#listener.onEnd(error);
   }
 }
 

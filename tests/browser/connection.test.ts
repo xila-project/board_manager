@@ -197,21 +197,52 @@ test("an error without a text shows what the module tells", async ({
 test("a refused first account gives the reason of the board", async ({
   page,
 }) => {
-  const refusal = { code: "failed", message: "The name is too long." };
+  const refusal = {
+    code: "invalid-argument",
+    message: "The name is too long.",
+  };
   await connect(page, { accounts: [], refusal });
   await page.getByLabel("User name").fill("alix");
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Password again").fill(PASSWORD);
   await page.getByRole("button", { name: "Create the account" }).click();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Use another user name");
+  await expect(alert).toContainText(
+    "The user name or the password is not valid.",
+  );
   await expect(alert).toContainText("The name is too long.");
   await expect(page.getByLabel("Password again")).toHaveValue("");
+});
+
+test("a password that no board accepts gives the rule, and the board gets nothing", async ({
+  page,
+}) => {
+  await connect(page, { accounts: [] });
+  await expect(page.getByText("It does not start with ~XC.")).toBeVisible();
+  await page.getByLabel("User name").fill("alix");
+  await page.getByLabel("Password", { exact: true }).fill("~XC secret");
+  await page.getByLabel("Password again").fill("~XC secret");
+  await page.getByRole("button", { name: "Create the account" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "The user name or the password is not valid.",
+  );
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  const requests = await page.evaluate(() =>
+    (window as unknown as ControlledWindow).board.requests(),
+  );
+  expect(requests.join()).not.toContain("secret");
 });
 
 test("a session of another person has no name", async ({ page }) => {
   await connect(page, { console: "privileged" });
   await expect(heading(page, "This board is already signed in")).toBeVisible();
+});
+
+test("a session of another person has the name that the board gives", async ({
+  page,
+}) => {
+  await connect(page, { console: "privileged", consoleName: "guest" });
+  await expect(heading(page, "Signed in as guest")).toBeVisible();
 });
 
 test("a busy port names the other tabs, and the title has the focus", async ({
@@ -235,7 +266,8 @@ test("a board without an account gets its first one", async ({ page }) => {
     );
   await checkView(page);
   await page.getByLabel("User name").fill("alix");
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill(PASSWORD);
   const repeat = page.getByLabel("Password again");
   await repeat.fill("another one");
   await page.getByRole("button", { name: "Create the account" }).click();

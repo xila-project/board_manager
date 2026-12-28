@@ -13,6 +13,8 @@ export interface FalseBoardOptions {
   readonly enabled?: boolean;
   /** A person is logged in on the console. */
   readonly console?: "privileged" | "unprivileged";
+  /** The name of this person. A firmware before `userName` does not give it. */
+  readonly consoleName?: string;
   readonly protocol?: number;
   /** The milliseconds until the board answers after the port opens. */
   readonly startTime?: number;
@@ -30,8 +32,8 @@ export interface FalseBoardOptions {
 export interface FalseBoardControls {
   /** Pulls out the cable. */
   unplug(): void;
-  /** Does not answer any more. The cable stays. */
-  silence(): void;
+  /** Does not answer any more, or answers again. The cable stays. */
+  silence(isSilent?: boolean): void;
   restart(): void;
   /** Another board is on the same USB bridge now. The port stays open. */
   replace(identity: Identity): void;
@@ -39,6 +41,8 @@ export interface FalseBoardControls {
   damage(): void;
   /** A person changes the accounts on the screen of the board. */
   setAccounts(accounts: NonNullable<FalseBoardOptions["accounts"]>): void;
+  /** An administrator signs in on the console of the board. */
+  signInOnConsole(name: string): void;
   /** How many times Control+C arrived. */
   interrupts(): number;
   /** Each request that arrived, without the time signs of the session. */
@@ -69,7 +73,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
   const LOCKED_MILLISECONDS = 60_000;
   const accounts = [...(options.accounts ?? [])];
   let enabled = options.enabled ?? true;
-  let user: { administrator?: boolean } | undefined;
+  let user: { name: string | undefined; administrator: boolean } | undefined;
   let lastRequest = 0;
   let lastNumber: number | undefined;
   let lastAnswer = "";
@@ -113,7 +117,10 @@ export function createFalseBoard(options: FalseBoardOptions): {
     if (request.kind === "describe") {
       if (user && !enabled) return failure("permission-denied");
       const { storageSize, storageFree, ...open } = identity;
-      return { kind: "identity", identity: user ? identity : open };
+      return {
+        kind: "identity",
+        identity: user ? { ...identity, userName: user.name } : open,
+      };
     }
     if (request.kind === "end") {
       user = undefined;
@@ -127,17 +134,18 @@ export function createFalseBoard(options: FalseBoardOptions): {
     if (options.refusal)
       return failure(options.refusal.code, options.refusal.message);
     if (request.kind === "authenticate") {
-      user = accounts.find(
+      const account = accounts.find(
         ({ name, password }) =>
           name === request.userName && password === request.password,
       );
-      return user ? welcome() : failure("authentication-failed");
+      if (!account) return failure("authentication-failed");
+      const { name, administrator = false } = account;
+      user = { name: administrator ? "root" : name, administrator };
+      return welcome();
     }
     if (request.kind === "create-first-account") {
       if (accounts.length > 0) return failure("permission-denied");
-      user = {
-        administrator: true,
-      };
+      user = { name: "root", administrator: true };
       accounts.push({
         name: request.userName ?? "",
         password: request.password ?? "",
@@ -153,10 +161,14 @@ export function createFalseBoard(options: FalseBoardOptions): {
     const { number, ...request } = JSON.parse(text);
     const now = performance.now();
     const limit = user ? SESSION_MILLISECONDS : LOCKED_MILLISECONDS;
-    if (now - lastRequest > limit) user = undefined;
-    lastRequest = now;
     if (request.kind !== "hello" && number === lastNumber) return send();
     if (request.kind !== "hello") requests.push(text);
+    if (now - lastRequest > limit) {
+      user = undefined;
+      // The login prompt discards each other request.
+      if (request.kind !== "hello") return;
+    }
+    lastRequest = now;
     if (request.kind === options.ignored) return;
     lastNumber = number;
     lastAnswer = JSON.stringify({ number, ...handle(request) });
@@ -186,7 +198,10 @@ export function createFalseBoard(options: FalseBoardOptions): {
       rate = baudRate;
       startEnd = performance.now() + (options.startTime ?? 0);
       if (options.console)
-        user = { administrator: options.console === "privileged" };
+        user = {
+          name: options.consoleName,
+          administrator: options.console === "privileged",
+        };
       lastRequest = performance.now();
       const decoder = new TextDecoder();
       port.readable = createInput();
@@ -247,7 +262,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
         reader?.error(lost());
         writer?.error(lost());
       },
-      silence: () => void (isSilent = true),
+      silence: (value = true) => void (isSilent = value),
       restart: () => void (user = undefined),
       replace(other) {
         identity = other;
@@ -261,6 +276,10 @@ export function createFalseBoard(options: FalseBoardOptions): {
       setAccounts(others) {
         accounts.splice(0, accounts.length, ...others);
         user = undefined;
+      },
+      signInOnConsole(name) {
+        user = { name, administrator: true };
+        lastRequest = performance.now();
       },
       interrupts: () => interrupts,
       requests: () => requests,

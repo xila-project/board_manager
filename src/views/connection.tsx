@@ -26,33 +26,18 @@ import { hasWebSerial } from "../serial/support.ts";
 
 const text = english.connection;
 
-type Texts = Partial<Record<string, string>>;
-
 /** The errors with a text of the board, or for a report of the problem. */
 const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
   "failed",
+  "invalid-argument",
   "not-available",
   "protocol",
   "unknown",
 ]);
 
-/** The board uses these codes for a name or a password that it does not accept. */
-const ACCOUNT_ERRORS: Texts = {
-  failed: text.account.refused,
-  "invalid-argument": text.account.refused,
-};
-
-/** `texts` has the texts of one request, which are better than the general ones. */
-function Failure({
-  error: { code, message },
-  texts = {},
-}: {
-  error: ConnectionError;
-  texts?: Texts | undefined;
-}) {
-  const known = texts[code] ?? text.errors[code];
-  const hasDetail =
-    CODES_WITH_DETAIL.has(code) || code in texts || known === undefined;
+function Failure({ error: { code, message } }: { error: ConnectionError }) {
+  const known = text.errors[code];
+  const hasDetail = CODES_WITH_DETAIL.has(code) || known === undefined;
   return (
     <div class="stack" role="alert">
       <p class="error">{known ?? text.errors.unknown}</p>
@@ -129,7 +114,6 @@ function Form({
   introduction,
   action,
   working,
-  errors,
   onSubmit,
   onInput,
   children,
@@ -138,7 +122,6 @@ function Form({
   introduction: ComponentChildren;
   action: string;
   working: string;
-  errors?: Texts;
   onSubmit: (form: HTMLFormElement) => Promise<void>;
   onInput?: (event: { currentTarget: HTMLElement }) => void;
   children?: ComponentChildren;
@@ -179,7 +162,7 @@ function Form({
         {title}
       </h2>
       {introduction}
-      {error && <Failure error={error} texts={errors} />}
+      {error && <Failure error={error} />}
       {children}
       {/* A disabled button loses the focus. */}
       <button type="submit" class="button" aria-disabled={isWorking}>
@@ -274,11 +257,16 @@ function Access({
         <Form
           key="account"
           title={text.account.title}
-          introduction={<p>{text.account.introduction}</p>}
+          introduction={
+            <>
+              <p>{text.account.introduction}</p>
+              <p class="small dim">{text.account.userNameRule}</p>
+              <p class="small dim">{text.account.passwordRule}</p>
+            </>
+          }
           action={text.account.action}
           working={text.account.working}
           onInput={comparePasswords}
-          errors={ACCOUNT_ERRORS}
           onSubmit={(form) =>
             session.createFirstAccount(() => takeCredentials(form))
           }

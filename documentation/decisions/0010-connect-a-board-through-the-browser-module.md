@@ -18,9 +18,12 @@ A session can have the rights of an administrator. The board ends a signed-in se
 - **Password.** It is only in the input element. The page gives it to the module and empties the input in the same call, before the board can answer to it. It is never in the state of a component, an address, a log or the storage of the browser. The page overwrites the sent bytes. It does not keep the password to sign in again.
 - **Another board.** A USB bridge keeps its port when another board is connected to it. The page thus reads the identity of the board before each sign-in and before the first account. If the identity is not the one that the page shows, the page shows the new one, does not send the password and asks again.
 - **End of a session.** The page shows the sign-in again when the board ended the session. When the page closes the port, it first waits at most one second for the output that is not sent, because an abort discards the Control+C that ends a request. It closes the port when the user leaves the view, so that the installation can use the port.
-- **Old state.** When the page did not run for more than 10 seconds, it hides the state and reads the board again.
+- **Old state.** When the page did not run for more than 10 seconds, it hides the state until the board gives an answer that is later than the end of this pause (`lastAnswer`). If the module closes the session because an answer from before the pause is missing, the page starts a new session on the same port.
+- **Time before a request.** The page gives the module the time before each request. After a pause, the module then asks for the state first. If not, the request can go to the login prompt of the board. The module sends a password only when the state still permits it.
+- **Name of the user.** The page shows the name that the user typed. For a session of another person, it shows the name that the board gives. After a change of the state without a request, only the name of the board counts.
+- **First account.** The page shows the rules for the name and the password. The module checks the password with the code of the board before it sends anything. The board decides.
 - **No worker.** The interface proposes a worker that sends the time each second. The policy of the page refuses each worker (`require-trusted-types-for 'script'` and `trusted-types 'none'`, record 0003), and the policy stays. The page starts each timer after an answer of the board, not in another timer. In a hidden tab, Chromium limits only the timers that other timers start to one call each minute.
-- The page opens the port with DTR and RTS asserted, as `xila device` does. An ESP32 resets when only RTS is asserted.
+- The module gives the speed of the port and the two signals (`serialSettings`), so that `xila device` and the page use the same values.
 
 ## Measurement
 
@@ -49,4 +52,5 @@ Chromium in a hidden tab, 28 December 2026, 95 seconds, with a limit that starts
 - A browser can offer to save the password, although the page asks it not to. The user decides this.
 - Two boards of the same model with the same firmware have the same identity, because the interface has no serial number. The page cannot see a change between them.
 - When the computer sleeps, the board ends the session. The user signs in again.
+- The clock of the page can stop while the computer sleeps. The page then shows the old state for at most 3 seconds, until the next answer.
 - No test with a real board or with the real module.

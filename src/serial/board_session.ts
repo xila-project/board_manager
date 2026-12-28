@@ -9,7 +9,10 @@ import type { ConsoleModule, Identity, Status } from "./console_module.ts";
 export interface BoardSnapshot {
   readonly identity: Identity;
   readonly status: Status;
-  /** Empty when nobody is signed in, or when the page does not know who. */
+  /**
+   * The name that the user typed, or the one that the board gives. Empty when
+   * nobody is signed in, or when the firmware does not give the name.
+   */
   readonly userName: string;
   /** The board ended a session, and nobody signed in after that. */
   readonly hasEnded: boolean;
@@ -80,23 +83,24 @@ export class BoardSession {
       {
         onStatus: (status) => {
           if (session === undefined) return;
-          // The storage and the version are the ones of the earlier session.
+          // The storage and the user are the ones of the earlier session.
           const { identity: before, ...last } = session.#snapshot;
-          const { storageSize, storageFree, ...identity } = before;
+          const { storageSize, storageFree, userName, ...identity } = before;
           const isOpen = isSignedIn(status);
           session.#change({
             identity,
             status,
-            userName: isOpen ? last.userName : "",
+            // The session is possibly the one of another person now.
+            userName: "",
             hasEnded: !isOpen && (last.hasEnded || isSignedIn(last.status)),
-            isAsleep: false,
           });
           void session.#describe();
         },
         onSleep: () => {
-          if (session === undefined) return;
-          session.#change({ isAsleep: true });
-          void session.#describe();
+          if (session !== undefined) session.#change({ isAsleep: true });
+        },
+        onWake: () => {
+          if (session !== undefined) session.#change({ isAsleep: false });
         },
         onEnd: (error) => {
           if (session !== undefined) listener.onEnd(error);
@@ -112,7 +116,7 @@ export class BoardSession {
       session = new BoardSession(connection, listener, {
         identity,
         status,
-        userName: "",
+        userName: identity.userName ?? "",
         hasEnded: false,
         isAsleep: false,
       });
@@ -186,7 +190,9 @@ export class BoardSession {
    */
   async #describe(): Promise<void> {
     const identity = await this.#connection.describe().catch(() => undefined);
-    this.#change({ isAsleep: false, ...(identity && { identity }) });
+    if (identity === undefined) return;
+    const userName = this.#snapshot.userName || (identity.userName ?? "");
+    this.#change({ identity, userName });
   }
 
   #change(change: Partial<BoardSnapshot>): void {

@@ -284,12 +284,14 @@ export const english = {
       title: "Create the first account",
       introduction:
         "This board has no account. The first account is an administrator. Keep its password: this page cannot replace a lost password.",
+      userNameRule:
+        "User name: 1 to 32 characters. The first one is a letter from A to Z or from a to z. Each other one is such a letter, a digit, _ or -.",
+      passwordRule:
+        "Password: at most 256 bytes, without control characters. It does not start with ~XC. The cable has a lower limit: about 175 bytes for the user name and the password together.",
       repeat: "Password again",
       different: "The two passwords are different.",
       action: "Create the account",
       working: "The board creates the account.",
-      refused:
-        "The board did not create the account. Use another user name or another password. The board gives this reason:",
     },
     enable: {
       title: "Allow management",
@@ -313,7 +315,9 @@ export const english = {
         "The connection to the board stopped. Connect the cable, then connect again.",
       busy: "The board does another operation. Wait until it is complete.",
       "credentials-too-long":
-        "The user name and the password are too long for the cable. Sign in on the screen or on the serial console of the board.",
+        "The user name and the password are too long for the cable. Use the screen or the serial console of the board.",
+      "invalid-argument":
+        "The user name or the password is not valid. Use another one. The reason is:",
       "board-changed":
         "Another board, or another firmware, is on this port now. The page did not send the password. Check the name and the firmware of the board, then try again.",
       "authentication-failed":
