@@ -24,6 +24,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A text of the board can have a long word. */
+.detail {
+  overflow-wrap: anywhere;
+}
+
 /* The edge of the housing around the drawn screen. */
 .device-screen {
   display: block;

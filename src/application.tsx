@@ -14,6 +14,8 @@ function titleOf(route: Route): string {
       return text.product;
     case "firmware":
       return text.title(text.firmware.title);
+    case "connection":
+      return text.title(text.connection.title);
     case "demonstration":
       return text.title(text.views[route.view]);
   }
@@ -22,15 +24,23 @@ function titleOf(route: Route): string {
 /** The views that load serial code. Only the complete page gives them. */
 interface SerialViews {
   readonly Firmware?: ComponentType;
+  /** Missing in a build without the browser module of `tools`. */
+  readonly Connection?: ComponentType;
 }
 
-function Application({ mode, Firmware }: { mode: Mode } & SerialViews) {
-  const [route, setRoute] = useState(() => readRoute(location.hash, mode));
+function Application({
+  mode,
+  Firmware,
+  Connection,
+}: { mode: Mode } & SerialViews) {
+  const [address, setAddress] = useState(() => readRoute(location.hash, mode));
+  const route: Route =
+    address.page === "connection" && !Connection ? { page: "start" } : address;
 
   // Before the first paint, so that no change of the address is missed.
   useLayoutEffect(() => {
     const change = () => {
-      if (!restoreView()) setRoute(readRoute(location.hash, mode));
+      if (!restoreView()) setAddress(readRoute(location.hash, mode));
     };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
@@ -38,7 +48,7 @@ function Application({ mode, Firmware }: { mode: Mode } & SerialViews) {
 
   useEffect(() => {
     document.title = titleOf(route);
-  }, [route]);
+  }, [address]);
 
   return (
     <Page mode={mode} route={route}>
@@ -46,8 +56,10 @@ function Application({ mode, Firmware }: { mode: Mode } & SerialViews) {
         <Demonstration view={route.view} />
       ) : route.page === "firmware" && Firmware ? (
         <Firmware />
+      ) : route.page === "connection" && Connection ? (
+        <Connection />
       ) : (
-        <StartView />
+        <StartView canConnect={Connection !== undefined} />
       )}
     </Page>
   );

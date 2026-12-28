@@ -7,6 +7,7 @@ export type View = (typeof VIEWS)[number];
 export type Route =
   | { readonly page: "start" }
   | { readonly page: "firmware" }
+  | { readonly page: "connection" }
   | { readonly page: "demonstration"; readonly view: View };
 
 export function addressOf(view: View): string {
@@ -14,12 +15,15 @@ export function addressOf(view: View): string {
 }
 
 export const FIRMWARE_ADDRESS = "#firmware";
+export const CONNECTION_ADDRESS = "#connection";
 
 /** Reads the fragment of an address. An unknown fragment gives the first view. */
 export function readRoute(fragment: string, mode: Mode): Route {
   const [page, name] = fragment.replace(/^#/, "").split("/");
   if (page !== "demonstration" && mode === "complete")
-    return { page: page === "firmware" ? "firmware" : "start" };
+    return {
+      page: page === "firmware" || page === "connection" ? page : "start",
+    };
   return {
     page: "demonstration",
     view: VIEWS.find((view) => view === name) ?? VIEWS[0],
