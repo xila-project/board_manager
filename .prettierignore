@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 LICENSE
 public/boards/
+src/serial/xila_tools_browser/*.js
+src/serial/xila_tools_browser/*.d.ts

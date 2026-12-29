@@ -34,6 +34,11 @@ const GROUPS: readonly Group[] = [
     holds: (file) => /nanoflash.*\.(wasm|js)$/.test(file),
   },
   {
+    name: "browser module of tools",
+    limit: 100_000,
+    holds: (file) => /xila_tools_browser.*\.(wasm|js)$/.test(file),
+  },
+  {
     name: "page and styles",
     limit: 60_000,
     holds: isCompressed,
