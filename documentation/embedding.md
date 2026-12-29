@@ -23,13 +23,17 @@
 
 Each side sends with the exact origin of the other side. Each side ignores a message with another origin, another `event.source`, another type or another value.
 
-| Sender      | Message                                                | When                                                        |
-| ----------- | ------------------------------------------------------ | ----------------------------------------------------------- |
-| The frame   | `{ type: "xila-board-manager-height", height: 1240 }`  | At the start, and after each change of the height           |
-| The website | `{ type: "xila-board-manager-theme", theme: "light" }` | After the first message of the frame, and after each change |
+| Sender      | Message                                                                                                | When                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| The frame   | `{ type: "xila-board-manager-height", height: 1240 }`                                                  | At the start, and after each change of the height           |
+| The frame   | `{ type: "xila-board-manager-result", action: "install", board: "wt32-sc01-plus", result: "success" }` | At the end of an installation or an update                  |
+| The website | `{ type: "xila-board-manager-theme", theme: "light" }`                                                 | After the first message of the frame, and after each change |
 
 - `height` is a whole number of CSS pixels, and at least 640. Set a maximum: a frame that is not high enough scrolls itself.
 - `theme` is `"light"` or `"dark"`. The frame does not store it. Before the first message, the frame shows the theme that the user selected on the complete page, or the theme of the system.
+- `action` is `"install"` or `"update"`. `board` is an identifier of `src/firmware/boards.ts`. `result` is `"success"`, `"failure"` or `"cancelled"`.
+- Each try gives at most one result. `"cancelled"` means that the user started the operation, then selected no port or closed the window at a request for another step. `"failure"` includes an update that the page refused before it wrote. No result comes from a question that the user closes before the start, from a page that closes, or from a new address at a request for another step, for example with the Back button.
+- A result has no other data: nothing about the board, its accounts, its network or its files, and no text of an error.
 - No message connects, signs in, installs, erases or confirms. Do not add such a message.
 - The demonstration in a frame of another site sends and reads no message.
 
