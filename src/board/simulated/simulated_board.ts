@@ -10,8 +10,9 @@ import {
   type Settings,
 } from "../board.ts";
 import { english } from "../../locales/english.ts";
-import { findFault, necessaryStorage } from "./limits.ts";
+import { checkNetwork, checkSettings, necessaryStorage } from "./limits.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
+import { TIME_ZONES } from "../time_zones.ts";
 
 /** Waits for a number of milliseconds. The tests give a function that does not wait. */
 export type Wait = (milliseconds: number) => Promise<void>;
@@ -58,14 +59,17 @@ export class SimulatedBoard implements Board {
   );
   readonly canChange = true;
   readonly note = english.demonstration.faster;
+  readonly installationNote = english.demonstration.faster;
   readonly necessaryStorage = necessaryStorage;
-  readonly checkSettings = findFault;
+  readonly timeZones = TIME_ZONES;
+  readonly passwordNote = english.demonstration.password;
   #settings: Settings = {
     timeZone: "Europe/Paris",
-    timeServer: "pool.ntp.org",
-    network: "",
+    timeServers: ["pool.ntp.org"],
+    hostName: "xila",
   };
   #busy = false;
+  #needsRestart = false;
 
   constructor(waitFor: Wait = wait) {
     this.#wait = waitFor;
@@ -82,6 +86,10 @@ export class SimulatedBoard implements Board {
       firmware: { version: "0.1.0", date: "2026-12-28", commit: "1fca2bf7b8" },
       storage: { size: STORAGE_SIZE, applications, other: OTHER_FILES },
     };
+  }
+
+  get needsRestart(): boolean {
+    return this.#needsRestart;
   }
 
   freeStorage(): Promise<number> {
@@ -128,17 +136,30 @@ export class SimulatedBoard implements Board {
   }
 
   restart(): Promise<void> {
-    return this.#operate(() => this.#wait(DURATION_MILLISECONDS));
+    return this.#operate(async () => {
+      await this.#wait(DURATION_MILLISECONDS);
+      this.#needsRestart = false;
+    });
   }
 
   settings(): Promise<Settings> {
     return Promise.resolve(this.#settings);
   }
 
-  saveSettings(settings: Settings): Promise<void> {
+  changeSettings(changes: Settings): Promise<void> {
     return this.#operate(async () => {
+      checkSettings(changes);
       await this.#wait(DURATION_MILLISECONDS);
-      this.#settings = { ...settings, network: "" };
+      this.#settings = { ...this.#settings, ...changes };
+      this.#needsRestart = true;
+    });
+  }
+
+  setNetwork(name: string, password: string | null): Promise<void> {
+    return this.#operate(async () => {
+      checkNetwork(name, password);
+      await this.#wait(DURATION_MILLISECONDS);
+      this.#needsRestart = true;
     });
   }
 

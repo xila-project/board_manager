@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 
-import type { ApplicationManager, CatalogEntry } from "../board/board.ts";
+import type { Board, CatalogEntry } from "../board/board.ts";
 import {
   availableUpdates,
   searchCatalog,
@@ -13,7 +13,7 @@ import { english as text } from "../locales/english.ts";
 import { installation, recovery, removal, type Open } from "./operations.tsx";
 
 interface ViewProperties {
-  readonly board: ApplicationManager;
+  readonly board: Board;
   readonly state: ApplicationsState;
   readonly open: Open;
 }

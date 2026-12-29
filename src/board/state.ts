@@ -1,9 +1,4 @@
-import type {
-  Application,
-  ApplicationManager,
-  CatalogEntry,
-  Settings,
-} from "./board.ts";
+import type { Application, Board, CatalogEntry } from "./board.ts";
 
 /** What the page knows about the applications of a board after it read them. */
 export interface ApplicationsState {
@@ -20,7 +15,7 @@ export interface AvailableUpdate {
 
 /** Reads the applications of a board, and the catalog at the same time. */
 export async function readApplications(
-  board: ApplicationManager,
+  board: Board,
 ): Promise<ApplicationsState> {
   const [applications, free, catalog] = await Promise.all([
     board.applications(),
@@ -67,10 +62,4 @@ export function searchCatalog(
       !installed.has(entry.name) && words.every((word) => text.includes(word))
     );
   });
-}
-
-/** Counts the settings with another value. */
-export function countChanges(before: Settings, after: Settings): number {
-  const names = Object.keys(before) as (keyof Settings)[];
-  return names.filter((name) => before[name] !== after[name]).length;
 }

@@ -189,7 +189,7 @@ function createFramePort(
   return port as unknown as SerialPort;
 }
 
-test("the published module signs in and updates an application after a consent", async ({
+test("the published module signs in, updates an application and refuses a setting", async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -224,5 +224,18 @@ test("the published module signs in and updates an application after a consent",
   await expect(dialog.getByRole("alert")).toContainText("clock-service");
   await dialog.getByRole("button", { name: "Accept and install" }).click();
   await expect(page.locator(".notice")).toHaveText("Clock 0.6.1 is installed.");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  // The rule comes from the module, before it sends anything.
+  await page.getByLabel("Name of the board").fill("not a name");
+  await page.getByRole("button", { name: "Save the settings" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("The rule is:");
+  await expect(dialog.locator(".detail")).not.toBeEmpty();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByLabel("Name of the network").fill("Garden");
+  await page.getByLabel("Password of the network").fill("short");
+  await page.getByRole("button", { name: "Save the network" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.locator(".detail")).toContainText("8 to 63");
   expect(errors.filter((text) => !text.includes("404"))).toEqual([]);
 });

@@ -378,7 +378,7 @@ export function OperationDialog({
                   {otherWay.action}
                 </button>
               )}
-              {!(state.name === "failure" && state.isFinal) && (
+              {!(state.name === "failure" && state.isFinal && !alternative) && (
                 <button
                   type="submit"
                   class={dangerous ? "button danger" : "button"}

@@ -16,7 +16,7 @@ The `xila` command of [xila-project/tools](https://github.com/xila-project/tools
 - Each operation of the page on a board is also possible with `xila device`. If the page needs a new operation, add it to the library and to the command first.
 - The page owns the screens, the simulated board and the catalogue.
 
-The facts that come from a protocol or from a board also stay behind the interface: the storage that an installation needs (`necessaryStorage`) and the limits of the settings (`checkSettings`). The simulated board has its own values in `src/board/simulated/limits.ts`. The adapter takes them from the library. The library does not give the necessary storage yet, so the page does not show it.
+The facts that come from a protocol or from a board also stay behind the interface: the storage that an installation needs (`necessaryStorage`) and the limits of the settings. The simulated board has its own values in `src/board/simulated/limits.ts`. The adapter takes them from the library. The library does not give the necessary storage yet, so the page does not show it.
 
 ## Impact on the design priorities
 

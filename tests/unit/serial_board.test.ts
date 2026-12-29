@@ -27,6 +27,11 @@ const ALARM: FalsePackage = {
   version: "1.0.0",
 };
 const ignore = () => undefined;
+/** Lets each stream and each promise continue. */
+const settle = async () => {
+  for (let turn = 0; turn < 30; turn += 1)
+    await new Promise((resolve) => setImmediate(resolve));
+};
 const isKind = (kind: string) => (error: unknown) =>
   error instanceof BoardError && error.kind === kind;
 
@@ -54,8 +59,9 @@ async function open(context: TestContext, options: FalseBoardOptions = {}) {
     ...options,
   });
   const ends: (ConnectionError | undefined)[] = [];
+  const port = await (serial as unknown as Serial).requestPort();
   const session = await BoardSession.open(
-    await (serial as unknown as Serial).requestPort(),
+    port,
     await loadConsole(),
     { onChange: ignore, onEnd: (error) => ends.push(error) },
     new AbortController().signal,
@@ -68,7 +74,7 @@ async function open(context: TestContext, options: FalseBoardOptions = {}) {
     assert.ok(found);
     return found;
   };
-  return { board, controls, state, ends, entry, files };
+  return { board, controls, state, ends, entry, files, port, serial, session };
 }
 
 test("the list has the version of the record, also without a record", async (context) => {
@@ -194,4 +200,110 @@ test("a cable that is pulled out during a change makes the result unknown", asyn
       [end],
     );
   }
+});
+
+test("the settings have a name or a rule, and only a change is sent", async (context) => {
+  const { board, controls } = await open(context, {
+    settings: { timeZone: { rule: "CET-1" }, timeServers: ["10.0.0.1"] },
+  });
+  assert.deepEqual(await board.settings(), {
+    timeZone: "CET-1",
+    timeServers: ["10.0.0.1"],
+  });
+  assert.ok(board.timeZones.includes("Europe/Paris"));
+  await board.changeSettings({ timeZone: "Europe/Paris" });
+  assert.deepEqual(controls.operations().at(-1), {
+    request: "change-settings",
+    timeZone: { name: "Europe/Paris", rule: "rule of Europe/Paris" },
+  });
+  assert.equal((await board.settings()).timeZone, "Europe/Paris");
+  await assert.rejects(
+    board.changeSettings({ timeZone: "Unknown" }),
+    isKind("invalid-time-zone"),
+  );
+  await assert.rejects(
+    board.changeSettings({ hostName: "not a name" }),
+    isKind("invalid-host-name"),
+  );
+});
+
+test("only null makes an open network", async (context) => {
+  const { board, controls } = await open(context);
+  await assert.rejects(
+    board.setNetwork("Garden", ""),
+    isKind("invalid-wifi-password"),
+  );
+  await board.setNetwork("Garden", null);
+  const requests = controls.operations();
+  assert.deepEqual(requests.at(-1), {
+    request: "set-wifi",
+    name: "Garden",
+    password: null,
+  });
+  assert.equal(requests.filter((r) => r["request"] === "set-wifi").length, 1);
+});
+
+for (const request of ["change-settings", "set-wifi"])
+  test(`a cable that is lost during ${request} gives an unknown result`, async (context) => {
+    const { board, controls, ends } = await open(context, { stop: request });
+    const change =
+      request === "set-wifi"
+        ? board.setNetwork("Garden", null)
+        : board.changeSettings({ hostName: "garden" });
+    const failure = assert.rejects(change, isKind("setting-unknown"));
+    await settle();
+    controls.unplug();
+    await failure;
+    await settle();
+    assert.deepEqual(
+      ends.map((error) => error?.code),
+      ["setting-unknown"],
+    );
+  });
+
+test("a refusal of the board is not an unknown result", async (context) => {
+  const { board, controls, ends } = await open(context);
+  const refuse = (request: string) =>
+    controls.setFault({ request, code: "failed", message: "read-only" });
+  refuse("change-settings");
+  await assert.rejects(
+    board.changeSettings({ hostName: "garden" }),
+    isKind("failed"),
+  );
+  refuse("set-wifi");
+  await assert.rejects(board.setNetwork("Garden", null), isKind("failed"));
+  assert.deepEqual(ends, []);
+  assert.equal(board.needsRestart, false);
+  controls.setFault();
+  await board.setNetwork("Garden", null);
+  assert.equal(board.needsRestart, true);
+});
+
+test("a restart ends the session, and the page finds the board again", async (context) => {
+  const { board, serial, session, ends } = await open(context, {
+    restartTime: 50,
+  });
+  Object.defineProperty(navigator, "serial", {
+    configurable: true,
+    value: serial,
+  });
+  await board.restart();
+  await settle();
+  assert.deepEqual(
+    ends.map((error) => error?.code),
+    ["restarted"],
+  );
+  const module = await loadConsole();
+  const { signal } = new AbortController();
+  const { restarting } = session;
+  assert.ok(restarting);
+  const openSession = (port: SerialPort) =>
+    BoardSession.open(
+      port,
+      module,
+      { onChange: ignore, onEnd: ignore },
+      signal,
+    );
+  assert.equal(await restarting.hasStopped(openSession, signal), true);
+  await (await restarting.open(openSession, signal)).disconnect();
 });

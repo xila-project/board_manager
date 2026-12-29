@@ -83,6 +83,36 @@ function isNewPassword(password: string): boolean {
   );
 }
 
+/** Refuses the values that the module refuses before it sends anything. */
+function checkOperation(operation: Operation): void {
+  const refuse = (code: ErrorCode, rule: string) => {
+    throw errorOf(
+      code,
+      `${code.replace("invalid-", "").replaceAll("-", " ")}: ${rule}`,
+    );
+  };
+  if (operation.request === "change-settings") {
+    const { timeZone, timeServers, hostName } = operation;
+    if (!timeZone && !timeServers && hostName === undefined)
+      refuse("invalid-argument", "no setting has a value");
+    if (
+      timeServers &&
+      (timeServers.length > 3 ||
+        !timeServers.every((name) => /^[a-z0-9.-]+$/i.test(name)))
+    )
+      refuse("invalid-time-servers", "1 to 3 names or addresses");
+    if (hostName !== undefined && !/^[a-z0-9-]+$/i.test(hostName))
+      refuse("invalid-host-name", "letters, digits and -");
+  }
+  if (operation.request === "set-wifi") {
+    const { name, password } = operation;
+    if (name === "" || lengthOf(name) > 32)
+      refuse("invalid-wifi-name", "1 to 32 bytes");
+    if (password !== null && (password.length < 8 || password.length > 63))
+      refuse("invalid-wifi-password", "8 to 63 characters");
+  }
+}
+
 let isStarted = false;
 
 /** WebAssembly that is not loaded has no functions. */
@@ -211,6 +241,7 @@ class ConsoleSession implements Session {
     const { request } = operation;
     const isRead = request === "applications" || request === "settings";
     if (!isRead) this.#check("privileged");
+    checkOperation(operation);
     this.#start("manage", "manage", {
       operation: describeOperation(operation),
     });
@@ -363,6 +394,9 @@ class ConsoleSession implements Session {
 export async function loadConsole(): Promise<ConsoleModule> {
   isStarted = await Promise.resolve(true);
   return {
+    // Only for a comparison: the module has the real rules.
+    timeZone: (name) =>
+      name === "Unknown" ? undefined : { name, rule: `rule of ${name}` },
     serialSettings() {
       useModule();
       return {

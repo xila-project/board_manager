@@ -1,4 +1,4 @@
-import type { Identity } from "../../src/serial/console_module.ts";
+import type { Identity, Settings } from "../../src/serial/console_module.ts";
 
 /** How an operation fails on a false board. */
 export interface FalseFault {
@@ -43,6 +43,11 @@ export interface FalseBoardOptions {
       readonly archiveDigest: string;
     };
   }[];
+  readonly settings?: Settings;
+  /** The milliseconds of a restart. Without a value, the board does not restart. */
+  readonly restartTime?: number;
+  /** The port stays during a restart, as a USB bridge. If not, it disappears. */
+  readonly keepsPort?: boolean;
   readonly fault?: FalseFault;
   /** The message of the board about services that need a consent. */
   readonly services?: string;
@@ -119,6 +124,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
   const operations: Record<string, unknown>[] = [];
   let applications = [...(options.applications ?? [])];
   let fault = options.fault;
+  let settings: Settings = options.settings ?? {};
   let rate = 0;
   let input: ReadableStreamDefaultController<Uint8Array> | undefined;
   let output: WritableStreamDefaultController | undefined;
@@ -211,6 +217,26 @@ export function createFalseBoard(options: FalseBoardOptions): {
     }
     if (request === "remove-application")
       applications = applications.filter((other) => other.name !== name);
+    if (request === "settings") return result({ request, settings });
+    if (request === "set-wifi") return result({ request });
+    if (request === "change-settings") {
+      const { request: _, ...changes } = operation;
+      settings = { ...settings, ...(changes as Settings) };
+      return result({ request, isChanged: true });
+    }
+    if (request === "restart") {
+      user = undefined;
+      const { restartTime } = options;
+      // The board answers, then stops its programs.
+      if (restartTime !== undefined)
+        setTimeout(() => {
+          startEnd = performance.now() + restartTime;
+          if (options.keepsPort) return;
+          unplug();
+          setTimeout(() => (isPresent = true), restartTime);
+        }, 300);
+      return result({ request });
+    }
     return request === "applications"
       ? result({ request, applications })
       : result({ request, report });
@@ -303,7 +329,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
       cancel: () => void (input = undefined),
     });
 
-  const port = {
+  const port = Object.assign(new EventTarget(), {
     readable: null as ReadableStream<Uint8Array> | null,
     writable: null as WritableStream<Uint8Array> | null,
     getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
@@ -316,7 +342,10 @@ export function createFalseBoard(options: FalseBoardOptions): {
       isOpen = true;
       opened += 1;
       rate = baudRate;
-      startEnd = performance.now() + (options.startTime ?? 0);
+      startEnd = Math.max(
+        startEnd,
+        performance.now() + (options.startTime ?? 0),
+      );
       if (options.console)
         user = {
           name: options.consoleName,
@@ -360,7 +389,7 @@ export function createFalseBoard(options: FalseBoardOptions): {
       signals.push(value);
       return Promise.resolve();
     },
-  };
+  });
 
   const serial = Object.assign(new EventTarget(), {
     requestPort: () =>
@@ -369,19 +398,22 @@ export function createFalseBoard(options: FalseBoardOptions): {
         : Promise.reject(
             new DOMException("No port selected by the user.", "NotFoundError"),
           ),
-    getPorts: () => Promise.resolve([]),
+    getPorts: () => Promise.resolve(isPresent && opened > 0 ? [port] : []),
   });
+
+  const unplug = () => {
+    isPresent = false;
+    port.dispatchEvent(new Event("disconnect"));
+    const [reader, writer] = [input, output];
+    port.readable = port.writable = null;
+    reader?.error(lost());
+    writer?.error(lost());
+  };
 
   return {
     serial,
     controls: {
-      unplug() {
-        isPresent = false;
-        const [reader, writer] = [input, output];
-        port.readable = port.writable = null;
-        reader?.error(lost());
-        writer?.error(lost());
-      },
+      unplug,
       silence: (value = true) => void (isSilent = value),
       restart: () => void (user = undefined),
       replace(other) {

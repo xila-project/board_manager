@@ -11,6 +11,7 @@ import type {
   Status,
   Step,
 } from "./console_module.ts";
+import { Restart } from "./restart.ts";
 
 /** What the page knows about a connected board. */
 export interface BoardSnapshot {
@@ -62,6 +63,13 @@ function isSameBoard(one: Identity, other: Identity): boolean {
 
 /** One connected board: its identity, and the account that uses it. */
 export class BoardSession {
+  /** The rule of a time zone. The module has the table. */
+  readonly timeZone: ConsoleModule["timeZone"];
+  /** The last restart. */
+  restarting: Restart | undefined;
+  /** The board has values that it uses only after its next restart. */
+  needsRestart = false;
+  readonly #port: SerialPort;
   readonly #connection: Connection;
   readonly #listener: BoardSessionListener;
   #snapshot: BoardSnapshot;
@@ -69,10 +77,14 @@ export class BoardSession {
   #last: Promise<unknown> = Promise.resolve();
 
   private constructor(
+    port: SerialPort,
+    timeZone: ConsoleModule["timeZone"],
     connection: Connection,
     listener: BoardSessionListener,
     snapshot: BoardSnapshot,
   ) {
+    this.#port = port;
+    this.timeZone = timeZone;
     this.#connection = connection;
     this.#listener = listener;
     this.#snapshot = snapshot;
@@ -126,7 +138,7 @@ export class BoardSession {
       const identity =
         status.state === "disabled" ? {} : await connection.describe();
       signal.throwIfAborted();
-      session = new BoardSession(connection, listener, {
+      session = new BoardSession(port, module.timeZone, connection, listener, {
         identity,
         status,
         userName: identity.userName ?? "",
@@ -169,6 +181,15 @@ export class BoardSession {
   /** Does one operation after the earlier ones. */
   manage(operation: Operation, onStep?: (step: Step) => void): Promise<Result> {
     return this.#afterOthers(() => this.#connection.manage(operation, onStep));
+  }
+
+  /** The session ends with the error `restarted`, and `restarting` finds the board. */
+  async restart(): Promise<void> {
+    this.restarting = new Restart(
+      this.#port,
+      await navigator.serial.getPorts(),
+    );
+    await this.manage({ request: "restart" });
   }
 
   /** Reads the board again, for example its free storage after a change. */

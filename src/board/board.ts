@@ -57,19 +57,16 @@ export const INSTALLATION_STEPS = [
   "finish",
 ] as const;
 
+/** A setting is missing when the board uses its default. */
 export interface Settings {
-  /** A zone of the time zone database, such as `Europe/Paris`. */
-  readonly timeZone: string;
-  readonly timeServer: string;
   /**
-   * The name of the network to write, or an empty text to keep the present
-   * record. The page never reads this record, because it holds a password.
+   * A zone of the time zone database, such as `Europe/Paris`, or the rule of the
+   * board when it has no name.
    */
-  readonly network: string;
+  readonly timeZone?: string;
+  readonly timeServers?: readonly string[];
+  readonly hostName?: string;
 }
-
-/** A setting that a board cannot use. */
-export type SettingsFault = "time-server" | "network";
 
 /** Receives the step that runs and its completed part, from 0 to 1. */
 export type Progress = (
@@ -93,16 +90,17 @@ export class BoardError extends Error {
 }
 
 /**
- * The applications of one board. The views know only this interface, so they do
- * not know whether the board is simulated. The facts about the protocol and the
- * limits of a board come from the implementation, not from the views (decision
- * record 0006).
+ * One board. It does one operation at a time. The views know only this interface,
+ * so they do not know whether the board is simulated. The facts about the
+ * protocol and the limits of a board come from the implementation, not from the
+ * views (decision record 0006).
  */
-export interface ApplicationManager {
+export interface Board {
   /** The account can change the board. */
   readonly canChange: boolean;
   /** The text below the steps of an operation. */
   readonly note: string;
+  readonly installationNote: string;
   /** Missing when the firmware does not give it. */
   freeStorage(): Promise<number | undefined>;
   /** The installed applications, in the order of their displayed names. */
@@ -125,16 +123,24 @@ export interface ApplicationManager {
   remove(name: string): Promise<void>;
   /** Ends an installation, an update or a removal that stopped. */
   recover(): Promise<void>;
-}
-
-/** One board. It does one operation at a time: a second one fails with `busy`. */
-export interface Board extends ApplicationManager {
-  restart(): Promise<void>;
+  /** The zones that `changeSettings` accepts. */
+  readonly timeZones: readonly string[];
+  /** What occurs with the password of a network. */
+  readonly passwordNote: string;
   settings(): Promise<Settings>;
-  /** Finds the first setting that the board cannot use. */
-  checkSettings(settings: Settings): SettingsFault | undefined;
-  /** Writes the settings, then restarts the board, which reads them at its start. */
-  saveSettings(settings: Settings): Promise<void>;
+  /**
+   * Writes the settings that have a value. The board reads them, and the
+   * network, only at its start.
+   */
+  changeSettings(changes: Settings): Promise<void>;
+  /**
+   * Replaces the Wi-Fi network. `null` is a network without a password. Nothing
+   * reads the present one, because its record holds a password.
+   */
+  setNetwork(name: string, password: string | null): Promise<void>;
+  /** The board has values that it uses only after its next restart. */
+  readonly needsRestart: boolean;
+  restart(): Promise<void>;
 }
 
 /** The free bytes of the storage. */

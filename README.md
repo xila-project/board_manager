@@ -10,7 +10,7 @@ A web application that manages one [Xila](https://www.xila.dev) board through a 
 | Update the firmware and keep the files                    | Yes        | No            |
 | Show the version of the board, and sign in                | Yes        | No            |
 | List, install, update and remove applications             | Yes        | Yes           |
-| Change the settings                                       | No         | Yes           |
+| Change the settings and the Wi-Fi network, and restart    | Yes        | Yes           |
 
 The page talks to a board through the browser module of [xila-project/tools](https://github.com/xila-project/tools) ([decision record 0010](documentation/decisions/0010-connect-a-board-through-the-browser-module.md)). The board needs a firmware with [version 5 of the console protocol](https://github.com/xila-project/core/issues/1671). The page reads the applications from the package registry, and the board checks their signatures ([decision record 0011](documentation/decisions/0011-manage-a-board-with-the-module-and-the-registry.md)).
 
