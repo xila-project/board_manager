@@ -56,7 +56,7 @@ test("an installation with the keyboard shows its steps and changes the board", 
   await expect(dialog.getByText("Send the files to the board")).toBeVisible();
   // A screen reader hears the name of each step.
   await expect(dialog.getByRole("status")).toHaveText(
-    "Install the application",
+    "Check the signatures and install the application",
   );
   await expect(page.locator(".notice")).toHaveText(
     "Weather 0.7.0 is installed.",

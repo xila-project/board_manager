@@ -9,6 +9,7 @@ import {
   restoreView,
   type FirmwareRoute,
   type Route,
+  type View,
 } from "./route.ts";
 import { Demonstration } from "./views/demonstration.tsx";
 import { StartView } from "./views/start.tsx";
@@ -20,7 +21,9 @@ function titleOf(route: Route): string {
     case "firmware":
       return text.title(text.firmware.title);
     case "connection":
-      return text.title(text.connection.title);
+      return text.title(
+        route.view === "board" ? text.connection.title : text.views[route.view],
+      );
     case "demonstration":
       return text.title(text.views[route.view]);
   }
@@ -29,8 +32,7 @@ function titleOf(route: Route): string {
 /** The views that load serial code. Only the complete page gives them. */
 interface SerialViews {
   readonly Firmware?: ComponentType<{ route: FirmwareRoute }>;
-  /** Missing in a build without the browser module of `tools`. */
-  readonly Connection?: ComponentType;
+  readonly Connection?: ComponentType<{ view: View }>;
 }
 
 function Application({
@@ -38,14 +40,12 @@ function Application({
   Firmware,
   Connection,
 }: { mode: Mode } & SerialViews) {
-  const [address, setAddress] = useState(() => readRoute(location.hash, mode));
-  const route: Route =
-    address.page === "connection" && !Connection ? { page: "start" } : address;
+  const [route, setRoute] = useState(() => readRoute(location.hash, mode));
 
   // Before the first paint, so that no change of the address is missed.
   useLayoutEffect(() => {
     const change = () => {
-      if (!restoreView()) setAddress(readRoute(location.hash, mode));
+      if (!restoreView()) setRoute(readRoute(location.hash, mode));
     };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
@@ -53,7 +53,7 @@ function Application({
 
   useEffect(() => {
     document.title = titleOf(route);
-  }, [address]);
+  }, [route]);
 
   return (
     <Page mode={mode} route={route}>
@@ -62,9 +62,9 @@ function Application({
       ) : route.page === "firmware" && Firmware ? (
         <Firmware route={route} />
       ) : route.page === "connection" && Connection ? (
-        <Connection />
+        <Connection view={route.view} />
       ) : (
-        <StartView canConnect={Connection !== undefined} />
+        <StartView />
       )}
     </Page>
   );

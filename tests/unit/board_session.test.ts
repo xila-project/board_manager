@@ -735,6 +735,7 @@ test("the Control+C of an interrupted request arrives before the port closes", a
   await clock.run(3_000);
   const session = await opening;
   const request = assert.rejects(session.signIn(give("alix", "secret one")));
+  await settle();
   const end = session.disconnect();
   await clock.run(2_000);
   await Promise.all([request, end]);

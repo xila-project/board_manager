@@ -62,6 +62,8 @@ const heading = (page: Page, name: string) =>
 test("the start view leads to a board, its version and its sign-in", async ({
   page,
 }) => {
+  // It examines three views in each width and theme.
+  test.slow();
   const errors = collectErrors(page);
   await open(page);
   await page.goto("/#");

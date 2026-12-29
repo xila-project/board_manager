@@ -5,14 +5,20 @@ import type {
   ConsoleSession as Session,
   ErrorCode,
   Identity,
+  Operation,
   Options,
+  Report,
+  Result,
   SessionState,
   Status,
+  Step,
 } from "../../src/serial/console_module.ts";
 
 const PROTOCOL = 5;
 const REPEAT_MILLISECONDS = 3_000;
 const ANSWER_MILLISECONDS = 10_000;
+/** The time without output that a program of the board can have. */
+const PROGRAM_MILLISECONDS = 600_000;
 const CONTROL_C = 3;
 /** The longest user name and password that fit through a serial bridge. */
 const CREDENTIAL_BYTES = 175;
@@ -24,20 +30,46 @@ type RequestName =
   | "authenticate"
   | "create-first-account"
   | "enable"
-  | "end";
+  | "end"
+  | "manage";
 
 interface Answer {
   readonly number: number;
-  readonly kind: "welcome" | "identity" | "done" | "failure";
+  readonly kind:
+    "welcome" | "identity" | "done" | "failure" | "step" | "result";
   readonly protocol?: number;
   readonly state?: SessionState;
   readonly identity?: Identity;
   readonly code?: ErrorCode;
   readonly message?: string;
+  readonly report?: Report;
+  readonly step?: Step;
+  readonly result?: Result;
 }
 
-function errorOf(code: ErrorCode, message = `test double: ${code}`) {
-  return { code, message } satisfies ConsoleError;
+function errorOf(
+  code: ErrorCode,
+  message = `test double: ${code}`,
+  report?: Report,
+): ConsoleError {
+  return Object.assign(new Error(message), { code, ...(report && { report }) });
+}
+
+/** What the false board needs of an operation: it gets no archive. */
+function describeOperation(operation: Operation): object {
+  if (operation.request !== "install") return operation;
+  const { archive, registryFiles, ...others } = operation;
+  const entries = registryFiles.flatMap(([path, content]) =>
+    path.startsWith("packages/") && path.endsWith(".json")
+      ? [JSON.parse(new TextDecoder().decode(content))]
+      : [],
+  );
+  return {
+    ...others,
+    size: archive.length,
+    paths: registryFiles.map(([path]) => path),
+    entry: entries[0],
+  };
 }
 
 const lengthOf = (text: string) => new TextEncoder().encode(text).length;
@@ -77,7 +109,13 @@ class ConsoleSession implements Session {
   readonly #answerTimeout: number;
   /** The message without an answer: a request, or the sign of an open session. */
   #waiting:
-    | { request: RequestName | undefined; text: string; start: number }
+    | {
+        request: RequestName | undefined;
+        text: string;
+        start: number;
+        operation?: Operation["request"];
+        step?: Step["step"];
+      }
     | undefined;
   #nextSend = 0;
   /** A request that waits for the answer to the sign of an open session. */
@@ -106,7 +144,7 @@ class ConsoleSession implements Session {
   advance(now: number): void {
     this.#use(now);
     const waiting = this.#waiting;
-    if (waiting && now - waiting.start >= this.#answerTimeout) {
+    if (waiting && now - waiting.start >= this.#limitOf(waiting)) {
       this.#close(waiting.request === "end" ? undefined : errorOf("no-answer"));
     } else if (now >= this.#nextSend) {
       if (waiting) this.#write(waiting.text);
@@ -117,7 +155,14 @@ class ConsoleSession implements Session {
   nextDeadline(): number | undefined {
     this.#use(this.#now);
     if (!this.#waiting) return this.#state && this.#nextSend;
-    return Math.min(this.#nextSend, this.#waiting.start + this.#answerTimeout);
+    return Math.min(
+      this.#nextSend,
+      this.#waiting.start + this.#limitOf(this.#waiting),
+    );
+  }
+
+  #limitOf({ operation }: { operation?: string }): number {
+    return operation ? PROGRAM_MILLISECONDS : this.#answerTimeout;
   }
 
   lastAnswer(): number | undefined {
@@ -160,6 +205,15 @@ class ConsoleSession implements Session {
 
   enable(): void {
     this.#start("enable", "enable", {}, "disabled");
+  }
+
+  manage(operation: Operation): void {
+    const { request } = operation;
+    const isRead = request === "applications" || request === "settings";
+    if (!isRead) this.#check("privileged");
+    this.#start("manage", "manage", {
+      operation: describeOperation(operation),
+    });
   }
 
   end(): void {
@@ -215,6 +269,12 @@ class ConsoleSession implements Session {
     const text = JSON.stringify({ number: this.#number, kind, ...fields });
     this.#waiting = { request, text, start: this.#now };
     this.#write(text);
+    if ("operation" in fields) {
+      const { request } = fields.operation as Operation;
+      this.#waiting.operation = request;
+      // The false board gets an operation one time.
+      this.#nextSend = Infinity;
+    }
   }
 
   #write(text: string): void {
@@ -226,12 +286,22 @@ class ConsoleSession implements Session {
     const waiting = this.#waiting;
     if (!waiting || number !== this.#number) return;
     const { request } = waiting;
+    if (kind === "step" && answer.step) {
+      waiting.step = answer.step.step;
+      waiting.start = this.#now;
+      this.#events.push({ type: "step", ...answer.step });
+      return;
+    }
     this.#waiting = undefined;
     this.#lastAnswer = this.#now;
     this.#nextSend = this.#now + REPEAT_MILLISECONDS;
     if (kind === "failure") {
-      const { code = "failed", message } = answer;
-      this.#events.push({ type: "failed", error: errorOf(code, message) });
+      const { code = "failed", message, report } = answer;
+      const error = errorOf(code, message, report);
+      this.#events.push({ type: "failed", error });
+    } else if (kind === "result" && answer.result) {
+      this.#events.push({ type: "completed", result: answer.result });
+      if (answer.result.request === "restart") this.#close();
     } else if (kind === "done") {
       this.#close();
     } else if (kind === "identity") {
@@ -253,7 +323,12 @@ class ConsoleSession implements Session {
         fileTransfer: state === "privileged" || state === "unprivileged",
         debugging: false,
       };
-      if (request && request !== "describe" && request !== "end")
+      if (
+        request &&
+        request !== "describe" &&
+        request !== "end" &&
+        request !== "manage"
+      )
         this.#events.push({ type: "completed", result: { request, status } });
       else if (hasChanged) this.#events.push({ type: "status", status });
     }
@@ -263,6 +338,15 @@ class ConsoleSession implements Session {
   }
 
   #close(error?: ConsoleError): void {
+    const { operation, step } = this.#waiting ?? {};
+    if (operation === "restart")
+      this.#events.push({ type: "completed", result: { request: operation } });
+    else if (operation) {
+      // Before the step "install", no program changed the applications.
+      const isKnown = operation === "install" && step !== "install";
+      const code = isKnown ? "no-answer" : "no-result";
+      this.#events.push({ type: "failed", error: errorOf(code) });
+    }
     this.#state = undefined;
     this.#waiting = undefined;
     this.#held = undefined;
@@ -276,16 +360,17 @@ class ConsoleSession implements Session {
   }
 }
 
-const consoleModule: ConsoleModule = {
-  default: () => Promise.resolve().then(() => void (isStarted = true)),
-  serialSettings() {
-    useModule();
-    return { baudRate: 115_200, dataTerminalReady: true, requestToSend: true };
-  },
-  ConsoleSession,
-};
-
 export async function loadConsole(): Promise<ConsoleModule> {
-  await consoleModule.default();
-  return consoleModule;
+  isStarted = await Promise.resolve(true);
+  return {
+    serialSettings() {
+      useModule();
+      return {
+        baudRate: 115_200,
+        dataTerminalReady: true,
+        requestToSend: true,
+      };
+    },
+    ConsoleSession,
+  };
 }

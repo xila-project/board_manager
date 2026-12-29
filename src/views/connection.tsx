@@ -1,12 +1,23 @@
-import type { ComponentChildren, ComponentType } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { loadConsole } from "#console_module";
+import type { ComponentChildren } from "preact";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
+import { BoardError } from "../board/board.ts";
+import { readApplications } from "../board/state.ts";
 import { Facts } from "../components/facts.tsx";
+import { Navigation } from "../components/navigation.tsx";
 import { Title } from "../components/title.tsx";
 import { Unsupported } from "../components/unsupported.tsx";
 import { BOARDS } from "../firmware/boards.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english } from "../locales/english.ts";
+import { CONNECTION_VIEWS, FIRMWARE_ADDRESS, type View } from "../route.ts";
 import {
   BoardSession,
   isSignedIn,
@@ -17,43 +28,48 @@ import {
   connectionErrorOf,
   type ConnectionError,
 } from "../serial/connection.ts";
-import type {
-  ConsoleModule,
-  Identity,
-  Status,
-} from "../serial/console_module.ts";
+import type { Identity, Status } from "../serial/console_module.ts";
+import { SerialBoard } from "../serial/serial_board.ts";
 import { hasWebSerial } from "../serial/support.ts";
+import { ApplicationsView } from "./applications.tsx";
+import { BoardPart } from "./board_part.tsx";
+import { describeError } from "./operations.tsx";
 
 const text = english.connection;
 
 type Texts = Partial<Record<string, string>>;
 
-/** The errors with a text of the board, or for a report of the problem. */
-const CODES_WITH_DETAIL: ReadonlySet<string> = new Set([
-  "failed",
-  "invalid-argument",
-  "not-available",
-  "protocol",
-  "unknown",
+/** The errors that an update of the firmware corrects. */
+const OLD_FIRMWARE: ReadonlySet<string> = new Set([
+  "board-older",
+  "unsupported",
 ]);
 
 /** `texts` has the texts of one request, which are better than the general ones. */
 function Failure({
-  error: { code, message },
+  code,
+  message,
   texts = {},
 }: {
-  error: ConnectionError;
+  code: string;
+  message: string;
   texts?: Texts | undefined;
 }) {
-  const known = texts[code] ?? text.errors[code];
-  const hasDetail = CODES_WITH_DETAIL.has(code) || known === undefined;
+  const error = describeError(code, message, texts);
   return (
     <div class="stack" role="alert">
-      <p class="error">{known ?? text.errors.unknown}</p>
-      {hasDetail && <p class="mono dim detail">{message || code}</p>}
+      <p class="error">{error.message}</p>
+      {error.detail && <p class="mono dim detail">{error.detail}</p>}
+      {OLD_FIRMWARE.has(code) && (
+        <a class="button secondary" href={FIRMWARE_ADDRESS}>
+          {english.operations.firmware.action}
+        </a>
+      )}
     </div>
   );
 }
+
+const failureOf = ({ code, message }: ConnectionError) => ({ code, message });
 
 /** Text of the board: a day that is not a day stays as it is. */
 function readDay(value: string): string {
@@ -183,7 +199,7 @@ function Form({
         {title}
       </h2>
       {introduction}
-      {error && <Failure error={error} texts={errors} />}
+      {error && <Failure {...failureOf(error)} texts={errors} />}
       {children}
       {/* A disabled button loses the focus. */}
       <button type="submit" class="button" aria-disabled={isWorking}>
@@ -335,7 +351,66 @@ function Access({
   }
 }
 
+function Applications({ session }: { session: BoardSession }) {
+  const board = useMemo(() => new SerialBoard(session), [session]);
+  const read = useCallback(() => readApplications(board), [board]);
+  return (
+    <BoardPart
+      title={english.views.applications}
+      read={read}
+      renderError={(error) =>
+        error instanceof BoardError && (
+          <Failure code={error.kind} message={error.message} />
+        )
+      }
+    >
+      {(state, open, readAgain) => (
+        <ApplicationsView
+          state={state}
+          board={board}
+          open={open}
+          onRead={readAgain}
+        />
+      )}
+    </BoardPart>
+  );
+}
+
+/** The user signed in, and the board permits its management. */
+function canRead({ state }: Status): boolean {
+  return state === "privileged" || state === "unprivileged";
+}
+
 function ConnectedBoard({
+  session,
+  snapshot,
+  view,
+}: {
+  session: BoardSession;
+  snapshot: BoardSnapshot;
+  view: View;
+}) {
+  if (!canRead(snapshot.status))
+    return <Identification session={session} snapshot={snapshot} />;
+  return (
+    <>
+      <Navigation current={view} page="connection" views={CONNECTION_VIEWS} />
+      {view === "board" ? (
+        <Identification session={session} snapshot={snapshot} />
+      ) : (
+        <>
+          {snapshot.isAsleep && <p>{text.asleep}</p>}
+          <div hidden={snapshot.isAsleep}>
+            <Applications session={session} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Which board it is, and who uses it. */
+function Identification({
   session,
   snapshot,
 }: {
@@ -414,7 +489,7 @@ function Disconnected({
         </>
       ) : (
         <>
-          {error && <Failure error={error} />}
+          {error && <Failure {...failureOf(error)} />}
           {state.name === "end" && !error && <p>{text.disconnected}</p>}
           <button type="button" class="button" onClick={onConnect}>
             {error ? text.again : text.connect}
@@ -427,7 +502,7 @@ function Disconnected({
 }
 
 /** Connects one board. The connection ends when the user leaves the view. */
-function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
+export function ConnectionView({ view }: { view: View }) {
   const [state, setState] = useState<State>({ name: "start" });
   /** From the click on "Connect" to the end of the connection. */
   const attempt = useRef<AbortController>(undefined);
@@ -463,7 +538,7 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
     try {
       const opened = await BoardSession.open(
         port,
-        await load(),
+        await loadConsole(),
         {
           onChange: (snapshot) =>
             setState((before) =>
@@ -492,7 +567,11 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
         {announcementOf(state)}
       </p>
       {state.name === "connected" ? (
-        <ConnectedBoard session={state.session} snapshot={state.snapshot} />
+        <ConnectedBoard
+          session={state.session}
+          snapshot={state.snapshot}
+          view={view}
+        />
       ) : (
         <Disconnected
           state={state}
@@ -502,11 +581,4 @@ function ConnectionView({ load }: { load: () => Promise<ConsoleModule> }) {
       )}
     </>
   );
-}
-
-/** The view for one browser module. */
-export function connectionView(
-  load: () => Promise<ConsoleModule>,
-): ComponentType {
-  return () => <ConnectionView load={load} />;
 }

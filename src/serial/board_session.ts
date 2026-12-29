@@ -3,7 +3,14 @@ import {
   ConnectionError,
   connectionErrorOf,
 } from "./connection.ts";
-import type { ConsoleModule, Identity, Status } from "./console_module.ts";
+import type {
+  ConsoleModule,
+  Identity,
+  Operation,
+  Result,
+  Status,
+  Step,
+} from "./console_module.ts";
 
 /** What the page knows about a connected board. */
 export interface BoardSnapshot {
@@ -58,6 +65,8 @@ export class BoardSession {
   readonly #connection: Connection;
   readonly #listener: BoardSessionListener;
   #snapshot: BoardSnapshot;
+  /** The end of the last request of `#afterOthers`. */
+  #last: Promise<unknown> = Promise.resolve();
 
   private constructor(
     connection: Connection,
@@ -151,8 +160,25 @@ export class BoardSession {
 
   /** Permits the management of the board. The board keeps this setting. */
   async enable(): Promise<void> {
-    this.#change({ status: await this.#connection.enable() });
+    await this.#afterOthers(async () =>
+      this.#change({ status: await this.#connection.enable() }),
+    );
     await this.#describe();
+  }
+
+  /** Does one operation after the earlier ones. */
+  manage(operation: Operation, onStep?: (step: Step) => void): Promise<Result> {
+    return this.#afterOthers(() => this.#connection.manage(operation, onStep));
+  }
+
+  /** Reads the board again, for example its free storage after a change. */
+  describe(): Promise<Identity> {
+    return this.#afterOthers(async () => {
+      const identity = await this.#connection.describe();
+      const userName = this.#snapshot.userName || (identity.userName ?? "");
+      this.#change({ identity, userName });
+      return identity;
+    });
   }
 
   /** Reads the time at once. Call it when the page becomes visible. */
@@ -168,13 +194,15 @@ export class BoardSession {
     read: () => Credentials,
     method: "authenticate" | "createFirstAccount",
   ): Promise<void> {
-    const shown = this.#snapshot.identity;
-    const identity = await this.#connection.describe();
-    this.#change({ identity });
-    if (!isSameBoard(shown, identity))
-      throw new ConnectionError("board-changed");
-    const { userName, request } = this.#send(read, method);
-    this.#change({ status: await request, userName, hasEnded: false });
+    await this.#afterOthers(async () => {
+      const shown = this.#snapshot.identity;
+      const identity = await this.#connection.describe();
+      this.#change({ identity });
+      if (!isSameBoard(shown, identity))
+        throw new ConnectionError("board-changed");
+      const { userName, request } = this.#send(read, method);
+      this.#change({ status: await request, userName, hasEnded: false });
+    });
     // The board gives the storage only to a signed-in user.
     await this.#describe();
   }
@@ -188,15 +216,19 @@ export class BoardSession {
     return { userName, request: this.#connection[method](userName, password) };
   }
 
+  /** The module refuses a second request, but the page can have two at one time. */
+  #afterOthers<Value>(request: () => Promise<Value>): Promise<Value> {
+    const answer = this.#last.then(request);
+    this.#last = answer.catch(() => undefined);
+    return answer;
+  }
+
   /**
    * A failure is an answer of the board too: it refuses this request while its
    * management is off. The end of the connection has its own event.
    */
   async #describe(): Promise<void> {
-    const identity = await this.#connection.describe().catch(() => undefined);
-    if (identity === undefined) return;
-    const userName = this.#snapshot.userName || (identity.userName ?? "");
-    this.#change({ identity, userName });
+    await this.describe().catch(() => undefined);
   }
 
   #change(change: Partial<BoardSnapshot>): void {

@@ -1,10 +1,16 @@
 import { useState } from "preact/hooks";
 
-import type { Settings, SettingsFault } from "../board/board.ts";
+import type { Board, Settings, SettingsFault } from "../board/board.ts";
 import { countChanges } from "../board/state.ts";
 import { Title } from "../components/title.tsx";
 import { english as text } from "../locales/english.ts";
-import { settingsChange, type ViewProperties } from "./operations.tsx";
+import { settingsChange, type Open } from "./operations.tsx";
+
+interface ViewProperties {
+  readonly board: Board;
+  readonly state: Settings;
+  readonly open: Open;
+}
 
 const TIME_ZONES = [
   "America/New_York",
@@ -55,7 +61,7 @@ export function SettingsView({ state, board, open }: ViewProperties) {
   // The key of the form gives it the new values after an operation.
   return (
     <SettingsForm
-      key={JSON.stringify(state.settings)}
+      key={JSON.stringify(state)}
       state={state}
       board={board}
       open={open}
@@ -64,9 +70,9 @@ export function SettingsView({ state, board, open }: ViewProperties) {
 }
 
 function SettingsForm({ state, board, open }: ViewProperties) {
-  const [settings, setSettings] = useState<Settings>(state.settings);
+  const [settings, setSettings] = useState<Settings>(state);
   const [fault, setFault] = useState<SettingsFault>();
-  const count = countChanges(state.settings, settings);
+  const count = countChanges(state, settings);
   const change = (values: Partial<Settings>) => {
     setSettings({ ...settings, ...values });
     setFault(undefined);

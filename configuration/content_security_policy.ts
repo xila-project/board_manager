@@ -1,5 +1,7 @@
 import type { Plugin } from "vite";
 
+import { ARCHIVES, REGISTRY } from "../src/registry/addresses.ts";
+
 /**
  * The policy of the page (decision record 0003). GitHub Pages cannot send
  * headers, so the policy is a `<meta>` element. A `<meta>` policy cannot hold
@@ -11,7 +13,8 @@ export const CONTENT_SECURITY_POLICY = [
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
-  "connect-src 'self'",
+  // Data for a board, which checks its signatures (decision record 0011).
+  `connect-src 'self' ${REGISTRY} ${ARCHIVES}`,
   "base-uri 'none'",
   "form-action 'none'",
   "require-trusted-types-for 'script'",

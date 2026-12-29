@@ -1,5 +1,14 @@
 import type { Identity } from "../../src/serial/console_module.ts";
 
+/** How an operation fails on a false board. */
+export interface FalseFault {
+  /** The operation, for example `install`. */
+  readonly request: string;
+  readonly code: string;
+  readonly message?: string;
+  readonly report?: { readonly text: string; readonly isComplete: boolean };
+}
+
 /** What a false board holds, and how it behaves. */
 export interface FalseBoardOptions {
   readonly identity?: Identity;
@@ -26,6 +35,21 @@ export interface FalseBoardOptions {
   readonly busy?: boolean;
   /** The board refuses each request that changes something with this error. */
   readonly refusal?: { readonly code: string; readonly message: string };
+  readonly applications?: readonly {
+    readonly name: string;
+    readonly origin?: {
+      readonly version: string;
+      readonly repository?: string;
+      readonly archiveDigest: string;
+    };
+  }[];
+  readonly fault?: FalseFault;
+  /** The message of the board about services that need a consent. */
+  readonly services?: string;
+  /** The milliseconds of each step of an installation. */
+  readonly stepTime?: number;
+  /** The board gives no answer after this step or in this operation. */
+  readonly stop?: string;
 }
 
 /** What a test does with the board and reads from it. */
@@ -43,6 +67,10 @@ export interface FalseBoardControls {
   setAccounts(accounts: NonNullable<FalseBoardOptions["accounts"]>): void;
   /** An administrator signs in on the console of the board. */
   signInOnConsole(name: string): void;
+  /** Changes the next operations. */
+  setFault(fault?: FalseFault): void;
+  /** Each operation that arrived. */
+  operations(): Record<string, unknown>[];
   /** How many times Control+C arrived. */
   interrupts(): number;
   /** Each request that arrived, without the time signs of the session. */
@@ -88,6 +116,9 @@ export function createFalseBoard(options: FalseBoardOptions): {
   let interrupts = 0;
   const signals: unknown[] = [];
   const requests: string[] = [];
+  const operations: Record<string, unknown>[] = [];
+  let applications = [...(options.applications ?? [])];
+  let fault = options.fault;
   let rate = 0;
   let input: ReadableStreamDefaultController<Uint8Array> | undefined;
   let output: WritableStreamDefaultController | undefined;
@@ -107,6 +138,83 @@ export function createFalseBoard(options: FalseBoardOptions): {
     protocol: options.protocol ?? 5,
     state: stateOf(),
   });
+
+  type Installed = NonNullable<FalseBoardOptions["applications"]>[number];
+  interface FalseOperation {
+    readonly request: string;
+    readonly name?: string;
+    readonly size?: number;
+    readonly allowServices?: boolean;
+    readonly entry?: {
+      readonly name: string;
+      readonly version: string;
+      readonly archive: { readonly sha256: string };
+    };
+  }
+  const report = { text: "", isComplete: true };
+  const result = (value: object) => ({ kind: "result", result: value });
+
+  const manage = async (operation: FalseOperation): Promise<object> => {
+    const { request, name, size = 0, entry } = operation;
+    operations.push({ ...operation });
+    // An installation has steps, and one of them has its name.
+    if (options.stop === request && request !== "install")
+      return new Promise(() => undefined);
+    const byName = (left: Installed, right: Installed) =>
+      left.name < right.name ? -1 : 1;
+    const needsConsent =
+      options.services !== undefined && !operation.allowServices;
+    if (request === "install") {
+      const steps = [
+        { step: "prepare" },
+        ...[0, 0.5, 1].map((part) => ({
+          step: "send",
+          sent: Math.round(size * part),
+          total: size,
+        })),
+        { step: "install" },
+        { step: "finish" },
+      ];
+      for (const step of steps) {
+        if (
+          step.step === "finish" &&
+          (needsConsent || fault?.request === request)
+        )
+          break;
+        write({ kind: "step", step });
+        if (options.stop === step.step) return new Promise(() => undefined);
+        await new Promise((resolve) =>
+          setTimeout(resolve, options.stepTime ?? 0),
+        );
+      }
+    }
+    if (fault?.request === request) return { kind: "failure", ...fault };
+    if (request === "install" && entry) {
+      if (needsConsent)
+        return {
+          kind: "failure",
+          code: "consent-needed",
+          report: { text: options.services ?? "", isComplete: true },
+        };
+      const { version, archive } = entry;
+      const origin = {
+        version,
+        repository: "xila",
+        archiveDigest: archive.sha256,
+      };
+      const application = { name: entry.name, origin };
+      applications = [
+        ...applications.filter((other) => other.name !== entry.name),
+        application,
+      ].sort(byName);
+      return result({ request, installed: { application, report } });
+    }
+    if (request === "remove-application")
+      applications = applications.filter((other) => other.name !== name);
+    return request === "applications"
+      ? result({ request, applications })
+      : result({ request, report });
+  };
 
   const handle = (request: {
     kind: string;
@@ -171,11 +279,23 @@ export function createFalseBoard(options: FalseBoardOptions): {
     lastRequest = now;
     if (request.kind === options.ignored) return;
     lastNumber = number;
+    if (request.kind === "manage") {
+      lastAnswer = "";
+      void manage(request.operation).then((answer) => {
+        lastRequest = performance.now();
+        write(answer);
+      });
+      return;
+    }
     lastAnswer = JSON.stringify({ number, ...handle(request) });
     send();
   };
   const send = () =>
     input?.enqueue(new TextEncoder().encode(`${lastAnswer}\n`));
+  const write = (answer: object) => {
+    lastAnswer = JSON.stringify({ number: lastNumber, ...answer });
+    send();
+  };
 
   const createInput = () =>
     new ReadableStream<Uint8Array>({
@@ -281,6 +401,8 @@ export function createFalseBoard(options: FalseBoardOptions): {
         user = { name, administrator: true };
         lastRequest = performance.now();
       },
+      setFault: (next) => void (fault = next),
+      operations: () => operations,
       interrupts: () => interrupts,
       requests: () => requests,
       state: () => ({ open: isOpen, opened, asked, signals, rate }),

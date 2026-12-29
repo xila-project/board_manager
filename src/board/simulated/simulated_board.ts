@@ -2,9 +2,6 @@ import {
   BoardError,
   freeStorage,
   INSTALLATION_STEPS,
-  REMOVAL_STEPS,
-  RESTART_STEPS,
-  SETTINGS_STEPS,
   type Application,
   type Board,
   type BoardDescription,
@@ -12,6 +9,7 @@ import {
   type Progress,
   type Settings,
 } from "../board.ts";
+import { english } from "../../locales/english.ts";
 import { findFault, necessaryStorage } from "./limits.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
 
@@ -25,6 +23,7 @@ const wait: Wait = (milliseconds) =>
 // than a board, and the page says so.
 const PARTS = 5;
 const PART_MILLISECONDS = 110;
+const DURATION_MILLISECONDS = PARTS * PART_MILLISECONDS;
 
 // The storage of the WT32-SC01 Plus (its layout.toml in xila-project/platforms).
 const STORAGE_SIZE = 4_063_232;
@@ -46,7 +45,7 @@ const current = (name: string): CatalogEntry => {
  */
 export class SimulatedBoard implements Board {
   readonly #wait: Wait;
-  readonly #installed = new Map<string, Application>(
+  readonly #installed = new Map<string, CatalogEntry>(
     [
       previousVersion("dev.xila.calculator"),
       current("dev.xila.clock"),
@@ -57,6 +56,8 @@ export class SimulatedBoard implements Board {
       current("dev.xila.tile-merge"),
     ].map((entry) => [entry.name, entry]),
   );
+  readonly canChange = true;
+  readonly note = english.demonstration.faster;
   readonly necessaryStorage = necessaryStorage;
   readonly checkSettings = findFault;
   #settings: Settings = {
@@ -70,17 +71,25 @@ export class SimulatedBoard implements Board {
     this.#wait = waitFor;
   }
 
-  describe(): Promise<BoardDescription> {
+  get description(): BoardDescription {
     let applications = 0;
     for (const { size } of this.#installed.values()) applications += size;
-    return Promise.resolve({
+    return {
       identifier: "wt32-sc01-plus",
       name: "WT32-SC01 Plus",
       chip: "ESP32-S3",
       connection: "native",
       firmware: { version: "0.1.0", date: "2026-12-28", commit: "1fca2bf7b8" },
       storage: { size: STORAGE_SIZE, applications, other: OTHER_FILES },
-    });
+    };
+  }
+
+  freeStorage(): Promise<number> {
+    return Promise.resolve(freeStorage(this.description));
+  }
+
+  catalog(): Promise<readonly CatalogEntry[]> {
+    return Promise.resolve(SIMULATED_CATALOG);
   }
 
   applications(): Promise<readonly Application[]> {
@@ -91,66 +100,55 @@ export class SimulatedBoard implements Board {
     );
   }
 
-  install(
-    entry: CatalogEntry,
-    progress: Progress<(typeof INSTALLATION_STEPS)[number]>,
-  ): Promise<void> {
+  install(entry: CatalogEntry, progress: Progress): Promise<undefined> {
     return this.#operate(async () => {
-      if (this.necessaryStorage(entry) > freeStorage(await this.describe()))
+      if (this.necessaryStorage(entry) > freeStorage(this.description))
         throw new BoardError("storage-full");
-      await this.#simulate(INSTALLATION_STEPS, progress);
+      for (const step of INSTALLATION_STEPS)
+        for (let part = 0; part < PARTS; part += 1) {
+          progress(step, part / PARTS);
+          await this.#wait(PART_MILLISECONDS);
+        }
       this.#installed.set(entry.name, entry);
+      return undefined;
     });
   }
 
-  remove(
-    name: string,
-    progress: Progress<(typeof REMOVAL_STEPS)[number]>,
-  ): Promise<void> {
+  remove(name: string): Promise<void> {
     return this.#operate(async () => {
       if (!this.#installed.has(name))
         throw new BoardError("unknown-application");
-      await this.#simulate(REMOVAL_STEPS, progress);
+      await this.#wait(DURATION_MILLISECONDS);
       this.#installed.delete(name);
     });
   }
 
-  restart(progress: Progress<(typeof RESTART_STEPS)[number]>): Promise<void> {
-    return this.#operate(() => this.#simulate(RESTART_STEPS, progress));
+  recover(): Promise<void> {
+    return this.#operate(() => this.#wait(DURATION_MILLISECONDS));
+  }
+
+  restart(): Promise<void> {
+    return this.#operate(() => this.#wait(DURATION_MILLISECONDS));
   }
 
   settings(): Promise<Settings> {
     return Promise.resolve(this.#settings);
   }
 
-  saveSettings(
-    settings: Settings,
-    progress: Progress<(typeof SETTINGS_STEPS)[number]>,
-  ): Promise<void> {
+  saveSettings(settings: Settings): Promise<void> {
     return this.#operate(async () => {
-      await this.#simulate(SETTINGS_STEPS, progress);
+      await this.#wait(DURATION_MILLISECONDS);
       this.#settings = { ...settings, network: "" };
     });
   }
 
-  async #operate(operation: () => Promise<void>): Promise<void> {
+  async #operate<Value>(operation: () => Promise<Value>): Promise<Value> {
     if (this.#busy) throw new BoardError("busy");
     this.#busy = true;
     try {
-      await operation();
+      return await operation();
     } finally {
       this.#busy = false;
     }
-  }
-
-  async #simulate<Step extends string>(
-    steps: readonly Step[],
-    progress: Progress<Step>,
-  ): Promise<void> {
-    for (const step of steps)
-      for (let part = 0; part < PARTS; part += 1) {
-        progress(step, part / PARTS);
-        await this.#wait(PART_MILLISECONDS);
-      }
   }
 }

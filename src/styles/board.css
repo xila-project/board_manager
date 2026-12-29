@@ -21,12 +21,11 @@
   font-size: var(--xila-text-label);
   line-height: 1.55rem;
   text-align: end;
-  overflow-wrap: anywhere;
 }
 
-/* A text of the board can have a long word. */
+/* A text of the board has its own lines, and a line can be long. */
 .detail {
-  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* The edge of the housing around the drawn screen. */

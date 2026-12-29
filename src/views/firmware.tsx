@@ -42,11 +42,11 @@ const BUILD = readTag(RELEASE.tag);
 const REPOSITORY = `https://github.com/${RELEASE.repository}`;
 
 /**
- * Compares the storage of a board with the release. Missing without the browser
- * module, and for a release that does not name its storage format.
+ * Compares the storage of a board with the release. Missing for a release that
+ * does not name its storage format.
  */
 function storageCheckOf({ identifier }: SupportedBoard) {
-  if (!loadConsole || RELEASE.storageFormat === undefined) return undefined;
+  if (RELEASE.storageFormat === undefined) return undefined;
   return createStorageCheck(
     loadConsole,
     RELEASE.storageFormat,
@@ -70,9 +70,6 @@ function wordsOf(
   const { purpose, written, next } = update.moved;
   return { purpose: purpose(day), written: written(day), next };
 }
-
-/** Asks before the page closes: an interrupted write leaves a board that does not start. */
-const keepOpen = (event: Event) => event.preventDefault();
 
 function errorOf(
   error: unknown,
@@ -213,7 +210,6 @@ function writing(
       log(`${words.name}, ${board.name}, ${RELEASE.tag}`);
       // The result of an earlier operation is not true any more.
       onChange(undefined);
-      addEventListener("beforeunload", keepOpen);
       try {
         let result = await installer.install(report, { allPorts, log });
         if (result.name === "unknown-storage") {
@@ -236,8 +232,6 @@ function writing(
       } catch (error) {
         log(error instanceof Error ? error.message : String(error));
         throw errorOf(error, board, variant, allPorts, onInstall);
-      } finally {
-        removeEventListener("beforeunload", keepOpen);
       }
     },
   };

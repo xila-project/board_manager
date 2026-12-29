@@ -24,12 +24,16 @@ body {
   list-style: none;
 }
 
+/* A name or a text of a board can have a long word. */
+:is(h1, h2, h3, p, dd, pre, .button) {
+  overflow-wrap: anywhere;
+}
+
 h1 {
   font-size: clamp(1.875rem, 2.4vw + 1.1rem, 2.75rem);
   line-height: 1.1;
   font-weight: 600;
   letter-spacing: -0.038em;
-  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
