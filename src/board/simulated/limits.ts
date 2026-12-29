@@ -1,10 +1,10 @@
-import type { Application, Settings, SettingsFault } from "../board.ts";
+import type { CatalogEntry, Settings, SettingsFault } from "../board.ts";
 
 /**
  * The free storage that an installation needs. The archive and the installed
  * application are on the board at the same time.
  */
-export function necessaryStorage({ size }: Application): number {
+export function necessaryStorage({ size }: CatalogEntry): number {
   return size * 2;
 }
 

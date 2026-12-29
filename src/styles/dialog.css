@@ -98,7 +98,6 @@ progress::-moz-progress-bar {
   overflow: auto;
   padding: 0.75rem;
   background: var(--muted);
-  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 

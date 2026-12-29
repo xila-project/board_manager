@@ -1,74 +1,42 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useMemo } from "preact/hooks";
 
-import { readBoard, type BoardState } from "../board/state.ts";
 import { SimulatedBoard } from "../board/simulated/simulated_board.ts";
-import {
-  OperationDialog,
-  type Operation,
-} from "../components/operation_dialog.tsx";
+import { readApplications } from "../board/state.ts";
+import { english as text } from "../locales/english.ts";
 import type { View } from "../route.ts";
 import { ApplicationsView } from "./applications.tsx";
 import { BoardView } from "./board.tsx";
-import type { ViewProperties } from "./operations.tsx";
+import { BoardPart } from "./board_part.tsx";
 import { SettingsView } from "./settings.tsx";
-
-const NOTICE_MILLISECONDS = 5000;
-const CONTENT: Record<
-  View,
-  (properties: ViewProperties) => preact.JSX.Element
-> = {
-  board: BoardView,
-  applications: ApplicationsView,
-  settings: SettingsView,
-};
 
 /** The views of the simulated board. A new visit starts a new board. */
 export function Demonstration({ view }: { view: View }) {
   const board = useMemo(() => new SimulatedBoard(), []);
-  const [state, setState] = useState<BoardState>();
-  const [operation, setOperation] = useState<Operation>();
-  const [notice, setNotice] = useState("");
-
-  const read = useCallback(
-    async () => setState(await readBoard(board)),
-    [board],
-  );
-  useEffect(() => void read(), [read]);
-
-  useEffect(() => {
-    if (notice === "") return undefined;
-    const timer = setTimeout(() => setNotice(""), NOTICE_MILLISECONDS);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  // The new state of the board possibly removes the button that opened the dialog.
-  useEffect(() => {
-    if (
-      operation === undefined &&
-      notice !== "" &&
-      document.activeElement === document.body
-    )
-      document.querySelector("h1")?.focus({ preventScroll: true });
-  }, [operation, notice, state]);
-
-  if (state === undefined) return null;
-  const Content = CONTENT[view];
+  const read = useCallback(() => readApplications(board), [board]);
+  const readSettings = useCallback(() => board.settings(), [board]);
+  const title = text.views[view];
+  if (view === "settings")
+    return (
+      <BoardPart key={view} title={title} read={readSettings}>
+        {(state, open) => (
+          <SettingsView state={state} board={board} open={open} />
+        )}
+      </BoardPart>
+    );
   return (
-    <>
-      <Content board={board} state={state} open={setOperation} />
-      {operation && (
-        <OperationDialog
-          operation={operation}
-          onDone={() => {
-            setNotice(operation.done);
-            void read();
-          }}
-          onClose={() => setOperation(undefined)}
-        />
-      )}
-      <div class="notice" role="status">
-        {notice && <p>{notice}</p>}
-      </div>
-    </>
+    <BoardPart key={view} title={title} read={read}>
+      {(state, open, readAgain) =>
+        view === "board" ? (
+          <BoardView state={state} board={board} open={open} />
+        ) : (
+          <ApplicationsView
+            state={state}
+            board={board}
+            open={open}
+            onRead={readAgain}
+          />
+        )
+      }
+    </BoardPart>
   );
 }

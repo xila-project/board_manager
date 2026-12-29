@@ -55,6 +55,7 @@ export const english = {
   cancel: "Cancel",
   close: "Close",
   again: "Try again",
+  reading: "Reading the board...",
   log: "Log",
   confirmation: (value: string) => `Type ${value} to continue`,
   views: { board: "Board", applications: "Applications", settings: "Settings" },
@@ -62,8 +63,7 @@ export const english = {
   demonstration: {
     name: "Demonstration",
     title: "Demonstration. No board is connected.",
-    limits:
-      "This page does not manage applications or settings on a real board yet.",
+    limits: "This page does not change the settings of a real board yet.",
     leave: "Leave the demonstration",
     faster: "The demonstration is faster than a board.",
   },
@@ -76,9 +76,7 @@ export const english = {
     explore: "Explore the demonstration",
     screen: "Simulated screen",
     limits:
-      "On a real board, this page installs and updates the firmware. The demonstration also shows applications and settings.",
-    limitsWithSession:
-      "On a real board, this page installs and updates the firmware, shows its version and signs you in. The demonstration also shows applications and settings.",
+      "On a real board, this page installs and updates the firmware and the applications. The demonstration also shows settings.",
   },
   firmware: {
     title: "Install or update Xila",
@@ -308,7 +306,7 @@ export const english = {
     notCompared:
       "The page did not compare the content of the board with the files, because the board does not permit it.",
     limits:
-      "This page cannot manage the applications and the settings of the board yet.",
+      "To add, update or remove applications, connect the board from the start of this page.",
     unwritten: "Nothing is changed on the board.",
     errors: {
       "no-port-chosen": "No port is selected.",
@@ -342,7 +340,7 @@ export const english = {
   connection: {
     title: "Your board",
     introduction:
-      "Use a USB cable to connect a board that has Xila. This page shows the version of its firmware and signs you in.",
+      "Use a USB cable to connect a board that has Xila. This page signs you in, then shows the applications of the board.",
     connect: "Connect",
     again: "Connect again",
     port: "The browser asks which port this page can use.",
@@ -396,38 +394,8 @@ export const english = {
       administrator: "Signed in as an administrator",
       privileged: "This account is an administrator.",
       unprivileged: "This account cannot change the board.",
-      limits:
-        "This page cannot manage the applications and the settings of the board yet.",
+      limits: "This page cannot change the settings of the board yet.",
     },
-    errors: {
-      "port-not-open": PORT_NOT_OPEN,
-      disconnected:
-        "The connection to the board stopped. Connect the cable, then connect again.",
-      busy: "The board does another operation. Wait until it is complete.",
-      "credentials-too-long":
-        "The user name and the password are too long for the cable. Use the screen or the serial console of the board.",
-      "invalid-argument": "The board cannot do this request. The reason is:",
-      "board-changed":
-        "Another board, or another firmware, is on this port now. The page did not send the password. Check the name and the firmware of the board, then try again.",
-      "authentication-failed":
-        "The board refused the sign-in. Check the user name and the password. After some attempts, the board refuses each one for some time: wait, then try again.",
-      "permission-denied":
-        "This account cannot do this. Sign in as an administrator.",
-      unsupported:
-        "The firmware of the board does not have this function. Update the firmware.",
-      failed: "The board refused this. It gives this reason:",
-      "no-answer":
-        "The board does not answer. Check the cable and the port. A board without Xila, or with an older build of Xila, does not answer.",
-      "board-older":
-        "The firmware of the board is too old for this page. Update the firmware.",
-      "module-older":
-        "The firmware of the board is newer than this page. Load this page again.",
-      "not-available":
-        "A person is signed in on the console of the board, but the session does not start. The last line of the console is:",
-      protocol:
-        "The board sent an answer that this page cannot read. Connect again. If this occurs again, report the problem.",
-      unknown: "The operation stopped. Load this page again and try again.",
-    } as Partial<Record<string, string>> & { readonly unknown: string },
   },
   board: {
     screen: (names: string) => `Screen of the simulated board: ${names}`,
@@ -450,13 +418,17 @@ export const english = {
   },
   connections: { bridge: "USB bridge", native: "USB of the board" },
   applications: {
-    summary: (count: number, free: string) =>
-      `${count === 0 ? "No application" : count} installed, ${free} of storage free.`,
+    summary: (count: number, free: string | undefined) =>
+      `${count === 0 ? "No application" : count} installed${free ? `, ${free} of storage free` : ""}.`,
+    unprivileged:
+      "This account cannot change the applications. Sign in as an administrator.",
+    unknownVersion: "Unknown version",
     available: (version: string) => `${version} available`,
     change: (from: string, to: string) => `${from} to ${to}`,
     needs: (size: string) => `needs ${size} of free storage`,
     add: "Add an application",
     search: "Search",
+    noOther: "The registry has no other application.",
     results: (count: number) => {
       if (count === 0) return "No other application has these words.";
       return count === 1 ? "1 application" : `${count} applications`;
@@ -472,12 +444,15 @@ export const english = {
     name: (name: string) => `Install ${name}`,
     question: (name: string) => `Install ${name}?`,
     done: (name: string, version: string) => `${name} ${version} is installed.`,
+    consent: (name: string) =>
+      `${name} starts by itself each time the board starts, also when nobody is signed in. The board describes below what it can do. If you accept, newer versions from the same publisher do not ask again. You do not need the option --allow-services: the button does this.`,
+    accept: "Accept and install",
     steps: {
       download: "Download the signed files",
-      clock: "Set the clock of the board",
-      transfer: "Send the files to the board",
-      verification: "Check the signatures on the board",
-      installation: "Install the application",
+      prepare: "Set the clock of the board",
+      send: "Send the files to the board",
+      install: "Check the signatures and install the application",
+      finish: "Compare the installed version",
     },
   },
   update: {
@@ -491,12 +466,34 @@ export const english = {
     action: "Remove",
     name: (name: string) => `Remove ${name}`,
     question: (name: string) => `Remove ${name}?`,
-    content: (name: string, size: string) =>
-      `This erases the application and makes ${size} of storage free. The data that you saved with ${name} stays on the board.`,
+    content: (name: string, size: string | undefined) =>
+      `This erases the application${size ? ` and makes ${size} of storage free` : ""}. The data that you saved with ${name} stays on the board.`,
+    alternative: "Remove it, then install it again. Your data stays.",
     done: (name: string) => `${name} is removed.`,
-    steps: {
-      removal: "Remove the files",
-      records: "Read the list of applications",
+    steps: { removal: "Remove the application" },
+  },
+  recovery: {
+    title: "Interrupted change",
+    purpose:
+      "If an installation, an update or a removal was interrupted, use Recover. It finishes the change or cancels it.",
+    action: "Recover",
+    question: "End the interrupted change?",
+    content:
+      "The board completes the change, or goes back to the state before it. Without an interrupted change, nothing is different after this. The data of the users stays on the board.",
+    alternative: {
+      message: "Recover ends the interrupted change.",
+      action: "Recover",
+    },
+    done: "Done. The board has no interrupted change.",
+    steps: { recovery: "End the interrupted change" },
+  },
+  operations: {
+    note: "Do not disconnect the cable, and keep this page open. This can take some minutes, and the board does not show how much is complete.",
+    incomplete: "A part of this text is missing.",
+    firmware: {
+      message:
+        "A later firmware possibly has this function. Your data stays on the board during an update.",
+      action: "Update the firmware",
     },
   },
   restart: {
@@ -505,7 +502,7 @@ export const english = {
     content:
       "The programs that run on the board stop. All files stay on the board.",
     done: "The board started again.",
-    steps: { end: "Stop the programs", start: "Start the board" },
+    steps: { restart: "Restart the board" },
   },
   settings: {
     time: "Time",
@@ -518,18 +515,83 @@ export const english = {
       `${count} ${count === 1 ? "change" : "changes"}. The board restarts one time.`,
     question: "Save the settings and restart?",
     action: "Save and restart",
-    write: "Write the settings",
+    steps: { write: "Write the settings and restart the board" },
     done: "The board started again with the new settings.",
     faults: {
       "time-server": "Type the name of a server, such as pool.ntp.org.",
       network: "The name of a network has at most 32 bytes.",
     },
   },
+  /** The errors of a connected board, by the code of the browser module. */
   errors: {
     busy: "The board does another operation. Wait until it is complete.",
     "storage-full":
       "The board does not have sufficient free storage. Remove an application, then try again.",
     "unknown-application": "This application is not on the board any more.",
-    unknown: "The operation stopped. Close this window, then try again.",
-  },
+    unknown: "The operation stopped. Load this page again and try again.",
+    "port-not-open": PORT_NOT_OPEN,
+    disconnected:
+      "The connection to the board stopped. Connect the cable, then connect again.",
+    "credentials-too-long":
+      "The user name and the password are too long for the cable. Use the screen or the serial console of the board.",
+    "invalid-argument": "The board cannot do this request. The reason is:",
+    "board-changed":
+      "Another board, or another firmware, is on this port now. The page did not send the password. Check the name and the firmware of the board, then try again.",
+    "authentication-failed":
+      "The board refused the sign-in. Check the user name and the password. After some attempts, the board refuses each one for some time: wait, then try again.",
+    "permission-denied":
+      "This account cannot do this. Sign in as an administrator.",
+    unsupported:
+      "The firmware of the board does not have this function. Update the firmware.",
+    failed: "The board refused this. It gives this reason:",
+    "no-answer":
+      "The board does not answer. Check the cable and the port. A board without Xila, or with an older build of Xila, does not answer.",
+    "board-older":
+      "The firmware of the board is too old for this page. Update the firmware.",
+    "module-older":
+      "The firmware of the board is newer than this page. Load this page again.",
+    "not-available":
+      "A person is signed in on the console of the board, but the session does not start. The last line of the console is:",
+    protocol:
+      "The board sent an answer that this page cannot read. Connect again. If this occurs again, report the problem.",
+    "not-permitted":
+      "The board ended the session, or this account cannot do this. Sign in again as an administrator.",
+    "not-found":
+      "The firmware of the board does not have a necessary part. Update the firmware.",
+    registry:
+      "The page cannot read the package registry. Check the network, then try again.",
+    "unknown-services":
+      "The board needs a consent, but the page did not get its complete message. Try again.",
+    expired:
+      "The board refused the application list because it is out of date. Try again. If this occurs again, report the problem.",
+    "no-entry":
+      "The download does not agree with the application list. Try again.",
+    "not-trusted":
+      "The board refused the application: a signature or a digest is not correct, or the registry withdrew this version. Do not use it.",
+    incompatible:
+      "This application does not work with the board or with its firmware. A later firmware possibly accepts it.",
+    "unknown-origin":
+      "The board has this application, but the record of its version is not readable. An update is not possible.",
+    "local-origin":
+      "The application on the board comes from a file and not from the registry. An update is not possible.",
+    "other-repository":
+      "The application on the board comes from another registry. This page cannot update it.",
+    incomplete:
+      "The application is installed, but the last step failed. Use Recover to finish.",
+    "package-busy":
+      "The board does another operation on its applications. Wait, then try again.",
+    "no-result":
+      "The connection stopped during a change, so its result is not known. Connect again and look at the list of applications. If the change is not complete, use Recover below this list.",
+    "other-archive":
+      "The board has another version of the application than the one that the page sent. Another session possibly changed it. Try again.",
+    "not-prepared":
+      "The board could not prepare the installation. Open the log for the reason.",
+    "not-stored":
+      "The board did not store a file. Its storage is possibly full. Remove an application, then try again.",
+    "invalid-time":
+      "The clock of this computer is not correct. Set it, then try again.",
+    "several-entries": "The files of the package registry are not correct.",
+    "unexpected-file":
+      "An unexpected file on the board stops the installation. Open the log and report the problem.",
+  } as Partial<Record<string, string>> & { readonly unknown: string },
 };

@@ -3,8 +3,11 @@ import type {
   ConsoleSession,
   ErrorCode,
   Identity,
+  Operation,
+  Report,
   Result,
   Status,
+  Step,
 } from "./console_module.ts";
 
 /** A board needs some seconds to start after the port opens. */
@@ -13,6 +16,8 @@ const START_MILLISECONDS = 30_000;
 const END_MILLISECONDS = 1_000;
 /** A signed-in session ends on the board after this time without a request. */
 const SESSION_MILLISECONDS = 10_000;
+/** A timer that is later than this did not run at its time. */
+const LATE_MILLISECONDS = 1_000;
 
 /** A request or a connection stopped. */
 export class ConnectionError extends Error {
@@ -23,11 +28,18 @@ export class ConnectionError extends Error {
     /** Another board answers on the port. */
     | "board-changed"
     | "unknown";
+  /** What the board wrote during an operation. */
+  readonly report: Report | undefined;
 
-  constructor(code: ConnectionError["code"], message: string = code) {
+  constructor(
+    code: ConnectionError["code"],
+    message: string = code,
+    report?: Report,
+  ) {
     super(message);
     this.name = "ConnectionError";
     this.code = code;
+    this.report = report;
   }
 }
 
@@ -36,10 +48,15 @@ export function connectionErrorOf(error: unknown): ConnectionError {
   if (error instanceof ConnectionError) return error;
   if (typeof error !== "object" || error === null)
     return new ConnectionError("unknown", String(error));
-  const { code, message } = error as { code?: unknown; message?: unknown };
+  const { code, message, report } = error as {
+    code?: unknown;
+    message?: unknown;
+    report?: Report;
+  };
   return new ConnectionError(
     typeof code === "string" ? (code as ErrorCode) : "unknown",
     typeof message === "string" ? message : "",
+    report,
   );
 }
 
@@ -61,6 +78,7 @@ export interface ConnectionListener {
 interface Request {
   resolve(result: Result): void;
   reject(error: ConnectionError): void;
+  onStep?: ((step: Step) => void) | undefined;
 }
 
 /**
@@ -78,12 +96,16 @@ export class Connection {
   #request: Request | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastMove = 0;
+  /** The time of the timer. A program of the board can run for minutes before it. */
+  #deadline = 0;
   /** The end of a sleep, until the board answers after it. */
   #sleepEnd: number | undefined;
   #isOpeningAgain = false;
   /** `open` gave this connection to its caller. */
   #isConnected = false;
   #hasSession = false;
+  /** The port is not there any more. */
+  #isLost = false;
   #end: Promise<void> | undefined;
 
   private constructor(
@@ -195,6 +217,11 @@ export class Connection {
     return this.#ask(() => this.#session.enable()).then(statusOf);
   }
 
+  /** Does one operation of the module. `onStep` gets the steps of an installation. */
+  manage(operation: Operation, onStep?: (step: Step) => void): Promise<Result> {
+    return this.#ask(() => this.#session.manage(operation), onStep);
+  }
+
   /** Reads the time at once. Call it when the page becomes visible. */
   wake(): void {
     this.#move();
@@ -216,13 +243,13 @@ export class Connection {
    * a pause, it then asks for the state before it sends the request. If not, the
    * request can go to the login prompt of the board.
    */
-  #ask(start: () => void): Promise<Result> {
+  #ask(start: () => void, onStep?: Request["onStep"]): Promise<Result> {
     return new Promise((resolve, reject) => {
       this.#move();
       if (this.#end) throw new ConnectionError("disconnected");
       start();
       this.#request?.reject(new ConnectionError("disconnected"));
-      this.#request = { resolve, reject };
+      this.#request = { resolve, reject, onStep };
       this.#move();
     });
   }
@@ -246,7 +273,9 @@ export class Connection {
   /** The only loop: sends the output, handles the events, sets the timer. */
   #handle(now: number): void {
     const hasSlept =
-      this.#isConnected && now - this.#lastMove > SESSION_MILLISECONDS;
+      this.#isConnected &&
+      now - this.#lastMove > SESSION_MILLISECONDS &&
+      now - this.#deadline > LATE_MILLISECONDS;
     this.#lastMove = now;
     if (hasSlept) {
       this.#sleepEnd = now;
@@ -258,6 +287,7 @@ export class Connection {
       bytes = this.#session.takeOutput()
     )
       this.#send(bytes);
+    let failure: ConnectionError | undefined;
     for (
       let event = this.#session.nextEvent();
       event;
@@ -270,11 +300,20 @@ export class Connection {
         request?.resolve(event.result);
       } else if (event.type === "failed") {
         this.#request = undefined;
-        request?.reject(connectionErrorOf(event.error));
+        failure = connectionErrorOf(event.error);
+        request?.reject(failure);
+      } else if (event.type === "step") {
+        request?.onStep?.(event);
       } else if (event.type === "status") {
         this.#listener.onStatus(event.status);
       } else if (event.type === "closed") {
-        const error = event.error && connectionErrorOf(event.error);
+        // An operation ends before the session, and knows more about the reason.
+        const error =
+          failure?.code === "no-result"
+            ? failure
+            : this.#isLost
+              ? new ConnectionError("disconnected")
+              : event.error && connectionErrorOf(event.error);
         const hadSession = this.#hasSession;
         this.#hasSession = false;
         this.#request = undefined;
@@ -302,6 +341,7 @@ export class Connection {
   #wait(): void {
     clearTimeout(this.#timer);
     const deadline = this.#end ? undefined : this.#session.nextDeadline();
+    this.#deadline = deadline ?? performance.now();
     if (deadline === undefined) return;
     // A browser slows a timer that starts in another timer to one call each
     // minute when the page is hidden. This timer starts after each received
@@ -339,7 +379,16 @@ export class Connection {
     if (!this.#end) this.#lose();
   }
 
+  /** The module knows if the lost request possibly changed the board. */
   #lose(): void {
+    if (this.#end) return;
+    this.#isLost = true;
+    try {
+      this.#session.interrupt();
+      this.#handle(performance.now());
+    } catch {
+      // The module had an error before. The port must close.
+    }
     void this.#finish(new ConnectionError("disconnected"));
   }
 

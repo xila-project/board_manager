@@ -1,7 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { BoardError } from "../board/board.ts";
 import { english as text } from "../locales/english.ts";
 import { holdView } from "../route.ts";
 import { Log } from "./log.tsx";
@@ -55,6 +54,10 @@ export class OperationError extends Error {
   readonly alternative: Alternative | undefined;
   /** Another way to do the same operation. */
   readonly otherWay: OtherWay | undefined;
+  /** The page does not offer to try the same operation again. */
+  readonly isFinal: boolean;
+  /** What the board wrote, for the log. */
+  readonly report: string;
 
   constructor(
     message: string,
@@ -62,10 +65,14 @@ export class OperationError extends Error {
       detail,
       alternative,
       otherWay,
+      isFinal = false,
+      report = "",
     }: {
       detail?: string | undefined;
-      alternative?: Alternative;
+      alternative?: Alternative | undefined;
       otherWay?: OtherWay | undefined;
+      isFinal?: boolean;
+      report?: string;
     } = {},
   ) {
     super(message);
@@ -73,6 +80,8 @@ export class OperationError extends Error {
     this.detail = detail;
     this.alternative = alternative;
     this.otherWay = otherWay;
+    this.isFinal = isFinal;
+    this.report = report;
   }
 }
 
@@ -99,19 +108,8 @@ type State =
 
 type Failure = Pick<
   OperationError,
-  "message" | "detail" | "alternative" | "otherWay"
+  "message" | "detail" | "alternative" | "otherWay" | "isFinal"
 >;
-
-function failureOf(error: unknown): Failure {
-  if (error instanceof OperationError) return error;
-  const kind = error instanceof BoardError ? error.kind : "unknown";
-  return {
-    message: text.errors[kind],
-    detail: undefined,
-    alternative: undefined,
-    otherWay: undefined,
-  };
-}
 
 function Steps({
   operation: { title, steps, note },
@@ -189,6 +187,9 @@ function Condition({
   );
 }
 
+/** Asks before the page closes: an interrupted write can leave a board that does not start. */
+const keepOpen = (event: BeforeUnloadEvent) => event.preventDefault();
+
 /**
  * Asks before an operation, shows its steps and shows its failure. Escape does
  * not close the dialog while the operation runs.
@@ -200,7 +201,7 @@ export function OperationDialog({
 }: {
   operation: Operation;
   onDone: () => void;
-  onClose: () => void;
+  onClose: (hasFailed: boolean) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const running = useRef(false);
@@ -227,7 +228,7 @@ export function OperationDialog({
 
   useEffect(() => {
     dialog.current?.showModal();
-    if (operation.condition !== undefined) showStart();
+    showStart();
   }, []);
 
   const start = async (way = chosenWay) => {
@@ -237,6 +238,7 @@ export function OperationDialog({
     dialog.current?.focus();
     running.current = true;
     const release = holdView();
+    addEventListener("beforeunload", keepOpen);
     try {
       const next = await operation.run(
         (step, completed) =>
@@ -248,17 +250,25 @@ export function OperationDialog({
       if (next !== undefined) {
         setAccepted(false);
         setState({ name: "user", ...next });
-        if (next.condition !== undefined) showStart();
+        showStart();
         return;
       }
       onDone();
       dialog.current?.close();
     } catch (error) {
       running.current = false;
-      const { message, detail, alternative, otherWay } = failureOf(error);
-      setState({ name: "failure", message, detail, alternative, otherWay });
+      const { message, detail, alternative, otherWay, isFinal, report } =
+        error instanceof OperationError
+          ? error
+          : new OperationError(text.errors.unknown);
+      if (report) setLines((lines) => [...lines, report]);
+      setState({
+        name: "failure",
+        ...{ message, detail, alternative, otherWay, isFinal },
+      });
     } finally {
       release();
+      removeEventListener("beforeunload", keepOpen);
     }
   };
 
@@ -296,7 +306,7 @@ export function OperationDialog({
         // A browser without closedby closes the dialog on a second Escape.
         if (running.current) dialog.current?.showModal();
         else {
-          onClose();
+          onClose(state.name === "failure");
           afterwards.current?.();
         }
       }}
@@ -330,7 +340,7 @@ export function OperationDialog({
             {state.name === "failure" && (
               <div class="stack" role="alert">
                 <p class="error">{state.message}</p>
-                {state.detail && <p class="mono dim">{state.detail}</p>}
+                {state.detail && <p class="mono dim detail">{state.detail}</p>}
                 {alternative && <p>{alternative.message}</p>}
               </div>
             )}
@@ -368,13 +378,15 @@ export function OperationDialog({
                   {otherWay.action}
                 </button>
               )}
-              <button
-                type="submit"
-                class={dangerous ? "button danger" : "button"}
-                disabled={!confirmed}
-              >
-                {action}
-              </button>
+              {!(state.name === "failure" && state.isFinal) && (
+                <button
+                  type="submit"
+                  class={dangerous ? "button danger" : "button"}
+                  disabled={!confirmed}
+                >
+                  {action}
+                </button>
+              )}
             </div>
           </form>
         )}

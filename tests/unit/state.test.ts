@@ -9,6 +9,6 @@ test("the board keeps the new settings and does not give the network back", asyn
   const before = await board.settings();
   const after = { ...before, timeZone: "Asia/Tokyo", network: "Garden" };
   assert.equal(countChanges(before, after), 2);
-  await board.saveSettings(after, () => undefined);
+  await board.saveSettings(after);
   assert.deepEqual(await board.settings(), { ...after, network: "" });
 });

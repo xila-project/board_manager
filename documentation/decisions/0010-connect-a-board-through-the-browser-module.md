@@ -7,14 +7,14 @@
 
 ## Context
 
-The page must show which board is connected and sign in to it. The protocol is in the library `xila-tools-console` of `xila-project/tools` (record 0006). Its browser module has an approved interface, but no release. The module does no input and no output: the page gives it the received bytes and the time, and sends its output.
+The page must show which board is connected and sign in to it. The protocol is in the library `xila-tools-console` of `xila-project/tools` (record 0006). Its browser module has no release. The module does no input and no output: the page gives it the received bytes and the time, and sends its output.
 
 A session can have the rights of an administrator. The board ends a signed-in session after 10 seconds without a request ([Core record 0469](https://github.com/xila-project/core/blob/main/documentation/decisions/0469-identify-a-board-and-sign-in-with-frames.md)).
 
 ## Decision
 
 - `src/serial/connection.ts` has the only loop between the port and the module. `src/serial/board_session.ts` holds what the page knows about the board. `src/views/connection.tsx` shows it.
-- `src/serial/console_module.ts` selects the module. Its value is missing today, so the published page has no link and no address for the connection. The build for the browser tests replaces this file with a test double. A build that would put the double in `dist` stops (`configuration/console_module.ts`).
+- `src/serial/console_module.ts` selects the module. It loads the copy of the module in `src/serial/xila_tools_browser/` ([record 0011](0011-manage-a-board-with-the-module-and-the-registry.md)). The build for the browser tests replaces this file with a test double. A build that would put the double in `dist` stops (`configuration/console_module.ts`).
 - **Password.** It is only in the input element. The page gives it to the module and empties the input in the same call, before the board can answer to it. It is never in the state of a component, an address, a log or the storage of the browser. The page overwrites the sent bytes. It does not keep the password to sign in again.
 - **Another board.** A USB bridge keeps its port when another board is connected to it. The page thus reads the identity of the board before each sign-in and before the first account. If the identity is not the one that the page shows, the page shows the new one, does not send the password and asks again.
 - **End of a session.** The page shows the sign-in again when the board ended the session. When the page closes the port, it first waits at most one second for the output that is not sent, because an abort discards the Control+C that ends a request. It closes the port when the user leaves the view, so that the installation can use the port.
@@ -38,13 +38,11 @@ Chromium in a hidden tab, 28 December 2026, 95 seconds, with a limit that starts
 
 - CPU time of the device: one small request each 3 seconds while the page is open.
 - Security: the policy of the page does not change. The board checks each right, and the page only shows the state.
-- Maintainability: the types of the interface are a copy until the module has a release.
+- Maintainability: the types of the interface come from the module.
 
 ## Alternatives
 
 - A worker with a Trusted Types policy for one address: it needs an exception in the policy, and the measurement shows no need for it.
-- A view that waits for the module: its tests then come late, and the interface is not used before its release.
-- A button that is not active until the module exists: the page shows no dead button.
 
 ## Limits
 
@@ -53,4 +51,4 @@ Chromium in a hidden tab, 28 December 2026, 95 seconds, with a limit that starts
 - Two boards of the same model with the same firmware have the same identity, because the interface has no serial number. The page cannot see a change between them.
 - When the computer sleeps, the board ends the session. The user signs in again.
 - The clock of the page can stop while the computer sleeps. The page then shows the old state for at most 3 seconds, until the next answer.
-- No test with a real board or with the real module.
+- No test with a real board.

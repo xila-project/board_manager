@@ -1,16 +1,16 @@
 import type {
   Application,
-  Board,
-  BoardDescription,
+  ApplicationManager,
   CatalogEntry,
   Settings,
 } from "./board.ts";
 
-/** What the page knows about a board after it read the board. */
-export interface BoardState {
-  readonly description: BoardDescription;
+/** What the page knows about the applications of a board after it read them. */
+export interface ApplicationsState {
   readonly applications: readonly Application[];
-  readonly settings: Settings;
+  readonly free: number | undefined;
+  /** Missing when the page cannot read the catalog. */
+  readonly catalog: readonly CatalogEntry[] | undefined;
 }
 
 export interface AvailableUpdate {
@@ -18,26 +18,36 @@ export interface AvailableUpdate {
   readonly entry: CatalogEntry;
 }
 
-/** Reads a board. */
-export async function readBoard(board: Board): Promise<BoardState> {
-  const [description, applications, settings] = await Promise.all([
-    board.describe(),
+/** Reads the applications of a board, and the catalog at the same time. */
+export async function readApplications(
+  board: ApplicationManager,
+): Promise<ApplicationsState> {
+  const [applications, free, catalog] = await Promise.all([
     board.applications(),
-    board.settings(),
+    board.freeStorage(),
+    // The list of the board is useful without the catalog.
+    board.catalog().catch(() => undefined),
   ]);
-  return { description, applications, settings };
+  return { applications, free, catalog };
 }
 
-/** The installed applications with another version in the catalog. */
-export function availableUpdates(
-  { applications }: BoardState,
-  catalog: readonly CatalogEntry[],
-): AvailableUpdate[] {
+/** Whether a version is later than another one. Not for a version with a `-`. */
+export function isLater(version: string, other: string): boolean {
+  return version.localeCompare(other, "en", { numeric: true }) > 0;
+}
+
+/** The installed applications with a later version in the catalog. */
+export function availableUpdates({
+  applications,
+  catalog = [],
+}: ApplicationsState): AvailableUpdate[] {
   return applications.flatMap((installed) => {
     const entry = catalog.find(({ name }) => name === installed.name);
-    return entry === undefined || entry.version === installed.version
-      ? []
-      : [{ installed, entry }];
+    return entry &&
+      installed.version &&
+      isLater(entry.version, installed.version)
+      ? [{ installed, entry }]
+      : [];
   });
 }
 
@@ -46,8 +56,7 @@ export function availableUpdates(
  * word of the search in their name or summary.
  */
 export function searchCatalog(
-  { applications }: BoardState,
-  catalog: readonly CatalogEntry[],
+  { applications, catalog = [] }: ApplicationsState,
   search: string,
 ): CatalogEntry[] {
   const installed = new Set(applications.map(({ name }) => name));

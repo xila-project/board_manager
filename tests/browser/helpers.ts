@@ -37,3 +37,24 @@ export function collectErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/** Answers the requests for the registry and its archives with false files. */
+export async function useRegistry(
+  page: Page,
+  files: ReadonlyMap<string, Uint8Array>,
+): Promise<void> {
+  await page.route(
+    ({ origin }) =>
+      ["https://registry.xila.dev", "https://xila-project.github.io"].includes(
+        origin,
+      ),
+    (route) => {
+      const content = files.get(route.request().url());
+      return route.fulfill({
+        status: content ? 200 : 404,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        ...(content && { body: Buffer.from(content) }),
+      });
+    },
+  );
+}

@@ -31,5 +31,5 @@ A person without a board wants to see what the page does. The website shows the 
 
 ## Consequences
 
-- Protocol version 5 adds a second implementation of `Board`.
+- `SerialBoard` is the second implementation, for the applications ([record 0011](0011-manage-a-board-with-the-module-and-the-registry.md)).
 - The data is a copy of 28 December 2026. A person must update it by hand.

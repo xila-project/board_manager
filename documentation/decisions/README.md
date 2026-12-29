@@ -14,3 +14,4 @@ Each record gives the context, the decision, the impact, the alternatives and th
 | [0008](0008-offer-only-a-new-installation.md)                         | Offer only a new installation of the firmware                 | Superseded by 0009 | 2026-12-28 |
 | [0009](0009-update-only-a-board-with-the-expected-partition-table.md) | Update only a board with the expected partition table         | Accepted           | 2026-12-28 |
 | [0010](0010-connect-a-board-through-the-browser-module.md)            | Connect a board through the browser module of tools           | Accepted           | 2026-12-28 |
+| [0011](0011-manage-a-board-with-the-module-and-the-registry.md)       | Manage a board with the browser module and the registry       | Accepted           | 2026-12-29 |

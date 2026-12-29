@@ -1,6 +1,6 @@
-import { freeStorage } from "../board/board.ts";
-import { availableUpdates } from "../board/state.ts";
-import { SIMULATED_CATALOG } from "../board/simulated/catalog.ts";
+import { freeStorage, type BoardDescription } from "../board/board.ts";
+import type { SimulatedBoard } from "../board/simulated/simulated_board.ts";
+import { availableUpdates, type ApplicationsState } from "../board/state.ts";
 import { ApplicationIcon } from "../components/application_icon.tsx";
 import { DeviceScreen } from "../components/device_screen.tsx";
 import { Facts } from "../components/facts.tsx";
@@ -8,16 +8,16 @@ import { Title } from "../components/title.tsx";
 import { formatDay, formatSize } from "../format.ts";
 import { english as text } from "../locales/english.ts";
 import { addressOf } from "../route.ts";
-import { installation, restart, type ViewProperties } from "./operations.tsx";
+import { installation, restart, type Open } from "./operations.tsx";
 
-function Storage({ state }: Pick<ViewProperties, "state">) {
-  const { storage } = state.description;
+function Storage({ description }: { description: BoardDescription }) {
+  const { storage } = description;
   const parts = [
     { name: text.board.applications, size: storage.applications, class: "" },
     { name: text.board.otherFiles, size: storage.other, class: "other" },
     {
       name: text.board.free,
-      size: freeStorage(state.description),
+      size: freeStorage(description),
       class: "free",
     },
   ];
@@ -44,10 +44,19 @@ function Storage({ state }: Pick<ViewProperties, "state">) {
   );
 }
 
-export function BoardView({ state, board, open }: ViewProperties) {
-  const { description, applications } = state;
+export function BoardView({
+  state,
+  board,
+  open,
+}: {
+  board: SimulatedBoard;
+  state: ApplicationsState;
+  open: Open;
+}) {
+  const { description } = board;
+  const { applications } = state;
   const { firmware } = description;
-  const updates = availableUpdates(state, SIMULATED_CATALOG);
+  const updates = availableUpdates(state);
   return (
     <>
       <div class="two">
@@ -74,7 +83,7 @@ export function BoardView({ state, board, open }: ViewProperties) {
       </div>
       <section class="stack">
         <h2>{text.board.storage(formatSize(freeStorage(description)))}</h2>
-        <Storage state={state} />
+        <Storage description={description} />
       </section>
       <section class="stack">
         <h2>{text.board.updates(updates.length)}</h2>
@@ -86,14 +95,19 @@ export function BoardView({ state, board, open }: ViewProperties) {
                 <div>
                   <h3>{entry.displayName}</h3>
                   <p class="mono dim">
-                    {text.applications.change(installed.version, entry.version)}
+                    {text.applications.change(
+                      installed.version ?? "",
+                      entry.version,
+                    )}
                   </p>
                 </div>
                 <button
                   type="button"
                   class="button secondary short"
                   aria-label={text.update.name(entry.displayName)}
-                  onClick={() => open(installation(board, entry, installed))}
+                  onClick={() =>
+                    open(installation(board, open, entry, installed))
+                  }
                 >
                   {text.update.action}
                 </button>

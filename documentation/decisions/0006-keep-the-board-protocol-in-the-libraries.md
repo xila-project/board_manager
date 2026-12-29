@@ -12,11 +12,11 @@ The `xila` command of [xila-project/tools](https://github.com/xila-project/tools
 ## Decision
 
 - The page holds no code of a board protocol. Frames, versions, sign-in, file transfer and repeats are in the Rust library `xila-tools-console` of `xila-project/tools`, compiled to WebAssembly. The page writes firmware only with `nanoflash`.
-- `src/board/board.ts` is an interface with two implementations: the simulated board, and a thin adapter around that library. The adapter does not exist yet.
+- `src/board/board.ts` is an interface with two implementations: the simulated board, and a thin adapter around that library (`src/serial/serial_board.ts`, [record 0011](0011-manage-a-board-with-the-module-and-the-registry.md)).
 - Each operation of the page on a board is also possible with `xila device`. If the page needs a new operation, add it to the library and to the command first.
 - The page owns the screens, the simulated board and the catalogue.
 
-The facts that come from a protocol or from a board also stay behind the interface: the storage that an installation needs (`necessaryStorage`) and the limits of the settings (`checkSettings`). The simulated board has its own values in `src/board/simulated/limits.ts`. The adapter must take them from the library.
+The facts that come from a protocol or from a board also stay behind the interface: the storage that an installation needs (`necessaryStorage`) and the limits of the settings (`checkSettings`). The simulated board has its own values in `src/board/simulated/limits.ts`. The adapter takes them from the library. The library does not give the necessary storage yet, so the page does not show it.
 
 ## Impact on the design priorities
 

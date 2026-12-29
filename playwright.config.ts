@@ -21,7 +21,11 @@ const doublePort = (process.env["XILA_TEST_DOUBLE_PORT"] ??= String(
   await freePort(),
 ));
 const preview = "npx vite preview --host 127.0.0.1 --strictPort";
-const WITH_DOUBLE = ["connection.test.ts", "storage_format.test.ts"];
+const WITH_DOUBLE = [
+  "applications.test.ts",
+  "connection.test.ts",
+  "storage_format.test.ts",
+];
 const chromium = process.env["XILA_CHROMIUM_PATH"];
 
 export default defineConfig({
@@ -44,8 +48,8 @@ export default defineConfig({
       testIgnore: WITH_DOUBLE,
       use: { baseURL: `http://127.0.0.1:${port}/` },
     },
-    // The browser module of `tools` has no release. This page has its test
-    // double, and it is never published.
+    // The test double of the browser module of `tools` makes each state and each
+    // error of a board. This page is never published.
     {
       name: "test double",
       testMatch: WITH_DOUBLE,
