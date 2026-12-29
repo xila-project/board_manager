@@ -11,6 +11,7 @@ export type {
   Report,
   Result,
   SessionState,
+  Settings,
   Status,
   Step,
 } from "./xila_tools_browser/xila_tools_browser.js";
@@ -31,6 +32,7 @@ export type ConsoleSession = Omit<
 export interface ConsoleModule {
   readonly ConsoleSession: new (options?: Module.Options) => ConsoleSession;
   readonly serialSettings: typeof Module.serialSettings;
+  readonly timeZone: typeof Module.timeZone;
 }
 
 /** Loads the module with its WebAssembly, when a person connects a board. */

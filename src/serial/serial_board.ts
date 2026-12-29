@@ -1,11 +1,13 @@
 import {
   BoardError,
   type Application,
-  type ApplicationManager,
+  type Board,
   type CatalogEntry,
   type Progress,
+  type Settings,
 } from "../board/board.ts";
 import { presentationOf } from "../board/presentation.ts";
+import { TIME_ZONES } from "../board/time_zones.ts";
 import { english } from "../locales/english.ts";
 import { Registry, type Package } from "../registry/registry.ts";
 import type { BoardSession } from "./board_session.ts";
@@ -31,8 +33,11 @@ function boardErrorOf(error: unknown): BoardError {
  * A board that is connected with a cable. The browser module of `tools` has each
  * rule and each sequence (decision record 0006).
  */
-export class SerialBoard implements ApplicationManager {
+export class SerialBoard implements Board {
   readonly note = english.operations.note;
+  readonly installationNote = english.operations.installationNote;
+  readonly passwordNote = english.settings.passwordNote;
+  readonly timeZones: readonly string[];
   readonly #session: BoardSession;
   readonly #registry = new Registry();
   /** The files of the question that the user reads. */
@@ -40,10 +45,15 @@ export class SerialBoard implements ApplicationManager {
 
   constructor(session: BoardSession) {
     this.#session = session;
+    this.timeZones = TIME_ZONES.filter((name) => session.timeZone(name));
   }
 
   get canChange(): boolean {
     return this.#session.snapshot.status.state === "privileged";
+  }
+
+  get needsRestart(): boolean {
+    return this.#session.needsRestart;
   }
 
   async freeStorage(): Promise<number | undefined> {
@@ -127,6 +137,41 @@ export class SerialBoard implements ApplicationManager {
 
   async recover(): Promise<void> {
     await this.#manage({ request: "recover" });
+  }
+
+  async settings(): Promise<Settings> {
+    const { settings } = await this.#manage({ request: "settings" });
+    const { timeZone, ...others } = settings;
+    return {
+      ...others,
+      ...(timeZone && { timeZone: timeZone.name ?? timeZone.rule }),
+    } as Settings;
+  }
+
+  async changeSettings({ timeZone, ...others }: Settings): Promise<void> {
+    const zone = timeZone && this.#session.timeZone(timeZone);
+    if (timeZone !== undefined && !zone)
+      throw new BoardError("invalid-time-zone");
+    await this.#manage({
+      request: "change-settings",
+      ...others,
+      ...(zone && { timeZone: zone }),
+    });
+    this.#session.needsRestart = true;
+  }
+
+  async setNetwork(name: string, password: string | null): Promise<void> {
+    await this.#manage({ request: "set-wifi", name, password });
+    this.#session.needsRestart = true;
+  }
+
+  /** The session ends after this: only a new one shows that the board is ready. */
+  async restart(): Promise<void> {
+    try {
+      await this.#session.restart();
+    } catch (error) {
+      throw boardErrorOf(error);
+    }
   }
 
   async #manage<Name extends RequestName>(

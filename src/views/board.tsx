@@ -74,7 +74,7 @@ export function BoardView({
           <button
             type="button"
             class="button secondary"
-            onClick={() => open(restart(board, description))}
+            onClick={() => open(restart(board))}
           >
             {text.restart.action}
           </button>

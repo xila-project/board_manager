@@ -63,7 +63,7 @@ export const english = {
   demonstration: {
     name: "Demonstration",
     title: "Demonstration. No board is connected.",
-    limits: "This page does not change the settings of a real board yet.",
+    password: "The demonstration ignores the password. Do not type a real one.",
     leave: "Leave the demonstration",
     faster: "The demonstration is faster than a board.",
   },
@@ -76,7 +76,7 @@ export const english = {
     explore: "Explore the demonstration",
     screen: "Simulated screen",
     limits:
-      "On a real board, this page installs and updates the firmware and the applications. The demonstration also shows settings.",
+      "On a real board, this page installs and updates the firmware and the applications, and changes the settings.",
   },
   firmware: {
     title: "Install or update Xila",
@@ -340,11 +340,14 @@ export const english = {
   connection: {
     title: "Your board",
     introduction:
-      "Use a USB cable to connect a board that has Xila. This page signs you in, then shows the applications of the board.",
+      "Use a USB cable to connect a board that has Xila. This page signs you in, then shows the applications and the settings of the board.",
     connect: "Connect",
     again: "Connect again",
     port: "The browser asks which port this page can use.",
     waiting: "The page waits for the board. This can take 30 seconds.",
+    restarting:
+      "The board restarts, and the page connects to it again. This can take one minute.",
+    restarted: "The board started again. Sign in to continue.",
     disconnected: "The board is disconnected.",
     leave: "Disconnect",
     signOut: "Sign out and disconnect",
@@ -394,7 +397,6 @@ export const english = {
       administrator: "Signed in as an administrator",
       privileged: "This account is an administrator.",
       unprivileged: "This account cannot change the board.",
-      limits: "This page cannot change the settings of the board yet.",
     },
   },
   board: {
@@ -488,7 +490,9 @@ export const english = {
     steps: { recovery: "End the interrupted change" },
   },
   operations: {
-    note: "Do not disconnect the cable, and keep this page open. This can take some minutes, and the board does not show how much is complete.",
+    note: "Do not disconnect the cable, and keep this page open.",
+    installationNote:
+      "Do not disconnect the cable, and keep this page open. This can take some minutes, and the board does not show how much is complete.",
     incomplete: "A part of this text is missing.",
     firmware: {
       message:
@@ -497,31 +501,50 @@ export const english = {
     },
   },
   restart: {
+    title: "Restart",
+    purpose:
+      "The board reads its settings and its network only when it starts. Restart it after the last change.",
     action: "Restart the board",
-    question: (name: string) => `Restart ${name}?`,
+    question: "Restart the board?",
     content:
       "The programs that run on the board stop. All files stay on the board.",
-    done: "The board started again.",
+    done: "The board restarts.",
     steps: { restart: "Restart the board" },
   },
   settings: {
-    time: "Time",
+    title: "Save on the board",
+    introduction: "Changes take effect after you restart the board.",
+    general: "Time and name",
     timeZone: "Time zone",
-    timeServer: "Time server",
+    timeServers: "Time servers",
+    timeServersRule:
+      "1 to 3 names or addresses, with a space between them. The board gets the time from them through the network.",
+    hostName: "Name of the board",
+    hostNameRule: "Other devices on your network see this name.",
+    unset: "Not set",
+    action: "Save the settings",
+    same: "You did not change a setting.",
+    unprivileged:
+      "This account cannot change the settings. Sign in as an administrator.",
     wireless: "Wi-Fi",
+    networkNote:
+      "This replaces the network of the board. The page cannot read the present network, and it cannot see if a password is correct.",
     network: "Name of the network",
-    noPassword: "The demonstration does not ask for the password of a network.",
-    changes: (count: number) =>
-      `${count} ${count === 1 ? "change" : "changes"}. The board restarts one time.`,
-    question: "Save the settings and restart?",
-    action: "Save and restart",
-    steps: { write: "Write the settings and restart the board" },
-    done: "The board started again with the new settings.",
-    faults: {
-      "time-server": "Type the name of a server, such as pool.ntp.org.",
-      network: "The name of a network has at most 32 bytes.",
-    },
+    password: "Password of the network",
+    passwordNote: "The board keeps the password in one of its files.",
+    open: "This network has no password",
+    networkAction: "Save the network",
+    question: "Save these settings?",
+    networkQuestion: "Replace the network of the board?",
+    openQuestion: "Replace the network of the board with an open one?",
+    withPassword: "The password that you typed",
+    noPassword: "None. Each person can use this network.",
+    later: "The board uses this after a restart.",
+    save: "Save",
+    steps: { write: "Write the values" },
+    done: "Saved. Restart the board to use the new values.",
   },
+  invalidValue: "The board cannot use this value. The rule is:",
   /** The errors of a connected board, by the code of the browser module. */
   errors: {
     busy: "The board does another operation. Wait until it is complete.",
@@ -582,6 +605,14 @@ export const english = {
       "The board does another operation on its applications. Wait, then try again.",
     "no-result":
       "The connection stopped during a change, so its result is not known. Connect again and look at the list of applications. If the change is not complete, use Recover below this list.",
+    "setting-unknown":
+      "The connection stopped, so it is not known if the board has the new values. Connect again, then save them again.",
+    "not-returned":
+      "The board did not come back after the restart. Disconnect its cable, connect it again, then select Connect again.",
+    "several-boards":
+      "More than one board of this model is connected. Select Connect again, then select the board that restarted.",
+    "not-restarted":
+      "The board did not restart. Try again, or disconnect its power and connect it again.",
     "other-archive":
       "The board has another version of the application than the one that the page sent. Another session possibly changed it. Try again.",
     "not-prepared":

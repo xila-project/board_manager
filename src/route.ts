@@ -27,9 +27,6 @@ export function addressOf(
   return `#${page}/${view}`;
 }
 
-/** The views of a real board. */
-export const CONNECTION_VIEWS = ["board", "applications"] as const;
-
 export const FIRMWARE_ADDRESS = "#firmware";
 /** The address that selects a board. Other websites use it. */
 export function addressOfBoard(identifier: string): string {
@@ -38,19 +35,18 @@ export function addressOfBoard(identifier: string): string {
 
 export const CONNECTION_ADDRESS = "#connection";
 
-const viewOf = (name: string | undefined, views: readonly View[]): View =>
-  views.find((view) => view === name) ?? "board";
+const viewOf = (name: string | undefined): View =>
+  VIEWS.find((view) => view === name) ?? "board";
 
 /** Reads the fragment of an address. An unknown fragment gives the first view. */
 export function readRoute(fragment: string, mode: Mode): Route {
   const [page, name] = fragment.replace(/^#/, "").split("/");
   if (page !== "demonstration" && mode === "complete") {
     if (page === "firmware") return { page, ...(name && { board: name }) };
-    if (page === "connection")
-      return { page, view: viewOf(name, CONNECTION_VIEWS) };
+    if (page === "connection") return { page, view: viewOf(name) };
     return { page: "start" };
   }
-  return { page: "demonstration", view: viewOf(name, VIEWS) };
+  return { page: "demonstration", view: viewOf(name) };
 }
 
 let held: string | undefined;

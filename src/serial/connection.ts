@@ -27,6 +27,14 @@ export class ConnectionError extends Error {
     | "disconnected"
     /** Another board answers on the port. */
     | "board-changed"
+    /** The page does not know if the board wrote the setting. */
+    | "setting-unknown"
+    /** The connection ended because the board restarts. */
+    | "restarted"
+    /** The board did not come back after a restart. */
+    | "not-returned"
+    /** The page cannot know which port is the board after a restart. */
+    | "several-boards"
     | "unknown";
   /** What the board wrote during an operation. */
   readonly report: Report | undefined;
@@ -75,7 +83,15 @@ export interface ConnectionListener {
   onEnd(error: ConnectionError | undefined): void;
 }
 
+/** The connection stopped during an operation. */
+const LOST: ReadonlySet<string> = new Set(["no-answer", "no-result"]);
+
+/** The operations that write a setting. They can be sent again. */
+const WRITINGS: ReadonlySet<string> = new Set(["change-settings", "set-wifi"]);
+
 interface Request {
+  /** The operation of `manage`. */
+  readonly operation?: Operation["request"] | undefined;
   resolve(result: Result): void;
   reject(error: ConnectionError): void;
   onStep?: ((step: Step) => void) | undefined;
@@ -106,6 +122,8 @@ export class Connection {
   #hasSession = false;
   /** The port is not there any more. */
   #isLost = false;
+  /** The board got the order to restart. */
+  #isRestarting = false;
   #end: Promise<void> | undefined;
 
   private constructor(
@@ -219,7 +237,10 @@ export class Connection {
 
   /** Does one operation of the module. `onStep` gets the steps of an installation. */
   manage(operation: Operation, onStep?: (step: Step) => void): Promise<Result> {
-    return this.#ask(() => this.#session.manage(operation), onStep);
+    return this.#ask(() => this.#session.manage(operation), {
+      operation: operation.request,
+      onStep,
+    });
   }
 
   /** Reads the time at once. Call it when the page becomes visible. */
@@ -243,13 +264,16 @@ export class Connection {
    * a pause, it then asks for the state before it sends the request. If not, the
    * request can go to the login prompt of the board.
    */
-  #ask(start: () => void, onStep?: Request["onStep"]): Promise<Result> {
+  #ask(
+    start: () => void,
+    details: Pick<Request, "operation" | "onStep"> = {},
+  ): Promise<Result> {
     return new Promise((resolve, reject) => {
       this.#move();
       if (this.#end) throw new ConnectionError("disconnected");
       start();
       this.#request?.reject(new ConnectionError("disconnected"));
-      this.#request = { resolve, reject, onStep };
+      this.#request = { resolve, reject, ...details };
       this.#move();
     });
   }
@@ -297,10 +321,13 @@ export class Connection {
       if (event.type === "completed") {
         this.#request = undefined;
         if (event.result.request === "open") this.#hasSession = true;
+        this.#isRestarting = event.result.request === "restart";
         request?.resolve(event.result);
       } else if (event.type === "failed") {
         this.#request = undefined;
         failure = connectionErrorOf(event.error);
+        if (LOST.has(failure.code) && WRITINGS.has(request?.operation ?? ""))
+          failure = new ConnectionError("setting-unknown");
         request?.reject(failure);
       } else if (event.type === "step") {
         request?.onStep?.(event);
@@ -308,8 +335,9 @@ export class Connection {
         this.#listener.onStatus(event.status);
       } else if (event.type === "closed") {
         // An operation ends before the session, and knows more about the reason.
-        const error =
-          failure?.code === "no-result"
+        const error = this.#isRestarting
+          ? new ConnectionError("restarted")
+          : failure?.code === "no-result" || failure?.code === "setting-unknown"
             ? failure
             : this.#isLost
               ? new ConnectionError("disconnected")

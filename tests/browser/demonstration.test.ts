@@ -116,24 +116,25 @@ test("the search reports its number of results", async ({ page }) => {
   ).toBeAttached();
 });
 
-test("the settings show a fault, and a saved change stays", async ({
+test("a refused setting shows its rule, and a saved one stays", async ({
   page,
 }) => {
   await page.goto("/#demonstration/settings");
-  const server = page.getByRole("textbox", { name: "Time server" });
-  const save = page.getByRole("button", { name: "Save and restart" });
-  await expect(save).toHaveCount(0);
-  await server.fill("not a server");
+  const servers = page.getByRole("textbox", { name: "Time servers" });
+  const save = page.getByRole("button", { name: "Save the settings" });
+  const dialog = page.getByRole("dialog");
   await save.click();
-  await expect(server).toBeFocused();
-  await expect(page.getByRole("alert")).toHaveText(/^Type the name/);
-  await checkView(page);
-  await server.fill("time.example");
+  await expect(page.getByText(/^You did not change/)).toBeVisible();
+  await servers.fill("not_a_server");
   await save.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await expect(page.locator(".notice")).toHaveText(/new settings/);
-  await expect(save).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("1 to 3 names");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await servers.fill("time.example 10.0.0.1");
+  await save.click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".notice")).toHaveText(/^Saved\./);
   await page.getByRole("link", { name: "Board", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await expect(server).toHaveValue("time.example");
+  await expect(servers).toHaveValue("time.example 10.0.0.1");
 });

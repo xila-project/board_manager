@@ -42,8 +42,7 @@ function DemonstrationBanner({ mode, view }: { mode: Mode; view: View }) {
     <section class="banner" aria-label={text.demonstration.name}>
       <div class="wrap">
         <p>
-          <strong>{text.demonstration.title}</strong>{" "}
-          {text.demonstration.limits}
+          <strong>{text.demonstration.title}</strong>
         </p>
         {mode === "framed" ? (
           <a

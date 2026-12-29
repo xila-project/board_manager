@@ -1,9 +1,7 @@
 import {
   BoardError,
   type Application,
-  type ApplicationManager,
   type Board,
-  type BoardDescription,
   type CatalogEntry,
   type Settings,
 } from "../board/board.ts";
@@ -20,6 +18,9 @@ import { screenAddress } from "./screens.ts";
 
 /** Asks the user about an operation, then does it. */
 export type Open = (operation: Operation) => void;
+
+/** The values that the module refuses, with its rule in the message. */
+const INVALID_VALUE = /^invalid-(host|time|wifi)-/;
 
 /** The errors with a text of the board, or for a report of the problem. */
 const KINDS_WITH_DETAIL: ReadonlySet<string> = new Set([
@@ -42,7 +43,9 @@ export function describeError(
   const known = texts[kind] ?? text.errors[kind];
   const hasDetail = known === undefined || KINDS_WITH_DETAIL.has(kind);
   return {
-    message: known ?? text.errors.unknown,
+    message:
+      known ??
+      (INVALID_VALUE.test(kind) ? text.invalidValue : text.errors.unknown),
     detail: hasDetail ? message || kind : undefined,
   };
 }
@@ -51,6 +54,7 @@ export function describeError(
 async function explain<Value>(
   work: Promise<Value>,
   alternatives: Readonly<Partial<Record<string, Alternative>>> = {},
+  isFinal = false,
 ): Promise<Value> {
   try {
     return await work;
@@ -67,15 +71,14 @@ async function explain<Value>(
     throw new OperationError(message, {
       detail,
       alternative,
-      // The text tells the user not to use the application.
-      isFinal: kind === "not-trusted",
+      isFinal: isFinal || kind === "not-trusted" || INVALID_VALUE.test(kind),
       report,
     });
   }
 }
 
 /** The way out when an earlier operation, or this one, is not complete. */
-const recoveryAfter = (board: ApplicationManager, open: Open): Alternative => ({
+const recoveryAfter = (board: Board, open: Open): Alternative => ({
   ...text.recovery.alternative,
   dangerous: false,
   open: () => open(recovery(board)),
@@ -83,7 +86,7 @@ const recoveryAfter = (board: ApplicationManager, open: Open): Alternative => ({
 
 /** The installation of an application, or the update of an installed one. */
 export function installation(
-  board: ApplicationManager,
+  board: Board,
   open: Open,
   entry: CatalogEntry,
   installed?: Application,
@@ -131,7 +134,7 @@ export function installation(
     ),
     action: words.action,
     steps: text.installation.steps,
-    note: board.note,
+    note: board.installationNote,
     done: text.installation.done(name, version),
     run: async (progress) => {
       const question = await explain(
@@ -160,7 +163,7 @@ export function installation(
 }
 
 export function removal(
-  board: ApplicationManager,
+  board: Board,
   open: Open,
   { name, displayName, size }: Application,
 ): Operation {
@@ -192,7 +195,7 @@ export function removal(
 }
 
 /** Ends an installation, an update or a removal that stopped. */
-export function recovery(board: ApplicationManager): Operation {
+export function recovery(board: Board): Operation {
   return {
     question: text.recovery.question,
     title: text.recovery.title,
@@ -208,14 +211,14 @@ export function recovery(board: ApplicationManager): Operation {
   };
 }
 
-export function restart(board: Board, { name }: BoardDescription): Operation {
+export function restart(board: Board): Operation {
   return {
-    question: text.restart.question(name),
+    question: text.restart.question,
     title: text.restart.action,
     content: <p>{text.restart.content}</p>,
     action: text.restart.action,
     steps: text.restart.steps,
-    note: text.demonstration.faster,
+    note: board.note,
     done: text.restart.done,
     run: async () => {
       await explain(board.restart());
@@ -224,18 +227,67 @@ export function restart(board: Board, { name }: BoardDescription): Operation {
   };
 }
 
-export function settingsChange(board: Board, settings: Settings): Operation {
-  return {
-    question: text.settings.question,
-    title: text.settings.action,
-    content: <p>{text.restart.content}</p>,
-    action: text.settings.action,
-    steps: text.settings.steps,
-    note: text.demonstration.faster,
-    done: text.settings.done,
-    run: async () => {
-      await explain(board.saveSettings(settings));
-      return undefined;
-    },
-  };
+/** Writes values that the board uses after its next restart. */
+const writing = (
+  board: Board,
+  question: string,
+  rows: readonly (readonly [string, string])[],
+  write: () => Promise<void>,
+  isFinal?: boolean,
+): Operation => ({
+  question,
+  title: text.settings.title,
+  content: (
+    <>
+      <Facts rows={rows} />
+      <p>{text.settings.later}</p>
+    </>
+  ),
+  action: text.settings.save,
+  steps: text.settings.steps,
+  note: board.note,
+  done: text.settings.done,
+  run: async () => {
+    await explain(write(), {}, isFinal);
+    return undefined;
+  },
+});
+
+export function settingsChange(board: Board, changes: Settings): Operation {
+  const { timeZone, timeServers, hostName } = changes;
+  const rows = [
+    [text.settings.timeZone, timeZone],
+    [text.settings.timeServers, timeServers?.join(" ")],
+    [text.settings.hostName, hostName],
+  ] as const;
+  return writing(
+    board,
+    text.settings.question,
+    rows.flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value] as const],
+    ),
+    () => board.changeSettings(changes),
+  );
+}
+
+/** `takePassword` gives the password one time. It is missing for an open network. */
+export function networkChange(
+  board: Board,
+  name: string,
+  takePassword: (() => string) | undefined,
+): Operation {
+  return writing(
+    board,
+    takePassword ? text.settings.networkQuestion : text.settings.openQuestion,
+    [
+      [text.settings.network, name],
+      [
+        text.settings.password,
+        takePassword ? text.settings.withPassword : text.settings.noPassword,
+      ],
+    ],
+    () => board.setNetwork(name, takePassword ? takePassword() : null),
+    // The page does not have the password any more.
+    takePassword !== undefined,
+  );
 }

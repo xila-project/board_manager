@@ -1,23 +1,22 @@
 import { loadConsole } from "#console_module";
 import type { ComponentChildren } from "preact";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { BoardError } from "../board/board.ts";
-import { readApplications } from "../board/state.ts";
 import { Facts } from "../components/facts.tsx";
+import {
+  emptyPasswords,
+  Field,
+  takePassword,
+  valueOf,
+} from "../components/field.tsx";
 import { Navigation } from "../components/navigation.tsx";
 import { Title } from "../components/title.tsx";
 import { Unsupported } from "../components/unsupported.tsx";
 import { BOARDS } from "../firmware/boards.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english } from "../locales/english.ts";
-import { CONNECTION_VIEWS, FIRMWARE_ADDRESS, type View } from "../route.ts";
+import { FIRMWARE_ADDRESS, type View } from "../route.ts";
 import {
   BoardSession,
   isSignedIn,
@@ -31,8 +30,7 @@ import {
 import type { Identity, Status } from "../serial/console_module.ts";
 import { SerialBoard } from "../serial/serial_board.ts";
 import { hasWebSerial } from "../serial/support.ts";
-import { ApplicationsView } from "./applications.tsx";
-import { BoardPart } from "./board_part.tsx";
+import { ManagedBoard } from "./managed_board.tsx";
 import { describeError } from "./operations.tsx";
 
 const text = english.connection;
@@ -97,45 +95,6 @@ function factsOf(identity: Identity): [string, string][] {
     ],
   ];
   return rows.filter((row): row is [string, string] => Boolean(row[1]));
-}
-
-function Field({
-  id,
-  label,
-  type = "text",
-  autocomplete = "off",
-  rule,
-}: {
-  id: string;
-  label: string;
-  rule?: string;
-  type?: "text" | "password";
-  autocomplete?: "off" | "new-password";
-}) {
-  const properties = {
-    id,
-    name: id,
-    autocomplete,
-    autocapitalize: "none",
-    spellcheck: false,
-    required: true,
-    ...(rule && { "aria-describedby": `${id}-rule` }),
-  } as const;
-  return (
-    <div class="field">
-      <label for={id}>{label}</label>
-      {type === "password" ? (
-        <input type="password" {...properties} />
-      ) : (
-        <input {...properties} />
-      )}
-      {rule && (
-        <p id={`${id}-rule`} class="small dim">
-          {rule}
-        </p>
-      )}
-    </div>
-  );
 }
 
 /**
@@ -212,24 +171,12 @@ function Form({
   );
 }
 
-function valueOf({ elements }: HTMLFormElement, name: string): string {
-  const input = elements.namedItem(name);
-  return input instanceof HTMLInputElement ? input.value : "";
-}
-
-function emptyPasswords(form: HTMLFormElement): void {
-  for (const input of form.querySelectorAll("input"))
-    if (input.type === "password") input.value = "";
-}
-
 /** Reads the inputs one time: the password is not in the page after that. */
 function takeCredentials(form: HTMLFormElement): Credentials {
-  const credentials = {
+  return {
     userName: valueOf(form, "user-name"),
-    password: valueOf(form, "password"),
+    password: takePassword(form, "password"),
   };
-  emptyPasswords(form);
-  return credentials;
 }
 
 /** Compares the two inputs. The state of the page never has a password. */
@@ -262,7 +209,6 @@ function SignedIn({ status, userName }: { status: Status; userName: string }) {
           ? text.signedIn.privileged
           : text.signedIn.unprivileged}
       </p>
-      <p class="dim">{text.signedIn.limits}</p>
     </div>
   );
 }
@@ -351,31 +297,6 @@ function Access({
   }
 }
 
-function Applications({ session }: { session: BoardSession }) {
-  const board = useMemo(() => new SerialBoard(session), [session]);
-  const read = useCallback(() => readApplications(board), [board]);
-  return (
-    <BoardPart
-      title={english.views.applications}
-      read={read}
-      renderError={(error) =>
-        error instanceof BoardError && (
-          <Failure code={error.kind} message={error.message} />
-        )
-      }
-    >
-      {(state, open, readAgain) => (
-        <ApplicationsView
-          state={state}
-          board={board}
-          open={open}
-          onRead={readAgain}
-        />
-      )}
-    </BoardPart>
-  );
-}
-
 /** The user signed in, and the board permits its management. */
 function canRead({ state }: Status): boolean {
   return state === "privileged" || state === "unprivileged";
@@ -390,18 +311,27 @@ function ConnectedBoard({
   snapshot: BoardSnapshot;
   view: View;
 }) {
+  const board = useMemo(() => new SerialBoard(session), [session]);
   if (!canRead(snapshot.status))
     return <Identification session={session} snapshot={snapshot} />;
   return (
     <>
-      <Navigation current={view} page="connection" views={CONNECTION_VIEWS} />
+      <Navigation current={view} page="connection" />
       {view === "board" ? (
         <Identification session={session} snapshot={snapshot} />
       ) : (
         <>
           {snapshot.isAsleep && <p>{text.asleep}</p>}
           <div hidden={snapshot.isAsleep}>
-            <Applications session={session} />
+            <ManagedBoard
+              board={board}
+              view={view}
+              renderError={(error) =>
+                error instanceof BoardError && (
+                  <Failure code={error.kind} message={error.message} />
+                )
+              }
+            />
           </div>
         </>
       )}
@@ -442,20 +372,25 @@ function Identification({
   );
 }
 
+/** For a connection that the page does not show. */
+const NO_LISTENER = { onChange: () => undefined, onEnd: () => undefined };
+
 type State =
   | { readonly name: "start" }
-  | { readonly name: "waiting" }
+  | { readonly name: "waiting"; readonly text: string }
   | {
       readonly name: "connected";
       readonly session: BoardSession;
       readonly snapshot: BoardSnapshot;
+      /** What occurred before the connection. */
+      readonly note?: ComponentChildren;
     }
   /** After a connection. Without an error, the user ended it. */
   | { readonly name: "end"; readonly error: ConnectionError | undefined };
 
 /** What a screen reader reads when the state changes. An error is an alert. */
 function announcementOf(state: State): string {
-  if (state.name === "waiting") return text.waiting;
+  if (state.name === "waiting") return state.text;
   if (state.name === "connected" && state.snapshot.isAsleep) return text.asleep;
   if (state.name === "end" && !state.error) return text.disconnected;
   return "";
@@ -482,7 +417,7 @@ function Disconnected({
         <Unsupported />
       ) : state.name === "waiting" ? (
         <>
-          <p>{text.waiting}</p>
+          <p>{state.text}</p>
           <button type="button" class="button secondary" onClick={onCancel}>
             {english.cancel}
           </button>
@@ -521,6 +456,79 @@ export function ConnectionView({ view }: { view: View }) {
     setState({ name: "end", error });
   };
 
+  const open = async (
+    port: SerialPort,
+    signal: AbortSignal,
+  ): Promise<BoardSession> => {
+    const session = await BoardSession.open(
+      port,
+      await loadConsole(),
+      {
+        onChange: (snapshot) =>
+          setState((before) =>
+            before.name === "connected"
+              ? {
+                  ...before,
+                  snapshot,
+                  // The note stays until somebody signs in or out.
+                  note:
+                    snapshot.status.state === before.snapshot.status.state &&
+                    before.note,
+                }
+              : before,
+          ),
+        onEnd: (error) => {
+          if (error?.code === "restarted" && !signal.aborted)
+            void start(port, signal, session);
+          else end(error);
+        },
+      },
+      signal,
+    );
+    // Not in an effect: a view that closes before its next frame runs none.
+    signal.addEventListener("abort", () => void session.disconnect());
+    return session;
+  };
+
+  const start = async (
+    port: SerialPort,
+    signal: AbortSignal,
+    /** The session that restarted the board. */
+    before?: BoardSession,
+  ) => {
+    setState({
+      name: "waiting",
+      text: before ? text.restarting : text.waiting,
+    });
+    try {
+      const module = await loadConsole();
+      const restart = before?.restarting;
+      const hasRestarted = await restart?.hasStopped(
+        (port) => BoardSession.open(port, module, NO_LISTENER, signal),
+        signal,
+      );
+      const session = await (restart && hasRestarted
+        ? restart.open((port) => open(port, signal), signal)
+        : open(port, signal));
+      if (before && !hasRestarted) session.needsRestart = before.needsRestart;
+      const { snapshot } = session;
+      setState({
+        name: "connected",
+        session,
+        snapshot,
+        note:
+          restart &&
+          (hasRestarted ? (
+            <p>{text.restarted}</p>
+          ) : (
+            <Failure code="not-restarted" message="" />
+          )),
+      });
+    } catch (error) {
+      end(signal.aborted ? undefined : connectionErrorOf(error));
+    }
+  };
+
   const connect = async () => {
     // A second attempt would replace the only way to stop the first one.
     if (attempt.current) return;
@@ -533,31 +541,7 @@ export function ConnectionView({ view }: { view: View }) {
       attempt.current = undefined;
       return;
     }
-    if (signal.aborted) return;
-    setState({ name: "waiting" });
-    try {
-      const opened = await BoardSession.open(
-        port,
-        await loadConsole(),
-        {
-          onChange: (snapshot) =>
-            setState((before) =>
-              before.name === "connected" ? { ...before, snapshot } : before,
-            ),
-          onEnd: end,
-        },
-        signal,
-      );
-      // Not in an effect: a view that closes before its next frame runs none.
-      signal.addEventListener("abort", () => void opened.disconnect());
-      setState({
-        name: "connected",
-        session: opened,
-        snapshot: opened.snapshot,
-      });
-    } catch (error) {
-      end(signal.aborted ? undefined : connectionErrorOf(error));
-    }
+    if (!signal.aborted) await start(port, signal);
   };
 
   return (
@@ -566,6 +550,9 @@ export function ConnectionView({ view }: { view: View }) {
       <p class="visually-hidden" role="status">
         {announcementOf(state)}
       </p>
+      {state.name === "connected" && state.note && (
+        <div class="head">{state.note}</div>
+      )}
       {state.name === "connected" ? (
         <ConnectedBoard
           session={state.session}

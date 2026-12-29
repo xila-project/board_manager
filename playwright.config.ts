@@ -24,6 +24,7 @@ const preview = "npx vite preview --host 127.0.0.1 --strictPort";
 const WITH_DOUBLE = [
   "applications.test.ts",
   "connection.test.ts",
+  "settings.test.ts",
   "storage_format.test.ts",
 ];
 const chromium = process.env["XILA_CHROMIUM_PATH"];

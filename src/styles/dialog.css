@@ -18,6 +18,12 @@ dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
 
+/* The width of the window, also with a short text. */
+dialog form,
+#operation-content {
+  width: 100%;
+}
+
 dialog .row {
   justify-content: end;
   width: 100%;
