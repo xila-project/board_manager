@@ -41,7 +41,7 @@ const viewOf = (name: string | undefined): View =>
 /** Reads the fragment of an address. An unknown fragment gives the first view. */
 export function readRoute(fragment: string, mode: Mode): Route {
   const [page, name] = fragment.replace(/^#/, "").split("/");
-  if (page !== "demonstration" && mode === "complete") {
+  if (page !== "demonstration" && mode !== "framed") {
     if (page === "firmware") return { page, ...(name && { board: name }) };
     if (page === "connection") return { page, view: viewOf(name) };
     return { page: "start" };

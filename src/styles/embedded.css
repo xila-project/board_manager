@@ -1,0 +1,68 @@
+/*
+ * The page in the frame of the website, which has the header, the footer and
+ * the margins. The frame is as high as its content.
+ */
+:root[data-layout="embedded"] {
+  /* The website has a header of this height over the start of its window. */
+  --window-top: calc(
+    var(--visible-top, 0px) + min(var(--visible-top, 0px), 5rem)
+  );
+  --window-height: max(
+    var(--visible-top, 0px) + var(--visible-height, 100vh) - var(--window-top),
+    30rem
+  );
+  --window-start: max(
+    min(var(--window-top), 100vh - var(--window-height)),
+    0px
+  );
+  --window-end: max(100vh - var(--window-start) - var(--window-height), 0px);
+
+  /* A window has place, also in a short view. documentation/embedding.md. */
+  #application {
+    min-height: 640px;
+  }
+
+  .main {
+    padding-block: 1rem;
+  }
+
+  /* The outline of the focus needs this place. */
+  .wrap,
+  .embedded-bar {
+    max-width: none;
+    padding-inline: 6px;
+  }
+
+  .banner > .wrap {
+    padding-inline: 1rem;
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+
+  dialog {
+    inset-block: var(--window-start) var(--window-end);
+    max-height: calc(var(--window-height) - 2rem);
+  }
+
+  .notice p {
+    inset-block-end: calc(var(--window-end) + 1.25rem);
+  }
+}
+
+.embedded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.embedded-bar a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.embedded-bar a:last-child {
+  margin-inline-start: auto;
+}

@@ -1,10 +1,20 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 
+import { isEmbedded } from "../embedding.ts";
+
 let navigated = false;
 addEventListener("hashchange", () => {
   navigated = true;
 });
+
+/** Shows the start of the page, and moves the focus to a title there. */
+export function focusTitle(title: HTMLElement | null): void {
+  scrollTo(0, 0);
+  // The page around the frame of the website scrolls too.
+  if (isEmbedded()) title?.scrollIntoView();
+  title?.focus({ preventScroll: true });
+}
 
 /**
  * The title of a view. After a change of the view it takes the focus, so that a
@@ -21,13 +31,13 @@ export function Title({
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!navigated && !replaces) return;
-    scrollTo(0, 0);
-    title.current?.focus({ preventScroll: true });
+    if (navigated || replaces) focusTitle(title.current);
   }, []);
+  // The website has its own main title.
+  const Heading = isEmbedded() ? "h2" : "h1";
   return (
-    <h1 ref={title} tabIndex={-1}>
+    <Heading class="title" ref={title} tabIndex={-1}>
       {children}
-    </h1>
+    </Heading>
   );
 }

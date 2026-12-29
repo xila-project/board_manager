@@ -93,6 +93,20 @@ function Footer() {
   );
 }
 
+/** In the place of the header: the way to the start and to the complete page. */
+function EmbeddedBar({ route }: { route: Route }) {
+  return (
+    <div class="embedded-bar small">
+      {(route.page === "firmware" || route.page === "connection") && (
+        <a href="#">{text.frame.start}</a>
+      )}
+      <a href={location.href} target="_blank" rel="noopener noreferrer">
+        {text.frame.full}
+      </a>
+    </div>
+  );
+}
+
 export function Page({
   mode,
   route,
@@ -103,14 +117,25 @@ export function Page({
   children: ComponentChildren;
 }) {
   const view = route.page === "demonstration" ? route.view : undefined;
+  const navigation = view && <Navigation current={view} />;
+  const isEmbedded = mode === "embedded";
+  // The website has its own main part.
+  const Main = isEmbedded ? "div" : "main";
   return (
     <>
       {view && <DemonstrationBanner mode={mode} view={view} />}
-      <Header>{view && <Navigation current={view} />}</Header>
-      <main>
-        <div class="wrap">{children}</div>
-      </main>
-      <Footer />
+      {isEmbedded ? (
+        <EmbeddedBar route={route} />
+      ) : (
+        <Header>{navigation}</Header>
+      )}
+      <Main class="main">
+        <div class="wrap">
+          {isEmbedded && navigation}
+          {children}
+        </div>
+      </Main>
+      {!isEmbedded && <Footer />}
     </>
   );
 }

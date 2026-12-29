@@ -59,7 +59,11 @@ export const english = {
   log: "Log",
   confirmation: (value: string) => `Type ${value} to continue`,
   views: { board: "Board", applications: "Applications", settings: "Settings" },
-  frame: { complete: "Open the complete page" },
+  frame: {
+    complete: "Open the complete page",
+    full: "Open in a full page",
+    start: "Start",
+  },
   demonstration: {
     name: "Demonstration",
     title: "Demonstration. No board is connected.",

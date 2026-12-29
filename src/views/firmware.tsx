@@ -9,7 +9,7 @@ import {
   OperationError,
   type Operation,
 } from "../components/operation_dialog.tsx";
-import { Title } from "../components/title.tsx";
+import { focusTitle, Title } from "../components/title.tsx";
 import { Unsupported } from "../components/unsupported.tsx";
 import { WEBSITE } from "../environment.ts";
 import {
@@ -401,10 +401,7 @@ function Result({
   written: Written;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    scrollTo(0, 0);
-    title.current?.focus({ preventScroll: true });
-  }, []);
+  useEffect(() => focusTitle(title.current), []);
   return (
     <div class="result" role="region" aria-labelledby="result">
       <h2 id="result" ref={title} tabIndex={-1}>
@@ -440,7 +437,7 @@ export function FirmwareView({ route }: { route: FirmwareRoute }) {
   const select = (board: SupportedBoard) => {
     setBoard(board);
     // The user can copy the address or load the page again.
-    history.replaceState(null, "", addressOfBoard(board.identifier));
+    location.replace(addressOfBoard(board.identifier));
   };
   const operation = useMemo(
     () =>
