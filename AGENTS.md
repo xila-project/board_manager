@@ -6,20 +6,21 @@ Read `documentation/decisions/` before you change a design that a record covers.
 
 ## Structure
 
-| Path                       | Content                                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| `src/`                     | The page: TypeScript and Preact                                                       |
-| `src/firmware/`            | The supported boards and the pinned release                                           |
-| `src/locales/`             | Each text of the page                                                                 |
-| `src/board/`               | The `Board` interface and the simulated board                                         |
-| `src/registry/`            | Reads the package registry and its archives                                           |
-| `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
-| `src/styles/tokens.css`    | The design tokens of the website                                                      |
-| `configuration/`           | Plugins of the build                                                                  |
-| `scripts/`                 | Programs that run in Node.js                                                          |
-| `tests/unit/`              | Tests without a browser, with the test runner of Node.js                              |
-| `tests/browser/`           | Tests of the built page, with Playwright                                              |
-| `documentation/decisions/` | Decision records                                                                      |
+| Path                         | Content                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/`                       | The page: TypeScript and Preact                                                                       |
+| `src/firmware/`              | The supported boards and the pinned release                                                           |
+| `src/locales/`               | Each text of the page                                                                                 |
+| `src/board/`                 | The `Board` interface and the simulated board                                                         |
+| `src/registry/`              | Reads the package registry and its archives                                                           |
+| `src/serial/`                | Code that uses a serial port or writes to a board. The page in a frame of another site never loads it |
+| `src/styles/tokens.css`      | The design tokens of the website                                                                      |
+| `configuration/`             | Plugins of the build                                                                                  |
+| `scripts/`                   | Programs that run in Node.js                                                                          |
+| `tests/unit/`                | Tests without a browser, with the test runner of Node.js                                              |
+| `tests/browser/`             | Tests of the built page, with Playwright                                                              |
+| `documentation/embedding.md` | The frame of the website and its messages                                                             |
+| `documentation/decisions/`   | Decision records                                                                                      |
 
 ## Rules
 
@@ -32,6 +33,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 - **Actions.** No dead button. If a function does not work on the connected board, do not show its button, and say in one sentence what works.
 - **Dangerous actions.** Before the action, show the name of the board, what is erased or replaced, what stays and the duration. The button names the action. Do not use a dialog of the browser.
 - **Colours and fonts.** Use the tokens of `src/styles/tokens.css`. Do not add a colour in a component.
+- **Frame of the website.** Only the height and the theme are messages. No message starts an action (decision record 0012). `src/entry.ts` imports no other code.
 - **Views.** Check each view at 390, 768, 1024 and 1440 pixels, in both themes, with the keyboard and with reduced motion. `checkView` in `tests/browser/helpers.ts` does the measurable part.
 - **Firmware.** An update always gives nanoflash the expected partition table. When you pin a release, compare its storage format with the earlier releases (`release:pin` shows the numbers, if the releases name them) and set `storageSince` in `src/firmware/boards.ts` (decision record 0009). Compare the notes about the applications in `src/locales/english.ts` with the storage images.
 - **Passwords.** Only in the input element, and empty before an answer can arrive (decision record 0010). Never in a state, an address, a log or the storage of the browser.
