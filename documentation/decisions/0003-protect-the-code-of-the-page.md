@@ -26,11 +26,12 @@ The build writes this policy into a `<meta>` element (`configuration/content_sec
 
 ```
 default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self';
-img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none';
-form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'
+img-src 'self'; font-src 'self';
+connect-src 'self' https://registry.xila.dev/ https://xila-project.github.io/applications/packages/;
+base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-`'wasm-unsafe-eval'` permits the WebAssembly of nanoflash. It does not permit `eval` for JavaScript.
+The two addresses in `connect-src` are the package registry and its archives ([record 0011](0011-manage-a-board-with-the-module-and-the-registry.md)). `'wasm-unsafe-eval'` permits the WebAssembly of nanoflash and of the browser module of `tools`. It does not permit `eval` for JavaScript.
 
 `src/main.ts` compares `window.top` with `window.self` before it loads another module. In a frame, it loads `src/framed.tsx`. The build fails when a module of `src/serial/` or nanoflash is reachable from this file (`configuration/frame_isolation.ts`). A test opens the page in a frame of another site that permits serial ports, with a sandbox and without one.
 
@@ -38,7 +39,7 @@ form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 
 - RAM, flash memory and CPU time of the device: none.
 - Security: the main purpose of this record.
-- Maintainability: a function that needs another address, for example the registry, changes the policy and its test.
+- Maintainability: a function that needs another address changes the policy and its test.
 
 ## Limits
 

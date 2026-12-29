@@ -12,6 +12,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 | `src/firmware/`            | The supported boards and the pinned release                                           |
 | `src/locales/`             | Each text of the page                                                                 |
 | `src/board/`               | The `Board` interface and the simulated board                                         |
+| `src/registry/`            | Reads the package registry and its archives                                           |
 | `src/serial/`              | Code that uses a serial port or writes to a board. The page in a frame never loads it |
 | `src/styles/tokens.css`    | The design tokens of the website                                                      |
 | `configuration/`           | Plugins of the build                                                                  |
@@ -24,7 +25,8 @@ Read `documentation/decisions/` before you change a design that a record covers.
 
 - **Dependencies.** At run time, only Preact and nanoflash. Each version is exact and at least seven days old. The age does not apply to a package of the maintainer, such as nanoflash (record 0002). No package runs an installation script (`.npmrc`). A new dependency needs a decision record.
 - **Protocols.** No code of a board protocol in this repository (decision record 0006). A new operation goes into the library and the `xila` command first.
-- **Files.** No script, font, image or data from another site, and no analytics.
+- **Files.** No script, font or image from another site, and no analytics. Data comes only from the package registry and its archives (decision record 0011). The policy of the page names both addresses.
+- **Browser module of `tools`.** Do not change the files in `src/serial/xila_tools_browser/`. Replace all of them with a build of one commit, and write this commit and the digest in the README of the directory.
 - **Text of a board or a registry.** Show it as a text node only. Do not use `innerHTML`, `dangerouslySetInnerHTML` or a Trusted Types policy.
 - **Texts of the page.** Put them in `src/locales/`. A text states what the page does today. Use Simplified Technical English. Do not write marketing text.
 - **Actions.** No dead button. If a function does not work on the connected board, do not show its button, and say in one sentence what works.
