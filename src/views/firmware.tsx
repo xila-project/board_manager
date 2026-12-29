@@ -11,6 +11,7 @@ import {
 } from "../components/operation_dialog.tsx";
 import { focusTitle, Title } from "../components/title.tsx";
 import { Unsupported } from "../components/unsupported.tsx";
+import { reportResult } from "../embedding.ts";
 import { WEBSITE } from "../environment.ts";
 import {
   BOARDS,
@@ -136,7 +137,7 @@ function writing(
   variant: Variant,
   onChange: (written: Written | undefined) => void,
   onInstall: () => void,
-): Operation {
+): Operation & { leave(): void } {
   const words = text[variant];
   const isUpdate = variant === "update";
   const storage = isUpdate ? storageCheckOf(board) : undefined;
@@ -169,6 +170,8 @@ function writing(
     ),
   );
   const lines: string[] = [];
+  /** The operation started, and waits for a step of the user. */
+  let waiting = false;
   // An error shows when the user starts the operation.
   installer.prepare().catch(() => undefined);
   return {
@@ -197,6 +200,9 @@ function writing(
     steps,
     note: text.note,
     done: words.done(board.name),
+    leave: () => {
+      if (waiting) reportResult(variant, board, "cancelled");
+    },
     run: async (progress, allPorts, show) => {
       const start = performance.now();
       const log = (text: string) => {
@@ -214,6 +220,7 @@ function writing(
       log(`${words.name}, ${board.name}, ${RELEASE.tag}`);
       // The result of an earlier operation is not true any more.
       onChange(undefined);
+      waiting = true;
       try {
         let result = await installer.install(report, { allPorts, log });
         if (result.name === "unknown-storage") {
@@ -232,8 +239,14 @@ function writing(
         }
         if (result.name !== "done") return text.bootloader;
         onChange({ ...result, board, variant, log: lines });
+        waiting = false;
+        reportResult(variant, board, "success");
         return undefined;
       } catch (error) {
+        waiting = false;
+        const isCancelled =
+          error instanceof InstallationError && error.kind === "no-port-chosen";
+        reportResult(variant, board, isCancelled ? "cancelled" : "failure");
         log(error instanceof Error ? error.message : String(error));
         throw errorOf(error, board, variant, allPorts, onInstall);
       }
@@ -480,7 +493,10 @@ export function FirmwareView({ route }: { route: FirmwareRoute }) {
           key={open}
           operation={operation}
           onDone={() => undefined}
-          onClose={() => setOpen(undefined)}
+          onClose={() => {
+            operation.leave();
+            setOpen(undefined);
+          }}
         />
       )}
     </>

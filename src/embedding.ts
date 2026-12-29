@@ -1,11 +1,16 @@
 import { WEBSITE } from "./environment.ts";
+import type { SupportedBoard } from "./firmware/boards.ts";
+import type { Variant } from "./firmware/release.ts";
 
 /**
  * The complete page as a part of a page of the website.
  * documentation/embedding.md describes the messages.
  */
 const HEIGHT = "xila-board-manager-height";
+const RESULT = "xila-board-manager-result";
 const THEME = "xila-board-manager-theme";
+
+const send = (message: object) => window.parent.postMessage(message, WEBSITE);
 
 const root = () => document.documentElement;
 
@@ -29,7 +34,7 @@ export function embed(): void {
   });
   new ResizeObserver(() => {
     const height = Math.ceil(document.body.getBoundingClientRect().height);
-    window.parent.postMessage({ type: HEIGHT, height }, WEBSITE);
+    send({ type: HEIGHT, height });
   }).observe(document.body);
 }
 
@@ -57,4 +62,17 @@ export function showInView(show: () => void): void {
     show();
   });
   setTimeout(() => visible.observe(document.body), SCROLL_MILLISECONDS);
+}
+
+/**
+ * Tells the website that an installation or an update ended, so that it can
+ * count them. Only these three values leave the frame. Outside the frame of the
+ * website, the page sends nothing.
+ */
+export function reportResult(
+  action: Variant,
+  { identifier }: SupportedBoard,
+  result: "success" | "failure" | "cancelled",
+): void {
+  if (isEmbedded()) send({ type: RESULT, action, board: identifier, result });
 }
