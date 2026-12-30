@@ -19,10 +19,13 @@ const NOTICE_MILLISECONDS = 5000;
 export function BoardPart<State>({
   title,
   read,
+  isHidden = false,
   renderError,
   children,
 }: {
   title: string;
+  /** The windows are not in the view, so it does not hide them. */
+  isHidden?: boolean;
   read: () => Promise<State>;
   renderError?: (error: unknown) => ReactNode;
   children: (state: State, open: Open, readAgain: () => void) => ReactNode;
@@ -87,6 +90,7 @@ export function BoardPart<State>({
         <OperationDialog
           key={operation.question}
           operation={operation}
+          isHidden={isHidden}
           onDone={() => {
             setNotice(operation.done);
             void readAgain();

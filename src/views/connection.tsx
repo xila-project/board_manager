@@ -17,7 +17,7 @@ import { Unsupported } from "../components/unsupported.tsx";
 import { BOARDS } from "../firmware/boards.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english } from "../locales/english.ts";
-import { FIRMWARE_ADDRESS, type View } from "../route.ts";
+import { FIRMWARE_ADDRESS, guardSession, type View } from "../route.ts";
 import {
   BoardSession,
   isSignedIn,
@@ -159,7 +159,7 @@ function Form({
       {error && <BoardFailure error={error} texts={errors} />}
       {children}
       {/* A disabled button loses the focus. */}
-      <Button type="submit" aria-disabled={isWorking}>
+      <Button type="submit" size="lg" aria-disabled={isWorking}>
         {action}
       </Button>
       <p className="small" role="status">
@@ -328,6 +328,7 @@ function ConnectedBoard({
             <ManagedBoard
               board={board}
               view={view}
+              isHidden={snapshot.isAsleep}
               renderError={(error) =>
                 error instanceof BoardError && (
                   <BoardFailure
@@ -418,7 +419,7 @@ function Disconnected({
       ) : state.name === "waiting" ? (
         <>
           <p>{state.text}</p>
-          <Button variant="outline" onClick={onCancel}>
+          <Button size="lg" variant="outline" onClick={onCancel}>
             {english.cancel}
           </Button>
         </>
@@ -426,7 +427,7 @@ function Disconnected({
         <>
           {error && <BoardFailure error={error} />}
           {state.name === "end" && !error && <p>{text.disconnected}</p>}
-          <Button onClick={onConnect}>
+          <Button size="lg" onClick={onConnect}>
             {error ? text.again : text.connect}
           </Button>
           <p className="small">{text.port}</p>
@@ -450,6 +451,10 @@ export function ConnectionView({ view }: { view: View }) {
     document.addEventListener("visibilitychange", wake);
     return () => document.removeEventListener("visibilitychange", wake);
   }, [session]);
+
+  const isUsed =
+    state.name === "connected" && isSignedIn(state.snapshot.status);
+  useEffect(() => (isUsed ? guardSession() : undefined), [isUsed]);
 
   const end = (error?: ConnectionError) => {
     attempt.current = undefined;

@@ -13,16 +13,19 @@ import { SettingsView } from "./settings.tsx";
 export function ManagedBoard({
   board,
   view,
+  isHidden = false,
   renderError,
 }: {
   board: Board;
   view: Exclude<View, "board">;
+  isHidden?: boolean;
   renderError?: (error: unknown) => ReactNode;
 }) {
   const readList = useCallback(() => readApplications(board), [board]);
   const readSettings = useCallback(() => board.settings(), [board]);
   const properties = {
     title: text.views[view],
+    isHidden,
     ...(renderError && { renderError }),
   };
   return view === "settings" ? (

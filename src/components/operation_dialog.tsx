@@ -173,10 +173,16 @@ const keepOpen = (event: BeforeUnloadEvent) => event.preventDefault();
  */
 export function OperationDialog({
   operation,
+  isHidden = false,
   onDone,
   onClose,
 }: {
   operation: Operation;
+  /**
+   * The view of the window is hidden. A question then closes. An operation that
+   * runs stays, and shows its state again with the view.
+   */
+  isHidden?: boolean;
   onDone: () => void;
   onClose: (hasFailed: boolean) => void;
 }) {
@@ -197,6 +203,9 @@ export function OperationDialog({
     (accepted || condition === undefined);
 
   useEffect(() => showInView(() => setVisible(true)), []);
+  useEffect(() => {
+    if (isHidden && state.name !== "work") onClose(state.name === "failure");
+  }, [isHidden]);
 
   /** The button that had the focus is not in the window any more. */
   const showStart = () => {
@@ -266,7 +275,7 @@ export function OperationDialog({
 
   return (
     <Dialog
-      open={isVisible}
+      open={isVisible && !isHidden}
       disablePointerDismissal
       onOpenChange={() => {
         // Escape does not hide an operation that runs.
@@ -347,17 +356,22 @@ export function OperationDialog({
           </div>
           {state.name !== "work" && (
             <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>
+              <DialogClose render={<Button size="lg" variant="outline" />}>
                 {state.name === "failure" ? text.close : text.cancel}
               </DialogClose>
               {otherWay && (
-                <Button variant="outline" onClick={() => startAgain(otherWay)}>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => startAgain(otherWay)}
+                >
                   {otherWay.action}
                 </Button>
               )}
               {!(state.name === "failure" && state.isFinal && !alternative) && (
                 <Button
                   type="submit"
+                  size="lg"
                   variant={dangerous ? "destructive" : "default"}
                   disabled={!confirmed}
                 >

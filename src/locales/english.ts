@@ -68,6 +68,11 @@ export const english = {
     },
   },
   navigation: "Board",
+  leaving: {
+    question: "Disconnect the board?",
+    content: "Input that you did not save is lost.",
+    action: "Disconnect",
+  },
   cancel: "Cancel",
   close: "Close",
   again: "Try again",

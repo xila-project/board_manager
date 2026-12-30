@@ -170,6 +170,7 @@ test("a board that cannot do an operation gets the offer of an update", async ({
   await expect(heading(page)).toBeVisible();
   await checkView(page);
   await page.getByRole("link", { name: "Install or update Xila" }).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Install or update Xila" }),
   ).toBeVisible();

@@ -8,9 +8,15 @@ import { createRoot } from "react-dom/client";
 import { PolicyProvider } from "xila-web-interface/parts/policy_provider";
 
 import { Page } from "./components/frame.tsx";
+import {
+  OperationDialog,
+  type Operation,
+} from "./components/operation_dialog.tsx";
 import type { Mode } from "./environment.ts";
 import { english as text } from "./locales/english.ts";
 import {
+  keepSession,
+  leaveSession,
   readRoute,
   restoreView,
   type FirmwareRoute,
@@ -41,6 +47,18 @@ interface SerialViews {
   readonly Connection?: ComponentType<{ view: View }>;
 }
 
+/** The question before a view that ends the session with a board. */
+const LEAVING: Operation = {
+  question: text.leaving.question,
+  title: text.leaving.question,
+  content: <p>{text.leaving.content}</p>,
+  action: text.leaving.action,
+  steps: {},
+  note: "",
+  done: "",
+  run: () => Promise.resolve(undefined),
+};
+
 function Application({
   mode,
   Firmware,
@@ -48,10 +66,17 @@ function Application({
 }: { mode: Mode } & SerialViews) {
   const [route, setRoute] = useState(() => readRoute(location.hash, mode));
 
+  /** The address that would end the session with a board. */
+  const [asked, setAsked] = useState<string>();
+
   // Before the first paint, so that no change of the address is missed.
   useLayoutEffect(() => {
-    const change = () => {
-      if (!restoreView()) setRoute(readRoute(location.hash, mode));
+    const change = (event: HashChangeEvent) => {
+      if (restoreView()) return;
+      const next = readRoute(location.hash, mode);
+      const address = keepSession(event, next);
+      setAsked(address);
+      if (address === undefined) setRoute(next);
     };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
@@ -71,6 +96,13 @@ function Application({
         <Connection view={route.view} />
       ) : (
         <StartView />
+      )}
+      {asked !== undefined && (
+        <OperationDialog
+          operation={LEAVING}
+          onDone={() => leaveSession(asked)}
+          onClose={() => setAsked(undefined)}
+        />
       )}
     </Page>
   );
