@@ -23,7 +23,7 @@
     "nanoflash": "0.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "xila-web-interface": "github:xila-project/web_interface#356da686a976a84e4892c2981cd0f81c74886569"
+    "xila-web-interface": "github:xila-project/web_interface#44b3dcf3b7b9c7829a8dac60e20cb06f48363407"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
