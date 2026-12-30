@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
-export const WIDTHS = [390, 768, 1024, 1440] as const;
+export const WIDTHS = [320, 390, 768, 1024, 1440] as const;
 export const THEMES = ["light", "dark"] as const;
 
 /**

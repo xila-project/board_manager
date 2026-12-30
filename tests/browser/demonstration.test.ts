@@ -15,6 +15,36 @@ test("the start view opens the demonstration", async ({ page }) => {
   ).toBeFocused();
 });
 
+test("the header has the pages, also in the menu of a phone", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto("/");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await pages.getByRole("link", { name: "Firmware" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Install or update Xila" }),
+  ).toBeFocused();
+  await expect(pages.getByRole("link", { name: "Firmware" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Menu" }).press("Enter");
+  const menu = page.getByRole("dialog");
+  await checkView(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await menu.getByRole("link", { name: "Your board" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your board" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 for (const view of ["board", "applications", "settings"])
   test(`the view ${view} is accessible at each width in both themes`, async ({
     page,
