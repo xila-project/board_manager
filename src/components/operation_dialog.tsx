@@ -142,7 +142,7 @@ function Steps({
   const names = Object.values(steps);
   return (
     <>
-      {completed !== undefined && (
+      {names.length > 0 && completed !== undefined && (
         <Progress
           value={((step + completed) / names.length) * 100}
           aria-label={title}
