@@ -27,7 +27,11 @@ import {
 } from "../firmware/release.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english, GUIDE, type Note } from "../locales/english.ts";
-import { addressOfBoard, type FirmwareRoute } from "../route.ts";
+import {
+  addressOfBoard,
+  CONNECTION_ADDRESS,
+  type FirmwareRoute,
+} from "../route.ts";
 import {
   INSTALLATION_STEPS,
   InstallationError,
@@ -35,7 +39,7 @@ import {
   type InstallationStep,
 } from "../serial/installer.ts";
 import { createStorageCheck } from "../serial/storage_format.ts";
-import { hasWebSerial } from "../serial/support.ts";
+import { hasWebSerial } from "../web_serial.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
@@ -172,14 +176,14 @@ function writing(
     title: words.working(board.name),
     content: (
       <div class={isUpdate ? "stack" : "warning stack"}>
-        {asksFirst && asksFirst.message}
-        {isUpdate && <p>{text.update.older(formatDay(BUILD.date))}</p>}
         <Facts
           rows={[
             ...effects(board, variant),
             [text.duration, text.durationValue],
           ]}
         />
+        {asksFirst && asksFirst.message}
+        {isUpdate && <p>{text.update.older(formatDay(BUILD.date))}</p>}
         {!hasNoTable && <p>{words.warning}</p>}
         <p>
           {text.port} {text.portName[board.identifier]}
@@ -309,17 +313,26 @@ function Way({
   onStart: () => void;
 }) {
   const words = text[variant];
+  const others = notes.filter(({ hasXila }) => hasXila);
   return (
     <div class="way stack">
       <h3>{words.name}</h3>
       <p class="dim">{wordsOf(board, variant).purpose}</p>
-      <Notes notes={notes} />
+      <Notes notes={notes.filter(({ hasXila }) => !hasXila)} />
       <Facts
         rows={[
           ...effects(board, variant),
           [text.download, formatSize(downloadSize(board, variant))],
         ]}
       />
+      {others.length > 0 && (
+        <details>
+          <summary>{text.hasXila}</summary>
+          <div class="stack">
+            <Notes notes={others} />
+          </div>
+        </details>
+      )}
       {hasWebSerial() && (
         <button
           type="button"
@@ -367,18 +380,13 @@ function BoardDetails({
           ],
         ]}
       />
-      {!hasWebSerial() && (
-        <Unsupported>
-          <Notes notes={[text.commandLine]} />
-        </Unsupported>
-      )}
-      <Way board={board} variant="update" onStart={() => onStart("update")} />
       <Way
         board={board}
         variant="install"
         notes={notes.filter(({ installation }) => installation)}
         onStart={() => onStart("install")}
       />
+      <Way board={board} variant="update" onStart={() => onStart("update")} />
       <p class="small">
         <a href={`${WEBSITE}${GUIDE}`}>{text.guide}</a>
       </p>
@@ -417,7 +425,9 @@ function Result({
       {variant === "update" && board.storageSince && !board.storageMoved && (
         <Notes notes={[text.update.notStarted]} />
       )}
-      <p>{text.limits}</p>
+      <p>
+        {text.limits} <a href={CONNECTION_ADDRESS}>{english.start.connect}</a>
+      </p>
       <Log lines={log} />
     </div>
   );
@@ -454,6 +464,7 @@ export function FirmwareView({ route }: { route: FirmwareRoute }) {
       <div class="head">
         <Title>{text.title}</Title>
         <p class="lead">{text.introduction(formatDay(BUILD.date))}</p>
+        {!hasWebSerial() && <Unsupported />}
       </div>
       {/* An open window keeps the focus, so the result shows after it. */}
       {written && !open && <Result written={written} />}

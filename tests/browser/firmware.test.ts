@@ -81,7 +81,10 @@ test("an installation needs the name of the board, then writes each file", async
     "href",
     "https://www.xila.dev/board-flasher/#start-xila",
   );
-  await expect(page.locator("details")).not.toHaveAttribute("open");
+  await expect(
+    page.getByRole("link", { name: "Connect a board" }),
+  ).toHaveAttribute("href", "#connection");
+  await expect(page.locator("details.log")).not.toHaveAttribute("open");
   await page.getByText("Log", { exact: true }).click();
   const log = await page.getByRole("group", { name: "Log" }).innerText();
   expect(log.replace(/^[\d.]+ s: /gm, "").split("\n")).toEqual([
@@ -327,9 +330,15 @@ test("only a board with a microSD card keeps the files on a card", async ({
   const card = page.getByText("the microSD card", { exact: true });
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
   await expect(card).toBeVisible();
-  await expect(
-    page.getByText("a card that a build from before 28 December 2026 wrote"),
-  ).toBeVisible();
+  // The notes about an older build do not stop the user of a new board.
+  const older = page.getByText(
+    "a card that a build from before 28 December 2026 wrote",
+  );
+  await expect(older).toBeHidden();
+  await page.getByText("If the board already has Xila").click();
+  await expect(older).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back up" })).toBeVisible();
+  await checkView(page);
   const link = (name: string) => page.getByRole("link", { name, exact: true });
   await expect(link(RELEASE.tag)).toHaveAttribute(
     "href",
@@ -342,6 +351,11 @@ test("only a board with a microSD card keeps the files on a card", async ({
   await page.getByRole("radio", { name: "WT32-SC01 ESP32" }).check();
   await expect(card).toHaveCount(0);
   await expect(page.getByText("none of your data")).toBeVisible();
+  await expect(page.getByText("If the board already has Xila")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    "Install",
+    "Update",
+  ]);
 });
 
 test("an address selects a board, and starts nothing", async ({ page }) => {
@@ -459,9 +473,20 @@ test("a browser without Web Serial shows no button for an installation", async (
   await page.addInitScript(() => {
     delete (Navigator.prototype as { serial?: unknown }).serial;
   });
+  const notice = page.getByText("cannot open a USB port");
+  await page.goto("/");
+  await expect(notice).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Explore the demonstration" }),
+  ).toBeVisible();
+  for (const name of ["Install or update Xila", "Connect a board"])
+    await expect(page.getByRole("link", { name })).toHaveCount(0);
+  await checkView(page);
   await page.goto("/#firmware");
+  // The user sees it before the selection of a board.
+  await expect(notice).toBeVisible();
   await page.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
-  await expect(page.getByText("cannot open a USB port")).toBeVisible();
+  await expect(notice).toHaveCount(1);
   await expect(
     page.getByRole("link", { name: "Command line" }),
   ).toHaveAttribute(

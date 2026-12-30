@@ -10,6 +10,8 @@ export interface Note {
   readonly text: string;
   /** The note is only for an installation. */
   readonly installation?: boolean;
+  /** The note is only for a board that has Xila. */
+  readonly hasXila?: boolean;
   /** A path of the website, or an address of another website. */
   readonly link?: { readonly name: string; readonly path: string };
 }
@@ -49,8 +51,14 @@ export const english = {
     problem: "Report a problem",
     website: "xila.dev",
   },
-  unsupported:
-    "This browser cannot open a USB port. Open this page in Chrome, Edge, Opera or Zen on a computer. You can still explore the demonstration.",
+  unsupported: {
+    message:
+      "This browser cannot open a USB port. Open this page in Chrome, Edge, Opera, Zen or a current Firefox on a computer. On Linux, you can also build Xila and write it to the board from the command line.",
+    link: {
+      name: "Command line",
+      path: `${GUIDE}#before-you-build-the-firmware`,
+    },
+  },
   navigation: "Board",
   cancel: "Cancel",
   close: "Close",
@@ -82,13 +90,7 @@ export const english = {
     title: "Install or update Xila",
     introduction: (day: string) =>
       `This page writes the development build of ${day} to your board. Use it to evaluate Xila, not in products in the field.`,
-    commandLine: {
-      text: "On Linux, you can also build Xila and write it to the board from the command line.",
-      link: {
-        name: "Command line",
-        path: `${GUIDE}#before-you-build-the-firmware`,
-      },
-    } as Note,
+    hasXila: "If the board already has Xila",
     boards: "Your board",
     notes: {
       "wt32-sc01-plus": [
@@ -99,6 +101,7 @@ export const english = {
         {
           text: "If the board has Xila from before 20 December 2026, an installation can leave old password hashes and the Wi-Fi password in the flash memory. Before you give this board away, erase its complete flash memory.",
           installation: true,
+          hasXila: true,
           link: {
             name: "Give a panel away",
             path: "/how-to/look-after-a-panel/#give-a-panel-away",
@@ -107,6 +110,7 @@ export const english = {
         {
           text: "To keep your files, copy the complete flash memory first. The copy is useful only with the Xila build that is on the board now. Keep it private: it holds password hashes and the Wi-Fi password. A restore of this copy is not tested on a board.",
           installation: true,
+          hasXila: true,
           link: {
             name: "Back up",
             path: "/how-to/look-after-a-panel/#back-up",
@@ -165,6 +169,7 @@ export const english = {
     memoryCard: (day: string): Note => ({
       text: `An installation does not change a microSD card. But the new Xila cannot read a card that a build from before ${day} wrote, so do not use a card to move files from such a build.`,
       installation: true,
+      hasXila: true,
     }),
     chip: "Chip",
     release: "Release",
@@ -279,7 +284,7 @@ export const english = {
         "The board did not say which storage format it has. Nothing is changed yet.",
       copy: {
         "wt32-sc01-plus":
-          "To keep your files, close this window and copy the complete flash memory first. The installation part of this page has the link.",
+          'To keep your files, close this window and copy the complete flash memory first. The link is under "If the board already has Xila".',
       } as Partial<Record<string, string>>,
     },
     port: "After you continue, the browser asks which port this page can use.",
@@ -305,8 +310,7 @@ export const english = {
     reset: "The board did not restart. Press its reset button.",
     notCompared:
       "The page did not compare the content of the board with the files, because the board does not permit it.",
-    limits:
-      "To add, update or remove applications, connect the board from the start of this page.",
+    limits: "To add, update or remove applications, connect the board.",
     unwritten: "Nothing is changed on the board.",
     errors: {
       "no-port-chosen": "No port is selected.",

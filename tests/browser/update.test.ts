@@ -36,7 +36,7 @@ test("an update writes the firmware on a board with the same partition table", a
   const errors = collectErrors(page);
   const dialog = await openUpdate(page, [updateSession(EQUAL)]);
   await expect(dialog).toHaveAccessibleDescription(
-    /^If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update.*Replaced.*the firmware.*Stays.*accounts, applications, files, settings/,
+    /^Replaced.*the firmware.*Stays.*accounts, applications, files, settings.*If the Xila on your board was built before 28 December 2026, or if you do not know its build date, do not update/,
   );
   await expect(dialog).toContainText("open Settings, then About");
   await expect(dialog).toContainText(
@@ -307,9 +307,4 @@ test("the view shows what each way changes", async ({ page }) => {
   await expect(button).toBeVisible();
   await expect(page.getByText(DATA, { exact: true })).toHaveCount(2);
   await checkView(page);
-  // The notes about an installation are not above the update.
-  const place = async (locator: Locator) => (await locator.boundingBox())?.y;
-  expect(await place(page.getByText("old password hashes"))).toBeGreaterThan(
-    (await place(button)) ?? Infinity,
-  );
 });
