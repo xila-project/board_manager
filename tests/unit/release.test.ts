@@ -23,6 +23,7 @@ import {
   RELEASE,
   type Release,
 } from "../../src/firmware/release.ts";
+import { CONSOLE_PROTOCOL } from "../../src/serial/console_module.ts";
 
 const BOARD: SupportedBoard = {
   identifier: "example",
@@ -61,16 +62,20 @@ function manifest(changes: object = {}): string {
   return JSON.stringify({ board: [{ ...board, ...changes }] });
 }
 
+const FACTS = '{"storage-format": 3, "console-protocol": 5, "new": {}}';
+
 /** The files of a small release, with correct sums. */
 function files(
   text = manifest(),
   firmware = "firmware",
+  facts = FACTS,
 ): Map<string, Uint8Array> {
   const content = new Map([
     ["example-install.json", encode(text)],
     ["example-layout.toml", encode(LAYOUT)],
     ["example.bin", encode(firmware)],
     ["example-update.json", encode(manifest())],
+    ["release.json", encode(facts)],
   ]);
   const sums = [...content].map(([name, bytes]) => `${sha256(bytes)}  ${name}`);
   return content.set("SHA256SUMS", encode(`${sums.join("\n")}\n`));
@@ -122,29 +127,38 @@ test("a release is described with the size and the digest of each file", async (
   );
 });
 
-/** The files of a release with a file that has facts about it. */
-function filesWithFacts(facts: string): Map<string, Uint8Array> {
+/** Describes a release that gives these facts about itself. */
+const describeFacts = (facts: object) =>
+  describeFiles(files(undefined, undefined, JSON.stringify(facts)));
+
+test("a release with an older or unknown console protocol is refused", async () => {
+  const release = (protocol?: unknown) =>
+    describeFacts({ "storage-format": 3, "console-protocol": protocol });
+  await release(CONSOLE_PROTOCOL);
+  await release(CONSOLE_PROTOCOL + 1);
+  await assert.rejects(
+    release(CONSOLE_PROTOCOL - 1),
+    /development-2026-12-28-1fca2bf7b8 has the console protocol 4, and the page needs 5/,
+  );
+  for (const wrong of [undefined, null, "5", 5.5, 0])
+    await assert.rejects(release(wrong), /no correct console-protocol/);
   const content = files();
   const sums = new TextDecoder().decode(content.get("SHA256SUMS"));
-  const line = `${sha256(encode(facts))}  release.json\n`;
-  return content
-    .set("release.json", encode(facts))
-    .set("SHA256SUMS", encode(`${sums}${line}`));
-}
+  content.set("SHA256SUMS", encode(sums.replace(/.*release\.json\n/, "")));
+  await assert.rejects(
+    describeFiles(content),
+    /has no release\.json: its console protocol is unknown/,
+  );
+});
 
-test("a release can name its storage format", async (t) => {
-  const content = filesWithFacts('{"storage-format": 3, "new": {}}');
+test("a release names its storage format", async (t) => {
+  const content = files();
   const release = await describeFiles(content);
   assert.equal(release.storageFormat, 3);
-  assert.ok(!("storageFormat" in (await describeFiles(files()))));
-  for (const wrong of [
-    "{}",
-    '{"storage-format": "1"}',
-    '{"storage-format": 0}',
-  ])
+  for (const wrong of [undefined, "1", 0])
     await assert.rejects(
-      describeFiles(filesWithFacts(wrong)),
-      /no storage format/,
+      describeFacts({ "console-protocol": 5, "storage-format": wrong }),
+      /no correct storage-format/,
     );
   // A number that a person changed does not pass the build.
   const { storageFormat, ...unnamed } = release;
@@ -222,7 +236,7 @@ test("the copy keeps correct files, replaces wrong ones and refuses the others",
   const release = await describeFiles(content);
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
-    4,
+    5,
   );
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
@@ -256,7 +270,7 @@ test("a filled image covers its partition, and the manifest has its digest", asy
   });
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
-    4,
+    5,
   );
   const image = read("example.bin");
   assert.equal(image.length, 4096);
@@ -481,7 +495,7 @@ test("the copy holds the update, and a changed table in release.json is refused"
   const release = await describeFiles(content);
   assert.equal(
     await copyRelease(release, [BOARD], sourceOf(content), directory),
-    4,
+    5,
   );
   const present = release.updates["example"];
   assert.ok(present);

@@ -28,6 +28,12 @@ export type ConsoleSession = Omit<
   | typeof Symbol.dispose
 >;
 
+/**
+ * The version of the console protocol of the browser module. The module does not
+ * give it. `scripts/pin_release.ts` refuses a release with an older version.
+ */
+export const CONSOLE_PROTOCOL = 5;
+
 /** The browser module of xila-project/tools, which has the protocol (decision record 0006). */
 export interface ConsoleModule {
   readonly ConsoleSession: new (options?: Module.Options) => ConsoleSession;

@@ -15,6 +15,7 @@ import {
   type ReleaseFile,
   type UpdateDescription,
 } from "../src/firmware/release.ts";
+import { CONSOLE_PROTOCOL } from "../src/serial/console_module.ts";
 import { readLayout, type Layout } from "./layout.ts";
 
 /** Reads one file of a release by its name. */
@@ -225,17 +226,21 @@ export function describeUpdate(
   return { image: firmware.path, partitionTable: { offset, rows } };
 }
 
-/** Reads the only fact that the page uses. Later releases can have others. */
-function readStorageFormat(text: string): number {
-  const format = (JSON.parse(text) as { "storage-format"?: unknown })[
-    "storage-format"
-  ];
-  if (typeof format !== "number" || !Number.isSafeInteger(format) || format < 1)
-    throw new Error(`${FACTS} has no storage format`);
-  return format;
+type Fact = "storage-format" | "console-protocol";
+
+/** Reads one of the facts that the page uses. Later releases can have others. */
+function readFact(text: string, name: Fact): number {
+  const fact = (JSON.parse(text) as Partial<Record<Fact, unknown>>)[name];
+  if (typeof fact !== "number" || !Number.isSafeInteger(fact) || fact < 1)
+    throw new Error(`${FACTS} has no correct ${name}`);
+  return fact;
 }
 
-/** Describes a release: the size and the digest of each file that the page needs. */
+/**
+ * Describes a release: the size and the digest of each file that the page needs.
+ * Refuses a release whose console protocol is older than the one of the page, or
+ * not known: after the installation, the page could not manage the board.
+ */
 export async function describeRelease(
   repository: string,
   tag: string,
@@ -261,6 +266,15 @@ export async function describeRelease(
       throw new Error(`${name} has a different digest in the release`);
     return { bytes, file: { name, size: bytes.length, sha256: digest } };
   };
+  if (!sums.has(FACTS))
+    throw new Error(`${tag} has no ${FACTS}: its console protocol is unknown`);
+  const facts = await read(FACTS);
+  const content = text.decode(facts.bytes);
+  const protocol = readFact(content, "console-protocol");
+  if (protocol < CONSOLE_PROTOCOL)
+    throw new Error(
+      `${tag} has the console protocol ${protocol}, and the page needs ${CONSOLE_PROTOCOL}`,
+    );
   const entries: Record<string, ReleaseFile[]> = {};
   const updates: Record<string, UpdateDescription> = {};
   for (const board of boards) {
@@ -290,15 +304,11 @@ export async function describeRelease(
       ...describeUpdate(board, text.decode(update.bytes), layout, installation),
     };
   }
-  // A release from before this file does not name its storage format.
-  const facts = sums.has(FACTS) && (await read(FACTS));
   return {
     repository,
     tag,
-    ...(facts && {
-      storageFormat: readStorageFormat(text.decode(facts.bytes)),
-      facts: facts.file,
-    }),
+    storageFormat: readFact(content, "storage-format"),
+    facts: facts.file,
     boards: entries,
     updates,
   };
@@ -428,7 +438,7 @@ async function checkRelease(
 ): Promise<void> {
   const read = (name: string) =>
     fs.readFileSync(path.join(directory, name), "utf8");
-  if (storageFormat !== (facts && readStorageFormat(read(facts.name))))
+  if (storageFormat !== (facts && readFact(read(facts.name), "storage-format")))
     throw new Error("the storage format differs from the file of the release");
   for (const board of supported) {
     const installation = filesOfManifest(

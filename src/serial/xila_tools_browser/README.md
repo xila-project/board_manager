@@ -8,7 +8,7 @@ The archive `xila-tools-browser.tar.gz` of this build has the SHA-256 `3314f87a6
 mise run build:browser
 ```
 
-Then compare `target/xila-tools-browser.tar.gz.sha256` with this file, and copy the files of `target/browser-module/`, without `xila_tools_browser_bg.wasm.d.ts`. Decision record [0011](../../../documentation/decisions/0011-manage-a-board-with-the-module-and-the-registry.md) gives the reason for the copy.
+Then compare `target/xila-tools-browser.tar.gz.sha256` with this file, and copy the files of `target/browser-module/`, without `xila_tools_browser_bg.wasm.d.ts`. If the version of the console protocol changed, change `CONSOLE_PROTOCOL` in `../console_module.ts`. Decision record [0011](../../../documentation/decisions/0011-manage-a-board-with-the-module-and-the-registry.md) gives the reason for the copy.
 
 A unit test compares the files with these SHA-256 digests. Replace the digests together with the files:
 
