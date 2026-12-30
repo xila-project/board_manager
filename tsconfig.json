@@ -7,7 +7,7 @@
     "paths": { "#console_module": ["./src/serial/console_module.ts"] },
     "types": ["node", "vite/client"],
     "jsx": "react-jsx",
-    "jsxImportSource": "preact",
+    "jsxImportSource": "react",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,

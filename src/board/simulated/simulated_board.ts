@@ -9,6 +9,7 @@ import {
   type Progress,
   type Settings,
 } from "../board.ts";
+import { readTag, RELEASE } from "../../firmware/release.ts";
 import { english } from "../../locales/english.ts";
 import { checkNetwork, checkSettings, necessaryStorage } from "./limits.ts";
 import { previousVersion, SIMULATED_CATALOG } from "./catalog.ts";
@@ -83,7 +84,7 @@ export class SimulatedBoard implements Board {
       name: "WT32-SC01 Plus",
       chip: "ESP32-S3",
       connection: "native",
-      firmware: { version: "0.1.0", date: "2026-12-28", commit: "1fca2bf7b8" },
+      firmware: { version: "0.1.0", ...readTag(RELEASE.tag) },
       storage: { size: STORAGE_SIZE, applications, other: OTHER_FILES },
     };
   }

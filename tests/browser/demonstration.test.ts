@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { readTag, RELEASE } from "../../src/firmware/release.ts";
+import { formatDay } from "../../src/format.ts";
 import { checkView, collectErrors } from "./helpers.ts";
 
 test("the start view opens the demonstration", async ({ page }) => {
@@ -15,11 +17,93 @@ test("the start view opens the demonstration", async ({ page }) => {
   ).toBeFocused();
 });
 
+test("the header has the pages, also in the menu of a phone", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto("/");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await pages.getByRole("link", { name: "Install or update" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Install or update Xila" }),
+  ).toBeFocused();
+  await expect(
+    pages.getByRole("link", { name: "Install or update" }),
+  ).toHaveAttribute("aria-current", "true");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Menu" }).press("Enter");
+  const menu = page.getByRole("dialog");
+  await checkView(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await menu.getByRole("link", { name: "Your board" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your board" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.goBack();
+  await expect(menu).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the simulated board has the firmware of the release", async ({
+  page,
+}) => {
+  const { date, commit } = readTag(RELEASE.tag);
+  await page.goto("/#demonstration/board");
+  for (const value of [formatDay(date), commit])
+    await expect(
+      page.getByRole("definition").getByText(value, { exact: true }),
+    ).toBeVisible();
+});
+
+test("large text on a phone breaks no word of a list", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const address of [
+    "#firmware/wt32-sc01-plus",
+    "#demonstration/board",
+    "#demonstration/applications",
+    "#demonstration/settings",
+  ]) {
+    await page.goto(`/${address}`);
+    await expect(page.locator("h1")).toBeVisible();
+    const { overflow, broken } = await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+      const broken: string[] = [];
+      const parts = document.querySelectorAll(
+        "h1, .facts :is(dt, dd), .choices label > span, .list h3",
+      );
+      for (const part of parts) {
+        const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        for (let text; (text = texts.nextNode());)
+          for (const { index, 0: word } of (text.textContent ?? "").matchAll(
+            /[^\s-]+/g,
+          )) {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            const lines = [...range.getClientRects()].map(({ top }) => top);
+            if (new Set(lines).size > 1) broken.push(word);
+          }
+      }
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return { overflow: scrollWidth - clientWidth, broken };
+    });
+    expect(broken).toEqual([]);
+    expect(overflow).toBe(0);
+  }
+});
+
 for (const view of ["board", "applications", "settings"])
   test(`the view ${view} is accessible at each width in both themes`, async ({
     page,
   }) => {
     await page.goto(`/#demonstration/${view}`);
+    // The view loads after the page.
+    await expect(page.locator("h1")).toBeVisible();
     await checkView(page);
   });
 

@@ -1,13 +1,13 @@
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 
 /** A list of names and values. */
 export function Facts({
   rows,
 }: {
-  rows: readonly (readonly [name: string, value: ComponentChildren])[];
+  rows: readonly (readonly [name: string, value: ReactNode])[];
 }) {
   return (
-    <dl class="facts">
+    <dl className="facts">
       {rows.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>

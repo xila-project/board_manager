@@ -1,0 +1,492 @@
+/*
+ * The colours, the fonts and the components come from `xila-web-interface`
+ * (decision record 0013). Here is only what this page adds to them.
+ */
+@import "xila-web-interface/fonts.css";
+@import "xila-web-interface/style.css";
+@import "xila-web-interface/parts.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: calc(var(--xila-header-height) + 1rem);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 1rem/1.55 var(--xila-font);
+}
+
+:where(h1, h2, h3, p, dl, dd, ul, ol, pre, figure) {
+  margin: 0;
+  padding: 0;
+}
+
+/* A name or a text of a board can have a long word. */
+:is(h1, h2, h3, p, dd, pre) {
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  /* With large text on a phone, the longest title still has its words complete. */
+  font-size: min(clamp(1.875rem, 1.35rem + 2.1vw, 3.25rem), 13vw);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+
+h2,
+.part > h3 {
+  font-size: clamp(1.1875rem, 1.1rem + 0.35vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+:where(p, dd) a:not([class]) {
+  color: inherit;
+  text-decoration: underline 1px var(--xila-input);
+  text-underline-offset: 0.25em;
+}
+
+:where(p, dd) a:not([class]):hover {
+  text-decoration-color: currentColor;
+}
+
+:where(a, summary, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--xila-signal-text);
+  outline-offset: 3px;
+}
+
+/* The page moves the focus to a title: of a new view, or of a result. */
+:is(h1, h2):focus {
+  outline: none;
+}
+
+.mono,
+.facts dd {
+  font-family: var(--xila-font-mono);
+  font-size: var(--xila-text-label);
+}
+
+.dim,
+.lead,
+.small,
+.meta {
+  color: var(--muted-foreground);
+}
+
+.lead {
+  max-width: 60ch;
+  font-size: var(--xila-text-lead);
+}
+
+.small {
+  font-size: var(--xila-text-small);
+}
+
+.error {
+  color: var(--xila-danger);
+  font-weight: 500;
+}
+
+/* A text of the board has its own lines. */
+.detail {
+  white-space: pre-wrap;
+}
+
+.new {
+  color: var(--xila-signal-text);
+}
+
+/* The parts around each view. */
+#application {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding: 0.25rem var(--xila-edge);
+  background: var(--muted);
+  font-size: var(--xila-text-small);
+}
+
+.banner strong {
+  margin-block: 0.5rem;
+}
+
+:is(.banner, .embedded-bar) a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  padding: clamp(1.75rem, 3.6vw, 3.25rem) var(--xila-edge) 5rem;
+}
+
+.views {
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
+  border-bottom: 1px solid var(--border);
+}
+
+.head {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.stack > :is(ul, ol, dl, details, form, .stack, [data-slot="progress"]) {
+  width: 100%;
+}
+
+.part {
+  margin-top: clamp(2.25rem, 4.5vw, 3.5rem);
+  padding-top: clamp(1.25rem, 2.5vw, 1.75rem);
+  border-top: 1px solid var(--foreground);
+}
+
+.stack > .part {
+  margin-top: 1.25rem;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem clamp(2rem, 6vw, 5rem);
+}
+
+.row,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.toolbar {
+  align-items: end;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.xila-callout {
+  width: 100%;
+  margin: 0;
+}
+
+.result {
+  margin-bottom: 2.25rem;
+  border-color: var(--xila-passed);
+  border-inline-start-width: 4px;
+  color: var(--foreground);
+}
+
+.log pre {
+  max-height: 12rem;
+  overflow: auto;
+}
+
+/* Fields and lists. */
+.field {
+  max-width: 26rem;
+}
+
+/* As the input of the package, which has no list of the browser. */
+select[data-slot="input"] {
+  height: 2.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--xila-input);
+  border-radius: var(--xila-radius-control);
+  color: inherit;
+  font: 400 0.875rem var(--xila-font);
+}
+
+.condition,
+.choices > label {
+  display: flex;
+  align-items: center;
+  gap: 0 0.875rem;
+  min-height: 2.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.choices {
+  gap: 0;
+  border-top: 1px solid var(--foreground);
+}
+
+.choices > label {
+  flex-wrap: wrap;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.choices > label:is(:hover, :has([data-checked])) {
+  background: var(--muted);
+}
+
+.choices .name {
+  flex: 1 1 min-content;
+}
+
+.choices .mono {
+  margin-inline-start: auto;
+  font-weight: 400;
+}
+
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding-block: 0.5625rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9375rem;
+}
+
+.facts dt {
+  color: var(--muted-foreground);
+}
+
+/* With large text, a value goes below its name before a word breaks. */
+.facts dd {
+  flex: 1 1 min-content;
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.8;
+  text-align: end;
+}
+
+.list {
+  width: 100%;
+  list-style: none;
+}
+
+.list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* With large text, the button goes below the name before a word breaks. */
+.list > li > div:not(.row) {
+  flex: 1 1 min-content;
+  min-width: 0;
+
+  :is(h2, h3, p) {
+    overflow-wrap: break-word;
+  }
+}
+
+.list h2 {
+  font-size: 1rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+figcaption {
+  margin-top: 0.75rem;
+}
+
+.xila-screen svg {
+  display: block;
+  font-family: var(--xila-font);
+}
+
+/* The window of an operation, and the notice after it. */
+.operation {
+  /* The frame of the website shows only a part of the page. */
+  top: calc(var(--window-start, 0px) + var(--window-height, 100dvh) / 2);
+  width: min(36rem, 100% - 2rem);
+  max-width: none;
+  max-height: calc(var(--window-height, 100dvh) - 2rem);
+  /* A field with the focus stays above the buttons. */
+  scroll-padding-block-end: 9rem;
+  font-size: 0.9375rem;
+}
+
+.operation [data-slot="dialog-title"] {
+  line-height: 1.3;
+}
+
+.operation .content {
+  padding: 1.25rem 1.5rem;
+}
+
+.operation .xila-callout[data-kind="danger"] {
+  padding: 1rem 1.25rem;
+  background: var(--muted);
+}
+
+.operation [data-slot="dialog-description"] {
+  color: inherit;
+  font-size: inherit;
+}
+
+/* The buttons stay visible when the content is higher than the window. */
+.operation [data-slot="dialog-footer"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--xila-popover);
+}
+
+.capture {
+  width: min(100%, 22.5rem);
+  height: auto;
+  border-radius: var(--xila-radius-control);
+}
+
+.steps {
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding-block: 0.45rem;
+}
+
+.steps [aria-current] {
+  font-weight: 600;
+}
+
+.steps [aria-current] ~ li {
+  color: var(--muted-foreground);
+}
+
+.steps li > span {
+  color: var(--xila-passed);
+}
+
+.notice p {
+  position: fixed;
+  inset: auto 1.25rem calc(var(--window-end, 0px) + 1.25rem) auto;
+  z-index: 3;
+  max-width: calc(100% - 2.5rem);
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--xila-radius-large);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+@media (min-width: 62rem) {
+  .list.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(2rem, 6vw, 5rem);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Below the name, and not below the icon. */
+  .list > li > .row {
+    width: 100%;
+    padding-inline-start: calc(48px + 1.25rem);
+  }
+}
+
+/*
+ * The page in the frame of the website, which has the header, the footer and
+ * the margins. The frame is as high as its content, and `showInView` gives the
+ * part of it that the user sees.
+ */
+[data-layout="embedded"] {
+  /* The outline of the focus needs this place. */
+  --xila-edge: 6px;
+
+  /* The website has a header of this height over the start of its window. */
+  --window-top: calc(
+    var(--visible-top, 0px) + min(var(--visible-top, 0px), 5rem)
+  );
+  --window-height: max(
+    var(--visible-top, 0px) + var(--visible-height, 100vh) - var(--window-top),
+    20rem
+  );
+  --window-start: max(
+    min(var(--window-top), 100vh - var(--window-height)),
+    0px
+  );
+  --window-end: calc(
+    100vh - var(--visible-top, 0px) - var(--visible-height, 100vh)
+  );
+
+  /* A window has place, also in a short view. documentation/embedding.md. */
+  #application {
+    min-height: 640px;
+  }
+
+  .main {
+    padding-block: 1rem;
+  }
+
+  .banner {
+    padding-inline: 1rem;
+  }
+
+  .title {
+    font-size: 1.75rem;
+  }
+}
+
+.embedded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding-inline: var(--xila-edge);
+  font-size: var(--xila-text-small);
+}
+
+.embedded-bar a:nth-last-child(2) {
+  margin-inline-start: auto;
+}

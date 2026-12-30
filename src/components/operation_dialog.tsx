@@ -1,9 +1,22 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "xila-web-interface/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "xila-web-interface/ui/dialog";
+import { Input } from "xila-web-interface/ui/input";
+import { Progress } from "xila-web-interface/ui/progress";
 
 import { showInView } from "../embedding.ts";
 import { english as text } from "../locales/english.ts";
 import { holdView } from "../route.ts";
+import { Failure } from "./failure.tsx";
+import { CheckField, Labelled } from "./field.tsx";
 import { Log } from "./log.tsx";
 
 /** An action on a board, with the texts that a person reads before it starts. */
@@ -13,7 +26,7 @@ export interface Operation {
   /** The title while the operation runs. */
   readonly title: string;
   /** What the action changes, what stays and the duration. */
-  readonly content: ComponentChildren;
+  readonly content: ReactNode;
   /** The name of the action, on the button that starts it. */
   readonly action: string;
   readonly dangerous?: boolean;
@@ -41,7 +54,7 @@ export interface Operation {
 
 /** An action of the user in the middle of an operation, which then runs again. */
 export interface UserStep {
-  readonly message: ComponentChildren;
+  readonly message: ReactNode;
   readonly action: string;
   /** As the condition of an operation, when only the operation shows its need. */
   readonly condition?: string;
@@ -109,9 +122,9 @@ type State =
       readonly completed: number | undefined;
     }
   | ({ readonly name: "user" } & UserStep)
-  | ({ readonly name: "failure" } & Failure);
+  | ({ readonly name: "failure" } & FailureTexts);
 
-type Failure = Pick<
+type FailureTexts = Pick<
   OperationError,
   "message" | "detail" | "alternative" | "otherWay" | "isFinal"
 >;
@@ -129,69 +142,25 @@ function Steps({
   const names = Object.values(steps);
   return (
     <>
-      {completed !== undefined && (
-        <progress
-          max={1}
-          value={(step + completed) / names.length}
+      {names.length > 0 && completed !== undefined && (
+        <Progress
+          value={((step + completed) / names.length) * 100}
           aria-label={title}
         />
       )}
-      <ol class="steps">
+      <ol className="steps">
         {names.map((name, index) => (
-          <li
-            key={name}
-            class={index < step ? "done" : ""}
-            aria-current={index === step ? "step" : undefined}
-          >
-            <span aria-hidden="true">{index < step ? "✓" : ""}</span>
+          <li key={name} aria-current={index === step ? "step" : undefined}>
+            <span aria-hidden="true">
+              {index < step && "✓"}
+              {index === step && <span className="xila-square" />}
+            </span>
             {name}
           </li>
         ))}
       </ol>
-      <p class="small dim">{note}</p>
+      <p className="small">{note}</p>
     </>
-  );
-}
-
-function Confirmation({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (correct: boolean) => void;
-}) {
-  return (
-    <div class="field">
-      <label for="confirmation">{text.confirmation(value)}</label>
-      <input
-        id="confirmation"
-        autocomplete="off"
-        spellcheck={false}
-        onInput={({ currentTarget }) =>
-          onChange(
-            currentTarget.value.trim().toLowerCase() === value.toLowerCase(),
-          )
-        }
-      />
-    </div>
-  );
-}
-
-function Condition({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (correct: boolean) => void;
-}) {
-  return (
-    <label class="condition">
-      <input
-        type="checkbox"
-        onChange={({ currentTarget }) => onChange(currentTarget.checked)}
-      />
-      <span>{value}</span>
-    </label>
   );
 }
 
@@ -204,18 +173,23 @@ const keepOpen = (event: BeforeUnloadEvent) => event.preventDefault();
  */
 export function OperationDialog({
   operation,
+  isHidden = false,
   onDone,
   onClose,
 }: {
   operation: Operation;
+  /**
+   * The view of the window is hidden. A question then closes. An operation that
+   * runs stays, and shows its state again with the view.
+   */
+  isHidden?: boolean;
   onDone: () => void;
   onClose: (hasFailed: boolean) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const running = useRef(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const [isVisible, setVisible] = useState(false);
   const [state, setState] = useState<State>({ name: "question" });
   const [lines, setLines] = useState<readonly string[]>([]);
-  const afterwards = useRef<() => void>(undefined);
   const [named, setNamed] = useState(false);
   const [accepted, setAccepted] = useState(false);
   /** The other way of an earlier failure. It stays until the window closes. */
@@ -228,25 +202,21 @@ export function OperationDialog({
     (named || confirmation === undefined) &&
     (accepted || condition === undefined);
 
-  /** The check box would have the focus, and a small screen shows it first. */
+  useEffect(() => showInView(() => setVisible(true)), []);
+  useEffect(() => {
+    if (isHidden && state.name !== "work") onClose(state.name === "failure");
+  }, [isHidden]);
+
+  /** The button that had the focus is not in the window any more. */
   const showStart = () => {
     dialog.current?.focus();
     dialog.current?.scrollTo(0, 0);
   };
 
-  useEffect(() => {
-    showInView(() => {
-      dialog.current?.showModal();
-      showStart();
-    });
-  }, []);
-
   const start = async (way = chosenWay) => {
     const steps = Object.keys(operation.steps);
     setState({ name: "work", step: 0, completed: 0 });
-    // The button that had the focus does not exist during the operation.
-    dialog.current?.focus();
-    running.current = true;
+    showStart();
     const release = holdView();
     addEventListener("beforeunload", keepOpen);
     try {
@@ -256,17 +226,15 @@ export function OperationDialog({
         way !== undefined,
         (line) => setLines((lines) => [...lines, line]),
       );
-      running.current = false;
-      if (next !== undefined) {
-        setAccepted(false);
-        setState({ name: "user", ...next });
-        showStart();
+      if (next === undefined) {
+        onDone();
+        onClose(false);
         return;
       }
-      onDone();
-      dialog.current?.close();
+      setAccepted(false);
+      setState({ name: "user", ...next });
+      showStart();
     } catch (error) {
-      running.current = false;
       const { message, detail, alternative, otherWay, isFinal, report } =
         error instanceof OperationError
           ? error
@@ -306,102 +274,114 @@ export function OperationDialog({
   };
 
   return (
-    <dialog
-      ref={dialog}
-      tabIndex={-1}
-      aria-labelledby="operation-title"
-      aria-describedby="operation-content"
-      closedby={state.name === "work" ? "none" : "closerequest"}
-      onClose={() => {
-        // A browser without closedby closes the dialog on a second Escape.
-        if (running.current) dialog.current?.showModal();
-        else {
-          onClose(state.name === "failure");
-          afterwards.current?.();
-        }
+    <Dialog
+      open={isVisible && !isHidden}
+      disablePointerDismissal
+      onOpenChange={() => {
+        // Escape does not hide an operation that runs.
+        if (state.name !== "work") onClose(state.name === "failure");
       }}
     >
-      {/* Only the name of the step: a percentage would interrupt all the time. */}
-      <p class="visually-hidden" role="status">
-        {state.name === "work" && Object.values(operation.steps)[state.step]}
-      </p>
-      <div class="stack">
-        <h2 id="operation-title">
-          {state.name === "question" ? operation.question : operation.title}
-        </h2>
-        {state.name === "work" ? (
-          <Steps
-            operation={operation}
-            step={state.step}
-            completed={state.completed}
-          />
-        ) : (
-          <form
-            class="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (alternative) {
-                afterwards.current = () => alternative.open();
-                dialog.current?.close();
-              } else if (state.name === "failure") startAgain();
-              else if (confirmed) void start();
-            }}
-          >
+      {/* The check box would have the focus, and a small screen shows it first. */}
+      <DialogContent
+        ref={dialog}
+        className="operation"
+        showCloseButton={false}
+        initialFocus={dialog}
+      >
+        {/* Only the name of the step: a percentage would interrupt all the time. */}
+        <p className="xila-hidden" role="status">
+          {state.name === "work" && Object.values(operation.steps)[state.step]}
+        </p>
+        <DialogHeader>
+          <DialogTitle>
+            {state.name === "question" ? operation.question : operation.title}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (alternative) {
+              onClose(true);
+              alternative.open();
+            } else if (state.name === "failure") startAgain();
+            else if (confirmed) void start();
+          }}
+        >
+          <div className="stack content">
+            {state.name === "work" && (
+              <Steps
+                operation={operation}
+                step={state.step}
+                completed={state.completed}
+              />
+            )}
             {state.name === "failure" && (
-              <div class="stack" role="alert">
-                <p class="error">{state.message}</p>
-                {state.detail && <p class="mono dim detail">{state.detail}</p>}
+              <Failure message={state.message} detail={state.detail}>
                 {alternative && <p>{alternative.message}</p>}
-              </div>
+              </Failure>
             )}
             {state.name === "user" && (
-              <div class="stack" role="alert">
+              <div className="stack" role="alert">
                 {state.message}
               </div>
             )}
             {state.name === "question" && (
-              <div id="operation-content" class="stack">
+              <DialogDescription render={<div />} className="stack">
                 {operation.content}
                 {chosenWay && <p>{chosenWay.note}</p>}
-              </div>
+              </DialogDescription>
             )}
             {condition && (
-              <Condition value={condition} onChange={setAccepted} />
+              <CheckField label={condition} onChange={setAccepted} />
             )}
             {confirmation && (
-              <Confirmation value={confirmation} onChange={setNamed} />
-            )}
-            <div class="row">
-              <button
-                type="button"
-                class="button secondary"
-                onClick={() => dialog.current?.close()}
+              <Labelled
+                id="confirmation"
+                label={text.confirmation(confirmation)}
               >
+                <Input
+                  id="confirmation"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={({ currentTarget: { value } }) =>
+                    setNamed(
+                      value.trim().toLowerCase() === confirmation.toLowerCase(),
+                    )
+                  }
+                />
+              </Labelled>
+            )}
+            <Log lines={lines} />
+          </div>
+          {state.name !== "work" && (
+            <DialogFooter>
+              <DialogClose render={<Button size="lg" variant="outline" />}>
                 {state.name === "failure" ? text.close : text.cancel}
-              </button>
+              </DialogClose>
               {otherWay && (
-                <button
-                  type="button"
-                  class="button secondary"
+                <Button
+                  size="lg"
+                  variant="outline"
                   onClick={() => startAgain(otherWay)}
                 >
                   {otherWay.action}
-                </button>
+                </Button>
               )}
               {!(state.name === "failure" && state.isFinal && !alternative) && (
-                <button
+                <Button
                   type="submit"
-                  class={dangerous ? "button danger" : "button"}
+                  size="lg"
+                  variant={dangerous ? "destructive" : "default"}
                   disabled={!confirmed}
                 >
                   {action}
-                </button>
+                </Button>
               )}
-            </div>
-          </form>
-        )}
-        <Log lines={lines} />
-      </div>
-    </dialog>
+            </DialogFooter>
+          )}
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

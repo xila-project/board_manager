@@ -30,6 +30,9 @@ const SHELL_ONLY: Note = {
   text: "This firmware has only a shell. It cannot run applications, and this page cannot connect to it.",
 };
 
+/** The browsers with Web Serial. */
+const BROWSERS = "Chrome, Edge, Opera, Zen or a current Firefox";
+
 /** The path of the installation guide on the website. */
 export const GUIDE = "/how-to/install-on-a-board/";
 
@@ -44,6 +47,14 @@ export const english = {
   header: {
     home: "Xila board manager, start",
     theme: { light: "Use the light theme", dark: "Use the dark theme" },
+    navigation: "Pages",
+    menu: "Menu",
+    close: "Close the menu",
+    pages: {
+      firmware: "Install or update",
+      connection: "Your board",
+      demonstration: "Demonstration",
+    },
   },
   footer: {
     page: "Page",
@@ -52,14 +63,18 @@ export const english = {
     website: "xila.dev",
   },
   unsupported: {
-    message:
-      "This browser cannot open a USB port. Open this page in Chrome, Edge, Opera, Zen or a current Firefox on a computer. On Linux, you can also build Xila and write it to the board from the command line.",
+    message: `This browser cannot open a USB port. Open this page in ${BROWSERS} on a computer. On Linux, you can also build Xila and write it to the board from the command line.`,
     link: {
       name: "Command line",
       path: `${GUIDE}#before-you-build-the-firmware`,
     },
   },
   navigation: "Board",
+  leaving: {
+    question: "Disconnect the board?",
+    content: "Input that you did not save is lost.",
+    action: "Disconnect",
+  },
   cancel: "Cancel",
   close: "Close",
   again: "Try again",
@@ -95,7 +110,9 @@ export const english = {
     introduction: (day: string) =>
       `This page writes the development build of ${day} to your board. Use it to evaluate Xila, not in products in the field.`,
     hasXila: "If the board already has Xila",
-    boards: "Your board",
+    boards: "Select your board",
+    onComputer: "Open this page on a computer to do this.",
+    otherBrowser: `Open this page in ${BROWSERS} to do this.`,
     notes: {
       "wt32-sc01-plus": [
         {
@@ -221,7 +238,7 @@ export const english = {
     update: {
       name: "Update",
       purpose:
-        "For a board that has Xila. Your data stays on the board. The applications keep their version, so an application possibly does not work after the update.",
+        "For a board that has Xila. If this page can update your board, your data stays on it. The applications keep their version, so an application possibly does not work after the update.",
       staysValue: "accounts, applications, files, settings",
       /** For a board with `storageMoved`. */
       moved: {
@@ -295,7 +312,7 @@ export const english = {
       notes: {
         "wt32-sc01-plus": [
           {
-            text: "This page cannot update a board that has Xila from before 30 December 2026, because the layout of the flash memory changed. You can install this Xila, but the installation erases your data. If the board has the release of 28 December 2026, you can keep your files with the command line: see the board guide. The new Xila cannot read the files of an earlier release. If you write only the firmware with nanoflash, the board keeps its old layout, and this page cannot update it.",
+            text: "This page can update only a board with Xila from 30 December 2026 or later. For an older build, an installation erases your data. With the release of 28 December 2026, the command line can keep your files. Files of an earlier release cannot be kept.",
             link: {
               name: "Migration from layout revision 2",
               path: "https://github.com/xila-project/platforms/blob/main/examples/boards/README.md#build-and-flash-the-wt32-sc01-plus-firmware:~:text=Migration%20from%20layout%20revision%202",

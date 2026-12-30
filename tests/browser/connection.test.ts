@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 
 import {
   createFalseBoard,
@@ -6,6 +6,7 @@ import {
   type FalseBoardOptions,
 } from "../console/false_board.ts";
 import { checkView, collectErrors } from "./helpers.ts";
+import { click, openIn } from "./host_page.ts";
 
 const PASSWORD = "a secret of the test";
 const BOARD: FalseBoardOptions = {
@@ -25,14 +26,19 @@ const BOARD: FalseBoardOptions = {
 
 type ControlledWindow = Window & { board: FalseBoardControls };
 
-/** Opens the view with a false board on the port. */
-async function open(page: Page, options: FalseBoardOptions = {}) {
+/** Puts a false board on the port of the next page, also of a page in a frame. */
+async function useBoard(page: Page, options: FalseBoardOptions = {}) {
   const board = JSON.stringify({ ...BOARD, ...options });
   await page.addInitScript(`{
     const { serial, controls } = (${createFalseBoard.toString()})(${board});
     Object.defineProperty(navigator, "serial", { value: serial });
     window.board = controls;
   }`);
+}
+
+/** Opens the view with a false board on the port. */
+async function open(page: Page, options: FalseBoardOptions = {}) {
+  await useBoard(page, options);
   await page.goto("/#connection");
 }
 
@@ -41,7 +47,11 @@ async function connect(page: Page, options: FalseBoardOptions = {}) {
   await page.getByRole("button", { name: "Connect", exact: true }).click();
 }
 
-async function signIn(page: Page, name = "alix", password = PASSWORD) {
+async function signIn(
+  page: Page | FrameLocator,
+  name = "alix",
+  password = PASSWORD,
+) {
   await page.getByLabel("User name").fill(name);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -408,6 +418,32 @@ test("a page that slept shows no old state while the board does not answer", asy
   );
 });
 
+test("a window closes when the board stops answering", async ({ page }) => {
+  await page.clock.install();
+  await open(page, { console: "privileged" });
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Restart the board" }).click();
+  await expect(dialog).toBeVisible();
+  await control(page, "silence");
+  await page.clock.fastForward(60_000);
+  await expect(dialog).toHaveCount(0);
+  await expect(status(page)).toContainText("The page did not run");
+  await page.evaluate(() =>
+    (window as unknown as ControlledWindow).board.silence(false),
+  );
+  await page.clock.runFor(5000);
+  // The board answers again, and needs a new session.
+  await expect(heading(page, "Sign in")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  const requests = await page.evaluate(() =>
+    (window as unknown as ControlledWindow).board.requests(),
+  );
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.join()).not.toContain("restart");
+});
+
 test("the user stops the wait for a silent board", async ({ page }) => {
   await page.clock.install();
   await open(page, { startTime: 3_600_000 });
@@ -445,15 +481,134 @@ test("a board with an older protocol gets the way to the update", async ({
   await expect(heading(page, "Install or update Xila")).toBeFocused();
 });
 
-test("another view ends the session and closes the port", async ({ page }) => {
-  await connect(page);
+test("the page asks before another view ends the session", async ({ page }) => {
+  await open(page);
+  await page.goto("/#firmware");
+  await page.goto("/#connection");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  // Without a session, there is nothing to lose.
+  await page.getByRole("link", { name: "Demonstration" }).click();
+  await expect(page.getByText("No board is connected.")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await signIn(page);
   await expect(heading(page, "Signed in as alix")).toBeVisible();
-  await page.goto("/#firmware");
-  await expect(heading(page, "Install or update Xila")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Disconnect the board?" });
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  const ways = [
+    () => link("Demonstration").click(),
+    () => page.goBack(),
+    () => link("Xila board manager, start").click(),
+    () => link("Install or update").click(),
+  ];
+  for (const leave of ways) {
+    await expect(dialog).toHaveCount(0);
+    await leave();
+    await expect(dialog).toContainText("Input that you did not save is lost.");
+    await expect(page).toHaveURL(/#connection$/);
+    if (leave === ways.at(-1)) break;
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(heading(page, "Signed in as alix")).toBeVisible();
+    expect(await isPortOpen(page)).toBe(true);
+  }
+  await checkView(page);
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
+  await expect(heading(page, "Install or update Xila")).toBeFocused();
+  await expect(page).toHaveURL(/#firmware$/);
   await expect.poll(() => isPortOpen(page)).toBe(false);
   await page.goto("/#connection");
   await expect(heading(page, "Your board")).toBeVisible();
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+  [720, 450],
+] as const)
+  test(`the question shows completely in the website at ${width} pixels`, async ({
+    page,
+    baseURL,
+  }) => {
+    await useBoard(page);
+    await page.setViewportSize({ width, height });
+    const frame = await openIn(page, `${baseURL}`);
+    await click(page, frame.getByRole("link", { name: "Connect a board" }));
+    const connect = { name: "Connect", exact: true };
+    await click(page, frame.getByRole("button", connect));
+    await signIn(frame);
+    await expect(
+      frame.getByRole("heading", { name: "Signed in as alix" }),
+    ).toBeVisible();
+    const overview = frame.getByRole("link", { name: "Overview" });
+    const dialog = frame.getByRole("dialog", { name: "Disconnect the board?" });
+    const goBack = () => page.evaluate(() => history.back());
+    for (const leave of [() => click(page, overview), goBack]) {
+      await leave();
+      await expect(dialog).toBeInViewport({ ratio: 1 });
+      // The header of the website does not cover it.
+      expect((await dialog.boundingBox())?.y).toBeGreaterThanOrEqual(64);
+      await click(page, dialog.getByRole("button", { name: "Cancel" }));
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+
+test("the question closes when the session ends without an answer", async ({
+  page,
+}) => {
+  await connect(page);
+  await signIn(page);
+  await page.getByRole("link", { name: "Demonstration" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await control(page, "unplug");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText(
+    "The connection to the board stopped.",
+  );
+  await expect(heading(page, "Your board")).toBeFocused();
+});
+
+test("two fast changes of the address give one question", async ({ page }) => {
+  await connect(page);
+  await signIn(page);
+  await expect(heading(page, "Signed in as alix")).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let events = 0;
+        addEventListener("hashchange", () => {
+          if (++events === 2) requestAnimationFrame(() => resolve());
+        });
+        location.hash = "#firmware";
+        location.hash = "#demonstration";
+      }),
+  );
+  const dialog = page.getByRole("dialog", { name: "Disconnect the board?" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#connection$/);
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByText("No board is connected.")).toBeVisible();
+  await expect(page).toHaveURL(/#demonstration$/);
+});
+
+test("the browser asks before the page closes with a session", async ({
+  page,
+}) => {
+  await connect(page, { console: "privileged" });
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Name of the board").fill("kitchen");
+  await page.getByRole("link", { name: "Demonstration" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("Name of the board")).toHaveValue("kitchen");
+  // The page still asks after an operation, which has its own question.
+  await page.getByRole("button", { name: "Save the settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  const question = page.waitForEvent("dialog");
+  const closed = page.close({ runBeforeUnload: true });
+  expect((await question).type()).toBe("beforeunload");
+  await (await question).accept();
+  await closed;
 });
 
 test("a view that closes as soon as it is connected closes the port", async ({
@@ -464,7 +619,7 @@ test("a view that closes as soon as it is connected closes the port", async ({
   // have not run.
   await page.evaluate(() => {
     const observer = new MutationObserver(() => {
-      if (!document.querySelector("form")) return;
+      if (!document.querySelector("main form")) return;
       observer.disconnect();
       history.replaceState(null, "", "#firmware");
       dispatchEvent(new HashChangeEvent("hashchange"));

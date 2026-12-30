@@ -170,6 +170,7 @@ test("a board that cannot do an operation gets the offer of an update", async ({
   await expect(heading(page)).toBeVisible();
   await checkView(page);
   await page.getByRole("link", { name: "Install or update Xila" }).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Install or update Xila" }),
   ).toBeVisible();
@@ -250,7 +251,7 @@ test("a long name stays in a narrow window", async ({ page }) => {
   const overflow = () =>
     page.evaluate(() => {
       const element =
-        document.querySelector("dialog") ?? document.documentElement;
+        document.querySelector("[role=dialog]") ?? document.documentElement;
       return element.scrollWidth - element.clientWidth;
     });
   await page.getByRole("button", { name: `Remove ${name}` }).click();

@@ -121,7 +121,7 @@ export function installation(
       <>
         {entry.screen && (
           <img
-            class="capture"
+            className="capture"
             src={screenAddress(entry.screen)}
             alt={text.applications.capture(name)}
             width="480"
@@ -153,7 +153,7 @@ export function installation(
         message: (
           <>
             <p>{text.installation.consent(name)}</p>
-            <pre class="mono detail">{question}</pre>
+            <pre className="mono detail">{question}</pre>
           </>
         ),
         action: text.installation.accept,

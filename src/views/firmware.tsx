@@ -1,6 +1,7 @@
 import { loadConsole } from "#console_module";
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button } from "xila-web-interface/ui/button";
+import { RadioGroup, RadioGroupItem } from "xila-web-interface/ui/radio-group";
 
 import { Facts } from "../components/facts.tsx";
 import { Log } from "../components/log.tsx";
@@ -40,7 +41,7 @@ import {
   type InstallationStep,
 } from "../serial/installer.ts";
 import { createStorageCheck } from "../serial/storage_format.ts";
-import { hasWebSerial } from "../web_serial.ts";
+import { hasWebSerial, isComputer } from "../web_serial.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
@@ -178,7 +179,10 @@ function writing(
     question: words.question(board.name),
     title: words.working(board.name),
     content: (
-      <div class={isUpdate ? "stack" : "warning stack"}>
+      <div
+        className={isUpdate ? "stack" : "xila-callout stack"}
+        data-kind="danger"
+      >
         <Facts
           rows={[
             ...effects(board, variant),
@@ -257,7 +261,7 @@ function writing(
 function effects(
   { memoryCard }: SupportedBoard,
   variant: Variant,
-): [string, ComponentChildren][] {
+): [string, ReactNode][] {
   return variant === "update"
     ? [
         [text.replaced, text.replacedValue],
@@ -277,39 +281,50 @@ function BoardList({
   onSelect: (board: SupportedBoard) => void;
 }) {
   return (
-    <fieldset class="choices">
-      <legend>{text.boards}</legend>
-      {BOARDS.map((board) => (
-        <label key={board.identifier}>
-          <input
-            type="radio"
-            name="board"
-            checked={board === selected}
-            onChange={() => onSelect(board)}
-          />
-          <span>{board.name}</span>
-          <span class="mono dim">{board.chipName}</span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="stack">
+      <h2 id="boards">{text.boards}</h2>
+      <RadioGroup
+        className="choices"
+        aria-labelledby="boards"
+        value={selected ?? null}
+        onValueChange={(board: SupportedBoard) => onSelect(board)}
+      >
+        {BOARDS.map((board) => (
+          <label key={board.identifier}>
+            <RadioGroupItem value={board} />
+            <span className="name">{board.name}</span>
+            <span className="mono dim">{board.chipName}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
-function Notes({ notes }: { notes: readonly Note[] }) {
+/** The texts about a board. With `kind`, they are in a callout. */
+function Notes({
+  notes,
+  kind,
+}: {
+  notes: readonly Note[];
+  kind?: "note" | "caution";
+}) {
+  const texts = notes.map(({ text, link }) => (
+    <p key={text}>
+      {text}
+      {link && (
+        <>
+          {" "}
+          <a href={new URL(link.path, WEBSITE).href}>{link.name}</a>
+        </>
+      )}
+    </p>
+  ));
+  if (kind === undefined || notes.length === 0) return texts;
   return (
-    <>
-      {notes.map(({ text, link }) => (
-        <p key={text}>
-          {text}
-          {link && (
-            <>
-              {" "}
-              <a href={new URL(link.path, WEBSITE).href}>{link.name}</a>
-            </>
-          )}
-        </p>
-      ))}
-    </>
+    <div className="xila-callout stack" data-kind={kind}>
+      {texts}
+    </div>
   );
 }
 
@@ -327,11 +342,19 @@ function Way({
 }) {
   const words = text[variant];
   const others = notes.filter(({ hasXila }) => hasXila);
+  // An update that has a condition is not the main action.
+  const updateVariant = notes.length > 0 ? "outline" : "default";
   return (
-    <div class="way stack">
+    <div className="part stack">
       <h3>{words.name}</h3>
-      <p class="dim">{wordsOf(board, variant).purpose}</p>
-      <Notes notes={notes.filter(({ hasXila }) => !hasXila)} />
+      {!hasWebSerial() && (
+        <p>{isComputer() ? text.otherBrowser : text.onComputer}</p>
+      )}
+      <p className="dim">{wordsOf(board, variant).purpose}</p>
+      <Notes
+        notes={notes.filter(({ hasXila }) => !hasXila)}
+        kind={variant === "update" ? "caution" : "note"}
+      />
       <Facts
         rows={[
           ...effects(board, variant),
@@ -339,21 +362,21 @@ function Way({
         ]}
       />
       {others.length > 0 && (
-        <details>
+        <details className="xila-details">
           <summary>{text.hasXila}</summary>
-          <div class="stack">
+          <div className="stack">
             <Notes notes={others} />
           </div>
         </details>
       )}
       {hasWebSerial() && (
-        <button
-          type="button"
-          class={variant === "install" ? "button danger" : "button"}
+        <Button
+          size="lg"
+          variant={variant === "install" ? "destructive" : updateVariant}
           onClick={onStart}
         >
           {words.action}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -373,9 +396,12 @@ function BoardDetails({
     ...(board.memoryCard ? [text.memoryCard(formatDay(board.memoryCard))] : []),
   ];
   return (
-    <div class="stack">
+    <div className="stack">
       <h2>{board.name}</h2>
-      <Notes notes={notes.filter(({ installation }) => !installation)} />
+      <Notes
+        notes={notes.filter(({ installation }) => !installation)}
+        kind="caution"
+      />
       <Facts
         rows={[
           [text.chip, board.chipName],
@@ -403,9 +429,9 @@ function BoardDetails({
         notes={text.update.notes[board.identifier] ?? []}
         onStart={() => onStart("update")}
       />
-      <p class="small">
-        <a href={`${WEBSITE}${GUIDE}`}>{text.guide}</a>
-      </p>
+      <a className="xila-go" href={`${WEBSITE}${GUIDE}`}>
+        {text.guide}
+      </a>
     </div>
   );
 }
@@ -425,9 +451,13 @@ function Result({
   written: Written;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => focusTitle(title.current), []);
+  useEffect(() => {
+    // The window first gives the focus back to its button.
+    const timer = setTimeout(() => focusTitle(title.current));
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <div class="result" role="region" aria-labelledby="result">
+    <section className="xila-callout stack result" aria-labelledby="result">
       <h2 id="result" ref={title} tabIndex={-1}>
         {text[variant].done(board.name)}
       </h2>
@@ -444,7 +474,7 @@ function Result({
         </p>
       )}
       <Log lines={log} />
-    </div>
+    </section>
   );
 }
 
@@ -478,19 +508,19 @@ export function FirmwareView({ route }: { route: FirmwareRoute }) {
   );
   return (
     <>
-      <div class="head">
+      <div className="head">
         <Title>{text.title}</Title>
-        <p class="lead">{text.introduction(formatDay(BUILD.date))}</p>
+        <p className="lead">{text.introduction(formatDay(BUILD.date))}</p>
         {!hasWebSerial() && <Unsupported />}
       </div>
       {/* An open window keeps the focus, so the result shows after it. */}
       {written && !open && <Result written={written} />}
-      <div class="two">
+      <div className="two">
         <BoardList selected={board} onSelect={select} />
         {board ? (
           <BoardDetails board={board} onStart={setOpen} />
         ) : (
-          <p class="dim">{text.select}</p>
+          <p className="dim">{text.select}</p>
         )}
       </div>
       {operation && (

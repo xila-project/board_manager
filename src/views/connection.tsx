@@ -1,13 +1,14 @@
 import { loadConsole } from "#console_module";
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button, buttonVariants } from "xila-web-interface/ui/button";
 
 import { BoardError } from "../board/board.ts";
 import { Facts } from "../components/facts.tsx";
+import { Failure } from "../components/failure.tsx";
 import {
   emptyPasswords,
-  Field,
   takePassword,
+  TextField,
   valueOf,
 } from "../components/field.tsx";
 import { Navigation } from "../components/navigation.tsx";
@@ -16,7 +17,7 @@ import { Unsupported } from "../components/unsupported.tsx";
 import { BOARDS } from "../firmware/boards.ts";
 import { formatDay, formatSize } from "../format.ts";
 import { english } from "../locales/english.ts";
-import { FIRMWARE_ADDRESS, type View } from "../route.ts";
+import { FIRMWARE_ADDRESS, guardSession, type View } from "../route.ts";
 import {
   BoardSession,
   isSignedIn,
@@ -45,30 +46,26 @@ const OLD_FIRMWARE: ReadonlySet<string> = new Set([
 ]);
 
 /** `texts` has the texts of one request, which are better than the general ones. */
-function Failure({
-  code,
-  message,
-  texts = {},
+function BoardFailure({
+  error: { code, message },
+  texts,
 }: {
-  code: string;
-  message: string;
+  error: { readonly code: string; readonly message: string };
   texts?: Texts | undefined;
 }) {
-  const error = describeError(code, message, texts);
   return (
-    <div class="stack" role="alert">
-      <p class="error">{error.message}</p>
-      {error.detail && <p class="mono dim detail">{error.detail}</p>}
+    <Failure {...describeError(code, message, texts)}>
       {OLD_FIRMWARE.has(code) && (
-        <a class="button secondary" href={FIRMWARE_ADDRESS}>
+        <a
+          className={buttonVariants({ variant: "outline" })}
+          href={FIRMWARE_ADDRESS}
+        >
           {english.firmware.title}
         </a>
       )}
-    </div>
+    </Failure>
   );
 }
-
-const failureOf = ({ code, message }: ConnectionError) => ({ code, message });
 
 /** Text of the board: a day that is not a day stays as it is. */
 function readDay(value: string): string {
@@ -113,13 +110,13 @@ function Form({
   children,
 }: {
   title: string;
-  introduction: ComponentChildren;
+  introduction: ReactNode;
   action: string;
   working: string;
   errors?: Texts;
   onSubmit: (form: HTMLFormElement) => Promise<void>;
   onInput?: (event: { currentTarget: HTMLElement }) => void;
-  children?: ComponentChildren;
+  children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [isWorking, setWorking] = useState(false);
@@ -147,7 +144,7 @@ function Form({
 
   return (
     <form
-      class="stack"
+      className="stack"
       aria-labelledby="request"
       {...(onInput && { onInput })}
       onSubmit={(event) => {
@@ -159,13 +156,13 @@ function Form({
         {title}
       </h2>
       {introduction}
-      {error && <Failure {...failureOf(error)} texts={errors} />}
+      {error && <BoardFailure error={error} texts={errors} />}
       {children}
       {/* A disabled button loses the focus. */}
-      <button type="submit" class="button" aria-disabled={isWorking}>
+      <Button type="submit" size="lg" aria-disabled={isWorking}>
         {action}
-      </button>
-      <p class="small dim" role="status">
+      </Button>
+      <p className="small" role="status">
         {isWorking && working}
       </p>
     </form>
@@ -201,7 +198,7 @@ function SignedIn({ status, userName }: { status: Status; userName: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
-    <div class="stack">
+    <div className="stack">
       <h2 ref={heading} tabIndex={-1}>
         {titleOf(userName)}
       </h2>
@@ -239,8 +236,12 @@ function Access({
           working={text.signIn.working}
           onSubmit={(form) => session.signIn(() => takeCredentials(form))}
         >
-          <Field id="user-name" label={text.signIn.userName} />
-          <Field id="password" label={text.signIn.password} type="password" />
+          <TextField id="user-name" label={text.signIn.userName} />
+          <TextField
+            id="password"
+            label={text.signIn.password}
+            type="password"
+          />
         </Form>
       );
     case "account-required":
@@ -257,23 +258,23 @@ function Access({
             session.createFirstAccount(() => takeCredentials(form))
           }
         >
-          <Field
+          <TextField
             id="user-name"
             label={text.signIn.userName}
             rule={text.account.userNameRule}
           />
-          <Field
+          <TextField
             id="password"
             label={text.signIn.password}
             rule={text.account.passwordRule}
             type="password"
-            autocomplete="new-password"
+            autoComplete="new-password"
           />
-          <Field
+          <TextField
             id="repeat"
             label={text.account.repeat}
             type="password"
-            autocomplete="new-password"
+            autoComplete="new-password"
           />
         </Form>
       );
@@ -327,9 +328,12 @@ function ConnectedBoard({
             <ManagedBoard
               board={board}
               view={view}
+              isHidden={snapshot.isAsleep}
               renderError={(error) =>
                 error instanceof BoardError && (
-                  <Failure code={error.kind} message={error.message} />
+                  <BoardFailure
+                    error={{ code: error.kind, message: error.message }}
+                  />
                 )
               }
             />
@@ -350,17 +354,13 @@ function Identification({
 }) {
   const { identity, status, isAsleep } = snapshot;
   return (
-    <div class="two">
-      <div class="stack">
+    <div className="two">
+      <div className="stack">
         <Title replaces>{nameOf(identity)}</Title>
         <Facts rows={factsOf(identity)} />
-        <button
-          type="button"
-          class="button secondary"
-          onClick={() => void session.disconnect()}
-        >
+        <Button variant="outline" onClick={() => void session.disconnect()}>
           {isSignedIn(status) ? text.signOut : text.leave}
-        </button>
+        </Button>
       </div>
       <div>
         {/* The state is possibly old, so the page does not show it. */}
@@ -384,7 +384,7 @@ type State =
       readonly session: BoardSession;
       readonly snapshot: BoardSnapshot;
       /** What occurred before the connection. */
-      readonly note?: ComponentChildren;
+      readonly note?: ReactNode;
     }
   /** After a connection. Without an error, the user ended it. */
   | { readonly name: "end"; readonly error: ConnectionError | undefined };
@@ -408,29 +408,29 @@ function Disconnected({
 }) {
   const error = state.name === "end" ? state.error : undefined;
   return (
-    <div class="stack">
+    <div className="stack">
       {/* The key makes a new title, which takes the focus of the old button. */}
       <Title key={state.name} replaces={state.name !== "start"}>
         {text.title}
       </Title>
-      <p class="lead">{text.introduction}</p>
+      <p className="lead">{text.introduction}</p>
       {!hasWebSerial() ? (
         <Unsupported />
       ) : state.name === "waiting" ? (
         <>
           <p>{state.text}</p>
-          <button type="button" class="button secondary" onClick={onCancel}>
+          <Button size="lg" variant="outline" onClick={onCancel}>
             {english.cancel}
-          </button>
+          </Button>
         </>
       ) : (
         <>
-          {error && <Failure {...failureOf(error)} />}
+          {error && <BoardFailure error={error} />}
           {state.name === "end" && !error && <p>{text.disconnected}</p>}
-          <button type="button" class="button" onClick={onConnect}>
+          <Button size="lg" onClick={onConnect}>
             {error ? text.again : text.connect}
-          </button>
-          <p class="small dim">{text.port}</p>
+          </Button>
+          <p className="small">{text.port}</p>
         </>
       )}
     </div>
@@ -451,6 +451,10 @@ export function ConnectionView({ view }: { view: View }) {
     document.addEventListener("visibilitychange", wake);
     return () => document.removeEventListener("visibilitychange", wake);
   }, [session]);
+
+  const isUsed =
+    state.name === "connected" && isSignedIn(state.snapshot.status);
+  useEffect(() => (isUsed ? guardSession() : undefined), [isUsed]);
 
   const end = (error?: ConnectionError) => {
     attempt.current = undefined;
@@ -522,7 +526,7 @@ export function ConnectionView({ view }: { view: View }) {
           (hasRestarted ? (
             <p>{text.restarted}</p>
           ) : (
-            <Failure code="not-restarted" message="" />
+            <BoardFailure error={{ code: "not-restarted", message: "" }} />
           )),
       });
     } catch (error) {
@@ -548,11 +552,11 @@ export function ConnectionView({ view }: { view: View }) {
   return (
     <>
       {/* It exists before its text, so that a screen reader reads each change. */}
-      <p class="visually-hidden" role="status">
+      <p className="xila-hidden" role="status">
         {announcementOf(state)}
       </p>
       {state.name === "connected" && state.note && (
-        <div class="head">{state.note}</div>
+        <div className="head">{state.note}</div>
       )}
       {state.name === "connected" ? (
         <ConnectedBoard

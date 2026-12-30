@@ -40,18 +40,26 @@ export function embed(): void {
 
 /** The time in which the page around the frame scrolls. */
 const SCROLL_MILLISECONDS = 100;
+/**
+ * The place that a window needs. A button nearer to the start of the frame has
+ * less of the frame above it, so the part below it must be visible.
+ */
+const WINDOW_HEIGHT = 480;
 
 /**
  * Shows something at a fixed place of the window. The frame is as high as its
  * content, so its middle is possibly not visible: the styles then need the part
  * that the user sees, which only the browser knows. The button that the user
- * selected moves to the lower edge first, which makes this part large.
+ * selected moves to the edge first that makes this part large.
  */
 export function showInView(show: () => void): void {
   if (!isEmbedded()) return show();
   const button = document.activeElement;
-  if (button !== document.body)
-    button?.scrollIntoView({ block: "end", behavior: "instant" });
+  if (button !== null && button !== document.body) {
+    const { top } = button.getBoundingClientRect();
+    const block = top < WINDOW_HEIGHT ? "start" : "end";
+    button.scrollIntoView({ block, behavior: "instant" });
+  }
   const visible = new IntersectionObserver(([entry]) => {
     visible.disconnect();
     if (entry) {

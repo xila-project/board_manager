@@ -1,6 +1,6 @@
 # 0002. Write the page with TypeScript, Preact and Vite
 
-- Status: Accepted
+- Status: Accepted. [Record 0013](0013-use-react-and-the-shared-components.md) supersedes the parts about Preact and the style sheets
 - Date: 2026-12-28
 - Source: Recorded (https://github.com/xila-project/board_manager/issues/1)
 - Review trigger: The page grows over its size limit, or Preact stops receiving maintenance

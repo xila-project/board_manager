@@ -184,7 +184,7 @@ test("a refused update starts no installation when the user closes the window", 
   await update(dialog);
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Update the firmware" }),
   ).toBeFocused();
@@ -318,7 +318,7 @@ test("the view shows what each way changes", async ({ page }) => {
   await expect(page.getByText(DATA, { exact: true })).toHaveCount(2);
   // The user reads this before the start: the page refuses these boards.
   await expect(
-    page.getByText("Xila from before 30 December 2026"),
+    page.getByText("only a board with Xila from 30 December 2026 or later"),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Migration from layout revision 2" }),

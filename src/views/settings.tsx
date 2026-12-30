@@ -1,8 +1,15 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
+import { Button } from "xila-web-interface/ui/button";
 
 import type { Board, Settings } from "../board/board.ts";
 import { Facts } from "../components/facts.tsx";
-import { Field, takePassword, valueOf } from "../components/field.tsx";
+import {
+  CheckField,
+  Labelled,
+  takePassword,
+  TextField,
+  valueOf,
+} from "../components/field.tsx";
 import { Title } from "../components/title.tsx";
 import { english } from "../locales/english.ts";
 import {
@@ -43,7 +50,7 @@ function SettingsForm({ state, board, open }: ViewProperties) {
   const zones = new Set([timeZone, ...board.timeZones]);
   return (
     <form
-      class="stack"
+      className="stack"
       aria-labelledby="general"
       noValidate
       onInput={() => setSame(false)}
@@ -56,32 +63,37 @@ function SettingsForm({ state, board, open }: ViewProperties) {
       }}
     >
       <h2 id="general">{text.general}</h2>
-      <div class="field">
-        <label for="time-zone">{text.timeZone}</label>
-        <select id="time-zone" name="time-zone">
+      <Labelled id="time-zone" label={text.timeZone}>
+        {/* A list of the browser: it also opens in the visible part of a frame. */}
+        <select
+          id="time-zone"
+          name="time-zone"
+          defaultValue={timeZone}
+          data-slot="input"
+        >
           {[...zones].map((zone) => (
-            <option key={zone} value={zone} selected={zone === timeZone}>
+            <option key={zone} value={zone}>
               {zone || text.unset}
             </option>
           ))}
         </select>
-      </div>
-      <Field
+      </Labelled>
+      <TextField
         id="time-servers"
         label={text.timeServers}
-        value={joinServers(state)}
+        defaultValue={joinServers(state)}
         rule={text.timeServersRule}
       />
-      <Field
+      <TextField
         id="host-name"
         label={text.hostName}
-        value={hostName}
+        defaultValue={hostName}
         rule={text.hostNameRule}
       />
-      <button type="submit" class="button">
+      <Button type="submit" size="lg">
         {text.action}
-      </button>
-      <p class="small dim" role="status">
+      </Button>
+      <p className="small" role="status">
         {isSame && text.same}
       </p>
     </form>
@@ -92,7 +104,7 @@ function NetworkForm({ board, open }: Omit<ViewProperties, "state">) {
   const [isOpen, setOpen] = useState(false);
   return (
     <form
-      class="stack"
+      className="stack"
       aria-labelledby="wireless"
       onSubmit={(event) => {
         event.preventDefault();
@@ -105,26 +117,19 @@ function NetworkForm({ board, open }: Omit<ViewProperties, "state">) {
     >
       <h2 id="wireless">{text.wireless}</h2>
       <p>{text.networkNote}</p>
-      <Field id="network" label={text.network} />
+      <TextField id="network" label={text.network} />
       {!isOpen && (
-        <Field
+        <TextField
           id="network-password"
           label={text.password}
           type="password"
           rule={board.passwordNote}
         />
       )}
-      <label class="condition">
-        <input
-          type="checkbox"
-          checked={isOpen}
-          onChange={({ currentTarget }) => setOpen(currentTarget.checked)}
-        />
-        <span>{text.open}</span>
-      </label>
-      <button type="submit" class="button">
+      <CheckField label={text.open} onChange={setOpen} />
+      <Button type="submit" size="lg">
         {text.networkAction}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -132,7 +137,7 @@ function NetworkForm({ board, open }: Omit<ViewProperties, "state">) {
 /** The settings, for an account that cannot change them. */
 function SettingsList({ state }: { state: Settings }) {
   return (
-    <div class="stack">
+    <div className="stack">
       <p>{text.unprivileged}</p>
       <Facts
         rows={[
@@ -148,14 +153,14 @@ function SettingsList({ state }: { state: Settings }) {
 export function SettingsView({ state, board, open }: ViewProperties) {
   return (
     <>
-      <div class="head">
+      <div className="head">
         <Title>{english.views.settings}</Title>
-        <p class="lead">{text.introduction}</p>
-        {board.needsRestart && <p class="new">{text.done}</p>}
+        <p className="lead">{text.introduction}</p>
+        {board.needsRestart && <p className="new">{text.done}</p>}
       </div>
       {board.canChange ? (
         <>
-          <div class="two">
+          <div className="two">
             {/* The key gives the form the values of the board after a change. */}
             <SettingsForm
               key={JSON.stringify(state)}
@@ -165,16 +170,12 @@ export function SettingsView({ state, board, open }: ViewProperties) {
             />
             <NetworkForm board={board} open={open} />
           </div>
-          <section class="stack">
+          <section className="part stack">
             <h2>{english.restart.title}</h2>
             <p>{english.restart.purpose}</p>
-            <button
-              type="button"
-              class="button secondary"
-              onClick={() => open(restart(board))}
-            >
+            <Button variant="outline" onClick={() => open(restart(board))}>
               {english.restart.action}
-            </button>
+            </Button>
           </section>
         </>
       ) : (

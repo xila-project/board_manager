@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useCallback } from "preact/hooks";
+import type { ReactNode } from "react";
+import { useCallback } from "react";
 
 import type { Board } from "../board/board.ts";
 import { readApplications } from "../board/state.ts";
@@ -13,16 +13,19 @@ import { SettingsView } from "./settings.tsx";
 export function ManagedBoard({
   board,
   view,
+  isHidden = false,
   renderError,
 }: {
   board: Board;
   view: Exclude<View, "board">;
-  renderError?: (error: unknown) => ComponentChildren;
+  isHidden?: boolean;
+  renderError?: (error: unknown) => ReactNode;
 }) {
   const readList = useCallback(() => readApplications(board), [board]);
   const readSettings = useCallback(() => board.settings(), [board]);
   const properties = {
     title: text.views[view],
+    isHidden,
     ...(renderError && { renderError }),
   };
   return view === "settings" ? (

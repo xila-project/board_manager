@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 
 import { isEmbedded } from "../embedding.ts";
 
@@ -27,7 +27,7 @@ export function Title({
   children,
 }: {
   replaces?: boolean;
-  children: ComponentChildren;
+  children: ReactNode;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function Title({
   // The website has its own main title.
   const Heading = isEmbedded() ? "h2" : "h1";
   return (
-    <Heading class="title" ref={title} tabIndex={-1}>
+    <Heading className="title" ref={title} tabIndex={-1}>
       {children}
     </Heading>
   );

@@ -14,7 +14,7 @@ export function ApplicationIcon({
 }) {
   return (
     <svg
-      class="application-icon"
+      className="application-icon"
       width={size}
       height={size}
       x={x}
@@ -23,7 +23,7 @@ export function ApplicationIcon({
       aria-hidden="true"
     >
       <rect width="48" height="48" rx="12" fill={icon.color} />
-      <text x="24" y="33.5" text-anchor="middle" font-size="28" fill="#ffffff">
+      <text x="24" y="33.5" textAnchor="middle" fontSize="28" fill="#ffffff">
         {icon.text}
       </text>
     </svg>

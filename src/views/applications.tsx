@@ -1,4 +1,6 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
+import { Button } from "xila-web-interface/ui/button";
+import { Input } from "xila-web-interface/ui/input";
 
 import type { Board, CatalogEntry } from "../board/board.ts";
 import {
@@ -7,6 +9,8 @@ import {
   type ApplicationsState,
 } from "../board/state.ts";
 import { ApplicationIcon } from "../components/application_icon.tsx";
+import { Failure } from "../components/failure.tsx";
+import { Labelled } from "../components/field.tsx";
 import { Title } from "../components/title.tsx";
 import { formatSize } from "../format.ts";
 import { english as text } from "../locales/english.ts";
@@ -23,7 +27,7 @@ function Installed({ state, board, open }: ViewProperties) {
     availableUpdates(state).map(({ entry }) => [entry.name, entry]),
   );
   return (
-    <ul class="list">
+    <ul className="list">
       {state.applications.map((application) => {
         const { name, displayName } = application;
         const entry = updates.get(name);
@@ -31,8 +35,8 @@ function Installed({ state, board, open }: ViewProperties) {
           <li key={name}>
             <ApplicationIcon icon={application.icon} />
             <div>
-              <h2 class="name">{displayName}</h2>
-              <p class="mono meta">
+              <h2>{displayName}</h2>
+              <p className="mono meta">
                 <span>
                   {application.version ?? text.applications.unknownVersion}
                 </span>
@@ -40,34 +44,33 @@ function Installed({ state, board, open }: ViewProperties) {
                   <span>{formatSize(application.size)}</span>
                 )}
                 {entry && (
-                  <span class="new">
+                  <span className="new">
                     {text.applications.available(entry.version)}
                   </span>
                 )}
               </p>
             </div>
             {board.canChange && (
-              <div class="row">
+              <div className="row">
                 {entry && (
-                  <button
-                    type="button"
-                    class="button short"
+                  <Button
+                    size="sm"
                     aria-label={text.update.name(displayName)}
                     onClick={() =>
                       open(installation(board, open, entry, application))
                     }
                   >
                     {text.update.action}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  class="button secondary short"
+                <Button
+                  variant="outline"
+                  size="sm"
                   aria-label={text.removal.name(displayName)}
                   onClick={() => open(removal(board, open, application))}
                 >
                   {text.removal.action}
-                </button>
+                </Button>
               </div>
             )}
           </li>
@@ -94,26 +97,26 @@ function CatalogItem({
       <ApplicationIcon icon={entry.icon} />
       <div>
         <h3>{entry.displayName}</h3>
-        <p class="small dim">{entry.summary}</p>
-        <p class="mono meta">
+        <p className="small dim">{entry.summary}</p>
+        <p className="mono meta">
           <span>{entry.version}</span>
           <span>{formatSize(entry.size)}</span>
           {necessary > free && (
-            <span class="new">
+            <span className="new">
               {text.applications.needs(formatSize(necessary))}
             </span>
           )}
         </p>
       </div>
       {necessary <= free && onInstall && (
-        <button
-          type="button"
-          class="button secondary short"
+        <Button
+          variant="outline"
+          size="sm"
           aria-label={text.installation.name(entry.displayName)}
           onClick={onInstall}
         >
           {text.installation.action}
-        </button>
+        </Button>
       )}
     </li>
   );
@@ -133,9 +136,9 @@ export function ApplicationsView({
   const entries = searchCatalog(state, search);
   return (
     <>
-      <div class="head">
+      <div className="head">
         <Title>{text.views.applications}</Title>
-        <p class="lead">
+        <p className="lead">
           {text.applications.summary(
             state.applications.length,
             free === undefined ? undefined : formatSize(free),
@@ -146,32 +149,30 @@ export function ApplicationsView({
       {state.applications.length > 0 && (
         <Installed state={state} board={board} open={open} />
       )}
-      <section>
-        <div class="toolbar">
+      <section className="part stack">
+        <div className="toolbar">
           <h2>{text.applications.add}</h2>
-          <div class="field">
-            <label for="search">{text.applications.search}</label>
-            <input
+          <Labelled id="search" label={text.applications.search}>
+            <Input
               id="search"
               type="search"
-              autocomplete="off"
+              autoComplete="off"
               value={search}
-              onInput={(event) => setSearch(event.currentTarget.value)}
+              onChange={(event) => setSearch(event.currentTarget.value)}
             />
-          </div>
+          </Labelled>
         </div>
-        <p class="visually-hidden" role="status">
+        <p className="xila-hidden" role="status">
           {search && text.applications.results(entries.length)}
         </p>
         {catalog === undefined ? (
-          <div class="stack" role="alert">
-            <p class="error">{text.errors.registry}</p>
-            <button type="button" class="button secondary" onClick={onRead}>
+          <Failure message={text.errors.registry}>
+            <Button variant="outline" onClick={onRead}>
               {text.again}
-            </button>
-          </div>
+            </Button>
+          </Failure>
         ) : entries.length > 0 ? (
-          <ul class="list columns">
+          <ul className="list columns">
             {entries.map((entry) => (
               <CatalogItem
                 key={entry.name}
@@ -187,22 +188,18 @@ export function ApplicationsView({
             ))}
           </ul>
         ) : (
-          <p class="dim">
+          <p className="dim">
             {search ? text.applications.results(0) : text.applications.noOther}
           </p>
         )}
       </section>
       {board.canChange && (
-        <section class="stack">
+        <section className="part stack">
           <h2>{text.recovery.title}</h2>
           <p>{text.recovery.purpose}</p>
-          <button
-            type="button"
-            class="button secondary"
-            onClick={() => open(recovery(board))}
-          >
+          <Button variant="outline" onClick={() => open(recovery(board))}>
             {text.recovery.action}
-          </button>
+          </Button>
         </section>
       )}
     </>
