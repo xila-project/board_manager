@@ -552,6 +552,44 @@ for (const [width, height] of [
     }
   });
 
+test("the question closes when the session ends without an answer", async ({
+  page,
+}) => {
+  await connect(page);
+  await signIn(page);
+  await page.getByRole("link", { name: "Demonstration" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await control(page, "unplug");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText(
+    "The connection to the board stopped.",
+  );
+  await expect(heading(page, "Your board")).toBeFocused();
+});
+
+test("two fast changes of the address give one question", async ({ page }) => {
+  await connect(page);
+  await signIn(page);
+  await expect(heading(page, "Signed in as alix")).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let events = 0;
+        addEventListener("hashchange", () => {
+          if (++events === 2) requestAnimationFrame(() => resolve());
+        });
+        location.hash = "#firmware";
+        location.hash = "#demonstration";
+      }),
+  );
+  const dialog = page.getByRole("dialog", { name: "Disconnect the board?" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#connection$/);
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByText("No board is connected.")).toBeVisible();
+  await expect(page).toHaveURL(/#demonstration$/);
+});
+
 test("the browser asks before the page closes with a session", async ({
   page,
 }) => {

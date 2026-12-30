@@ -50,6 +50,7 @@ export function readRoute(fragment: string, mode: Mode): Route {
 }
 
 let hasSession = false;
+let onSessionEnd: (() => void) | undefined;
 
 /**
  * The user is signed in on a board, until the returned function is called. A
@@ -63,20 +64,24 @@ export function guardSession(): () => void {
   return () => {
     hasSession = false;
     removeEventListener("beforeunload", keepPage);
+    onSessionEnd?.();
   };
 }
 
 /**
  * Restores the address of a session that the new one would end. Returns the new
- * address for `leaveSession`, or undefined if no session ends.
+ * address for `leaveSession`, or undefined if no session ends. If the session
+ * ends before the answer of the user, `onEnd` closes the question.
  */
 export function keepSession(
   { oldURL }: HashChangeEvent,
   { page }: Route,
+  onEnd: () => void,
 ): string | undefined {
   if (!hasSession || page === "connection") return undefined;
   const address = location.hash;
   history.pushState(null, "", oldURL);
+  onSessionEnd = onEnd;
   return address;
 }
 

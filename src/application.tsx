@@ -74,7 +74,9 @@ function Application({
     const change = (event: HashChangeEvent) => {
       if (restoreView()) return;
       const next = readRoute(location.hash, mode);
-      const address = keepSession(event, next);
+      // The address changed two times, and the first event restored the session.
+      if (next.page === "connection" && event.newURL !== location.href) return;
+      const address = keepSession(event, next, () => setAsked(undefined));
       setAsked(address);
       if (address === undefined) setRoute(next);
     };
