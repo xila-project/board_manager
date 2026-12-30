@@ -31,6 +31,7 @@ Read `documentation/decisions/` before you change a design that a record covers.
 - **Text of a board or a registry.** Show it as a text node only. Do not use `innerHTML`, `dangerouslySetInnerHTML` or a Trusted Types policy.
 - **Texts of the page.** Put them in `src/locales/`. A text states what the page does today. Use Simplified Technical English. Do not write marketing text.
 - **Actions.** No dead button. If a function does not work on the connected board, do not show its button, and say in one sentence what works.
+- **End of a session.** While a user is signed in on a board, the page asks before another view ends the session (`guardSession` in `src/route.ts`).
 - **Dangerous actions.** Before the action, show the name of the board, what is erased or replaced, what stays and the duration. The button names the action. Do not use a dialog of the browser.
 - **Look.** The colours, the fonts and the components come from [`xila-web-interface`](https://github.com/xila-project/web_interface). Do not add a colour here. Correct a component there, then set the new commit in `package.json`.
 - **Components.** Do not remove `PolicyProvider`. Do not put a password in `Field.Root` or `Form` of Base UI (record 0013).

@@ -35,7 +35,7 @@ function Installed({ state, board, open }: ViewProperties) {
           <li key={name}>
             <ApplicationIcon icon={application.icon} />
             <div>
-              <h2 className="name">{displayName}</h2>
+              <h2>{displayName}</h2>
               <p className="mono meta">
                 <span>
                   {application.version ?? text.applications.unknownVersion}

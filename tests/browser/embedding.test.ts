@@ -319,7 +319,7 @@ test("the frame sends the result of each try, and nothing else about it", async 
   };
   // A question that the user closes is not a try.
   await click(page, erase.first());
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await click(page, dialog.getByRole("button", { name: "Cancel" }));
   await expect(dialog).toHaveCount(0);
   expect(await results(page)).toEqual([]);
   await click(page, erase);

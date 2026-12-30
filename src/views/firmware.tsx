@@ -41,7 +41,7 @@ import {
   type InstallationStep,
 } from "../serial/installer.ts";
 import { createStorageCheck } from "../serial/storage_format.ts";
-import { hasWebSerial } from "../web_serial.ts";
+import { hasWebSerial, isComputer } from "../web_serial.ts";
 
 const text = english.firmware;
 const BUILD = readTag(RELEASE.tag);
@@ -292,7 +292,7 @@ function BoardList({
         {BOARDS.map((board) => (
           <label key={board.identifier}>
             <RadioGroupItem value={board} />
-            <span>{board.name}</span>
+            <span className="name">{board.name}</span>
             <span className="mono dim">{board.chipName}</span>
           </label>
         ))}
@@ -342,9 +342,14 @@ function Way({
 }) {
   const words = text[variant];
   const others = notes.filter(({ hasXila }) => hasXila);
+  // An update that has a condition is not the main action.
+  const updateVariant = notes.length > 0 ? "outline" : "default";
   return (
     <div className="part stack">
       <h3>{words.name}</h3>
+      {!hasWebSerial() && (
+        <p>{isComputer() ? text.otherBrowser : text.onComputer}</p>
+      )}
       <p className="dim">{wordsOf(board, variant).purpose}</p>
       <Notes
         notes={notes.filter(({ hasXila }) => !hasXila)}
@@ -366,7 +371,8 @@ function Way({
       )}
       {hasWebSerial() && (
         <Button
-          variant={variant === "install" ? "destructive" : "default"}
+          size="lg"
+          variant={variant === "install" ? "destructive" : updateVariant}
           onClick={onStart}
         >
           {words.action}

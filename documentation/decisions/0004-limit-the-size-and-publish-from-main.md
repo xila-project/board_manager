@@ -15,7 +15,7 @@ A person opens the page to do one operation, also on a slow connection. A depend
 
 | Group                           | Limit  | Size on 2026-12-30 |
 | ------------------------------- | ------ | ------------------ |
-| Page and styles, with gzip      | 180 KB | 172.1 KB           |
+| Page and styles, with gzip      | 180 KB | 172.2 KB           |
 | Modules of nanoflash, with gzip | 520 KB | 506.8 KB           |
 | Fonts                           | 41 KB  | 40.5 KB            |
 | Captures of applications        | 45 KB  | 43.6 KB            |

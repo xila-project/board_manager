@@ -410,13 +410,13 @@ test("a selection keeps the question that opens directly after it", async ({
   await expect(erase).toBeVisible();
   // Both events come before the event for the new address.
   await page.evaluate(async () => {
-    const element = (selector: string) =>
-      document.querySelector<HTMLElement>(selector);
     const changed = new Promise((resolve) =>
       addEventListener("hashchange", resolve),
     );
-    element("label:nth-of-type(3) input")?.click();
-    element(".part button")?.click();
+    document.querySelector<HTMLElement>("label:nth-of-type(3) input")?.click();
+    [...document.querySelectorAll("button")]
+      .find(({ textContent }) => textContent === "Erase and install")
+      ?.click();
     await changed;
     // The view draws the new address.
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -426,6 +426,35 @@ test("a selection keeps the question that opens directly after it", async ({
     "Erase the Arduino Nano 33 BLE",
   );
 });
+
+for (const [device, options, text] of [
+  [
+    "a phone",
+    { isMobile: true, hasTouch: true },
+    "Open this page on a computer to do this.",
+  ],
+  [
+    "a computer",
+    {},
+    "Open this page in Chrome, Edge, Opera, Zen or a current Firefox to do this.",
+  ],
+] as const)
+  test(`${device} without Web Serial says where to install and update`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      ...options,
+      baseURL: baseURL ?? "",
+    });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      delete (Navigator.prototype as { serial?: unknown }).serial;
+    });
+    await page.goto("/#firmware/wt32-sc01-plus");
+    await expect(page.getByText(text)).toHaveCount(2);
+    await context.close();
+  });
 
 test("each board has only its own warnings", async ({ page }) => {
   await useSessions(page, []);

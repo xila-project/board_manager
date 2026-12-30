@@ -32,7 +32,8 @@ body {
 }
 
 h1 {
-  font-size: clamp(1.875rem, 1.35rem + 2.1vw, 3.25rem);
+  /* With large text on a phone, the longest title still has its words complete. */
+  font-size: min(clamp(1.875rem, 1.35rem + 2.1vw, 3.25rem), 13vw);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.034em;
@@ -238,7 +239,7 @@ select[data-slot="input"] {
 .choices > label {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0 0.875rem;
   min-height: 2.75rem;
   font-weight: 500;
   cursor: pointer;
@@ -250,13 +251,18 @@ select[data-slot="input"] {
 }
 
 .choices > label {
+  flex-wrap: wrap;
   min-height: 3.25rem;
-  padding-inline: 0.75rem;
+  padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--border);
 }
 
 .choices > label:is(:hover, :has([data-checked])) {
   background: var(--muted);
+}
+
+.choices .name {
+  flex: 1 1 min-content;
 }
 
 .choices .mono {
@@ -266,8 +272,9 @@ select[data-slot="input"] {
 
 .facts > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 0 1.5rem;
   padding-block: 0.5625rem;
   border-top: 1px solid var(--border);
   font-size: 0.9375rem;
@@ -277,7 +284,11 @@ select[data-slot="input"] {
   color: var(--muted-foreground);
 }
 
+/* With large text, a value goes below its name before a word breaks. */
 .facts dd {
+  flex: 1 1 min-content;
+  min-width: 0;
+  overflow-wrap: break-word;
   line-height: 1.8;
   text-align: end;
 }
@@ -288,12 +299,22 @@ select[data-slot="input"] {
 }
 
 .list > li {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
   padding-block: 1rem;
   border-top: 1px solid var(--border);
+}
+
+/* With large text, the button goes below the name before a word breaks. */
+.list > li > div:not(.row) {
+  flex: 1 1 min-content;
+  min-width: 0;
+
+  :is(h2, h3, p) {
+    overflow-wrap: break-word;
+  }
 }
 
 .list h2 {
@@ -335,6 +356,11 @@ figcaption {
   padding: 1.25rem 1.5rem;
 }
 
+.operation .xila-callout[data-kind="danger"] {
+  padding: 1rem 1.25rem;
+  background: var(--muted);
+}
+
 .operation [data-slot="dialog-description"] {
   color: inherit;
   font-size: inherit;
@@ -346,14 +372,6 @@ figcaption {
   bottom: 0;
   z-index: 1;
   background: var(--xila-popover);
-}
-
-/* The name of an application can be longer than a button on a phone. */
-.operation .group\/button {
-  height: auto !important;
-  min-height: 2.5rem;
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 .capture {
@@ -411,8 +429,10 @@ figcaption {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Below the name, and not below the icon. */
   .list > li > .row {
-    grid-column: 2 / -1;
+    width: 100%;
+    padding-inline-start: calc(48px + 1.25rem);
   }
 }
 

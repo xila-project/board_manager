@@ -90,7 +90,9 @@ function SettingsForm({ state, board, open }: ViewProperties) {
         defaultValue={hostName}
         rule={text.hostNameRule}
       />
-      <Button type="submit">{text.action}</Button>
+      <Button type="submit" size="lg">
+        {text.action}
+      </Button>
       <p className="small" role="status">
         {isSame && text.same}
       </p>
@@ -125,7 +127,9 @@ function NetworkForm({ board, open }: Omit<ViewProperties, "state">) {
         />
       )}
       <CheckField label={text.open} onChange={setOpen} />
-      <Button type="submit">{text.networkAction}</Button>
+      <Button type="submit" size="lg">
+        {text.networkAction}
+      </Button>
     </form>
   );
 }
