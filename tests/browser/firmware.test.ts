@@ -19,6 +19,7 @@ import {
   openQuestion,
   recordedSession,
   stoppedSession,
+  spaceBelowButtons,
 } from "./installation.ts";
 
 /** The boards on which nanoflash does not see an older storage. */
@@ -358,6 +359,22 @@ test("only a board with a microSD card keeps the files on a card", async ({
   ]);
 });
 
+test("no text shows below the buttons of a long window", async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 400],
+    [390, 500],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const dialog = await openQuestion(page, "WT32-SC01 Plus", []);
+    const hidden = await dialog.evaluate(
+      ({ scrollHeight, clientHeight }) => scrollHeight - clientHeight,
+    );
+    expect(hidden).toBeGreaterThan(50);
+    expect(await spaceBelowButtons(dialog)).toBeLessThanOrEqual(0);
+    await checkView(page);
+  }
+});
+
 test("an address selects a board, and starts nothing", async ({ page }) => {
   await useSessions(page, []);
   const radio = (name: string) => page.getByRole("radio", { name });
@@ -382,6 +399,32 @@ test("an address selects a board, and starts nothing", async ({ page }) => {
     await expect(page.getByText("Select your board to see")).toBeVisible();
     await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
   }
+});
+
+test("a selection keeps the question that opens directly after it", async ({
+  page,
+}) => {
+  await useSessions(page, []);
+  await page.goto("/#firmware/wt32-sc01-plus");
+  const erase = page.getByRole("button", { name: "Erase and install" });
+  await expect(erase).toBeVisible();
+  // Both events come before the event for the new address.
+  await page.evaluate(async () => {
+    const element = (selector: string) =>
+      document.querySelector<HTMLElement>(selector);
+    const changed = new Promise((resolve) =>
+      addEventListener("hashchange", resolve),
+    );
+    element("label:nth-of-type(3) input")?.click();
+    element(".danger")?.click();
+    await changed;
+    // The view draws the new address.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+  await expect(page).toHaveURL(/#firmware\/nano-33-ble$/);
+  await expect(page.getByRole("dialog")).toContainText(
+    "Erase the Arduino Nano 33 BLE",
+  );
 });
 
 test("each board has only its own warnings", async ({ page }) => {

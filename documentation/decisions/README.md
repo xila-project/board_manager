@@ -15,3 +15,4 @@ Each record gives the context, the decision, the impact, the alternatives and th
 | [0009](0009-update-only-a-board-with-the-expected-partition-table.md) | Update only a board with the expected partition table         | Accepted           | 2026-12-28 |
 | [0010](0010-connect-a-board-through-the-browser-module.md)            | Connect a board through the browser module of tools           | Accepted           | 2026-12-28 |
 | [0011](0011-manage-a-board-with-the-module-and-the-registry.md)       | Manage a board with the browser module and the registry       | Accepted           | 2026-12-29 |
+| [0012](0012-show-the-complete-page-in-the-website.md)                 | Show the complete page in a frame of the website              | Accepted           | 2026-12-30 |

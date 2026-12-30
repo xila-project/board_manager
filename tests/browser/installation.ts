@@ -157,13 +157,11 @@ export async function install(dialog: Locator, board: string) {
   await dialog.getByRole("button", { name: "Erase and install" }).click();
 }
 
-/** Opens the question of one board, with small files in place of the release. */
-export async function openQuestion(
+/** Plays the sessions, with small files in place of the release. */
+export async function useRelease(
   page: Page,
-  board: string,
   sessions: readonly (Session | null)[],
   changes: Record<string, Buffer | string> = {},
-  action: "Erase and install" | "Update the firmware" = "Erase and install",
 ) {
   await useSessions(page, sessions);
   await page.route("**/boards/*/*", (route) => {
@@ -173,6 +171,17 @@ export async function openQuestion(
       ? route.abort()
       : route.fulfill(body === MISSING ? { status: 404 } : { body });
   });
+}
+
+/** Opens the question of one board. */
+export async function openQuestion(
+  page: Page,
+  board: string,
+  sessions: readonly (Session | null)[],
+  changes: Record<string, Buffer | string> = {},
+  action: "Erase and install" | "Update the firmware" = "Erase and install",
+) {
+  await useRelease(page, sessions, changes);
   await page.goto("/");
   await page.getByRole("link", { name: "Install or update Xila" }).click();
   // The label has the chip after the name: "WT32-SC01" starts two labels.
@@ -271,3 +280,13 @@ export function digestAnswer(content: Buffer): number[] {
   const head = [0xc0, 0x01, 0x13, 0x24, 0x00, 0, 0, 0, 0];
   return [...head, ...Buffer.from(digest), 0, 0, 0, 0, 0xc0];
 }
+
+/** The height below the buttons in which the hidden text of a window shows. */
+export const spaceBelowButtons = (dialog: Locator): Promise<number> =>
+  dialog.evaluate((dialog) => {
+    const { scrollTop, scrollHeight, clientHeight, clientTop } = dialog;
+    if (scrollTop + clientHeight >= scrollHeight - 1) return 0;
+    const buttons = dialog.querySelector(".row")?.getBoundingClientRect();
+    const end = dialog.getBoundingClientRect().top + clientTop + clientHeight;
+    return Math.round(end - (buttons?.bottom ?? 0));
+  });

@@ -13,14 +13,14 @@ GitHub Pages publishes the page. It cannot send HTTP headers that a repository s
 
 ## Decision
 
-| Threat                                | Protection                                                                                                              |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| A foreign script in the page          | The policy below. No script, font, image or analytics from another site                                                 |
-| A malicious dependency                | Only Preact and nanoflash at run time. Exact versions, a lockfile, no installation scripts, and a review of each update |
-| A malicious publication               | A workflow publishes only from `main`, with actions pinned by commit. The page shows the commit of its build            |
-| Text from a hostile board or registry | Text nodes only. Trusted Types refuse markup, and the policy permits no Trusted Types policy                            |
-| Another site puts the page in a frame | In a frame, only the demonstration loads                                                                                |
-| A link that starts an action          | A link can select a view. It never connects, installs or erases                                                         |
+| Threat                                | Protection                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A foreign script in the page          | The policy below. No script, font, image or analytics from another site                                                                    |
+| A malicious dependency                | Only Preact and nanoflash at run time. Exact versions, a lockfile, no installation scripts, and a review of each update                    |
+| A malicious publication               | A workflow publishes only from `main`, with actions pinned by commit. The page shows the commit of its build                               |
+| Text from a hostile board or registry | Text nodes only. Trusted Types refuse markup, and the policy permits no Trusted Types policy                                               |
+| Another site puts the page in a frame | In a frame, only the demonstration loads. [Record 0012](0012-show-the-complete-page-in-the-website.md) adds one exception, for the website |
+| A link that starts an action          | A link can select a view. It never connects, installs or erases                                                                            |
 
 The build writes this policy into a `<meta>` element (`configuration/content_security_policy.ts`):
 
@@ -33,7 +33,7 @@ base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted
 
 The two addresses in `connect-src` are the package registry and its archives ([record 0011](0011-manage-a-board-with-the-module-and-the-registry.md)). `'wasm-unsafe-eval'` permits the WebAssembly of nanoflash and of the browser module of `tools`. It does not permit `eval` for JavaScript.
 
-`src/main.ts` compares `window.top` with `window.self` before it loads another module. In a frame, it loads `src/framed.tsx`. The build fails when a module of `src/serial/` or nanoflash is reachable from this file (`configuration/frame_isolation.ts`). A test opens the page in a frame of another site that permits serial ports, with a sandbox and without one.
+`src/main.ts` looks for a frame before it loads another module. In a frame of another site, it loads `src/framed.tsx`. The build fails when a module of `src/serial/` or nanoflash is reachable from this file (`configuration/frame_isolation.ts`). A test opens the page in a frame of another site that permits serial ports, with a sandbox and without one.
 
 ## Impact on the design priorities
 
@@ -50,5 +50,5 @@ The two addresses in `connect-src` are the package registry and its archives ([r
 ## Alternatives that were rejected
 
 - **A test in the views, without two entry files.** The serial code then loads in the frame, and one mistake in a condition makes it reachable.
-- **A page that refuses each frame.** The website shows the demonstration in a frame.
+- **A page that refuses each frame.** The website shows the page in a frame.
 - **`img-src data:`.** No image of the page needs it.

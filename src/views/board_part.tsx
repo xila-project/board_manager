@@ -58,7 +58,9 @@ export function BoardPart<State>({
       notice !== "" &&
       document.activeElement === document.body
     )
-      document.querySelector("h1")?.focus({ preventScroll: true });
+      document
+        .querySelector<HTMLElement>(".title")
+        ?.focus({ preventScroll: true });
   }, [operation, notice, state]);
 
   return (

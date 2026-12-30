@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { showInView } from "../embedding.ts";
 import { english as text } from "../locales/english.ts";
 import { holdView } from "../route.ts";
 import { Log } from "./log.tsx";
@@ -227,8 +228,10 @@ export function OperationDialog({
   };
 
   useEffect(() => {
-    dialog.current?.showModal();
-    showStart();
+    showInView(() => {
+      dialog.current?.showModal();
+      showStart();
+    });
   }, []);
 
   const start = async (way = chosenWay) => {

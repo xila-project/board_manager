@@ -6,7 +6,8 @@ export const REPOSITORY = "https://github.com/xila-project/board_manager";
 export const WEBSITE = "https://www.xila.dev";
 
 /**
- * How the page runs. `framed` is the demonstration in another page: it loads no
- * serial code (decision record 0003).
+ * How the page runs (decision record 0012). `embedded` is the complete page in
+ * a frame of the website. `framed` is the demonstration in another frame: it
+ * loads no serial code.
  */
-export type Mode = "complete" | "framed";
+export type Mode = "complete" | "embedded" | "framed";

@@ -7,7 +7,7 @@
 
 ## Context
 
-A person without a board wants to see what the page does. The website shows the page in a frame, where a serial port is not available (record 0003). Applications and settings on a connected board need protocol version 5 ([core#1671](https://github.com/xila-project/core/issues/1671)), which no board has today.
+A person without a board wants to see what the page does. In a frame of another site, a serial port is not available (record 0003). Applications and settings on a connected board need protocol version 5 ([core#1671](https://github.com/xila-project/core/issues/1671)), which no board has today.
 
 ## Decision
 

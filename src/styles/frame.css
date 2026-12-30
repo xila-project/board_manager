@@ -89,7 +89,7 @@
 }
 
 /* The views of a connected board are below the header. */
-main .tabs {
+.main .tabs {
   margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
   border-bottom: 1px solid var(--border);
 }
@@ -125,7 +125,7 @@ main .tabs {
   outline-offset: -3px;
 }
 
-main {
+.main {
   flex: 1;
   padding-block: clamp(2rem, 5vw, 4rem) 5rem;
 }
@@ -170,7 +170,7 @@ main {
   max-width: 100%;
 }
 
-main section {
+.main section {
   margin-top: clamp(2.25rem, 4.5vw, 3.5rem);
   padding-top: clamp(2.25rem, 4.5vw, 3.5rem);
   border-top: 1px solid var(--border);

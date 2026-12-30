@@ -1,5 +1,8 @@
-// The first module of the page. It loads no other module before this test: a
-// page in a frame gets the demonstration only, and never the serial code.
+import { modeOf } from "./entry.ts";
+
+// The first module of the page. It loads no view before this test: a frame of
+// another site gets the demonstration only, and never the serial code.
 // configuration/frame_isolation.ts checks the result of each build.
-if (window.top === window.self) void import("./complete.tsx");
-else void import("./framed.tsx");
+const mode = modeOf(window);
+if (mode === "framed") void import("./framed.tsx");
+else void import("./complete.tsx").then(({ open }) => open(mode));
