@@ -347,6 +347,19 @@ for (const [width, height, positions] of [
       await expect(dialog.getByRole("textbox")).toBeInViewport({ ratio: 1 });
     });
 
+test("a window is below the header when the frame starts under it", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const frame = await openIn(page, `${baseURL}#demonstration/applications`);
+  const name = "Update Pixel Painter";
+  await click(page, frame.getByRole("button", { name }));
+  const dialog = frame.getByRole("dialog");
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  expect((await dialog.boundingBox())?.y).toBeGreaterThanOrEqual(64);
+});
+
 test("the notice after an operation shows in the visible part", async ({
   page,
   baseURL,

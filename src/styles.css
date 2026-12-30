@@ -446,9 +446,7 @@ figcaption {
   --xila-edge: 6px;
 
   /* The website has a header of this height over the start of its window. */
-  --window-top: calc(
-    var(--visible-top, 0px) + min(var(--visible-top, 0px), 5rem)
-  );
+  --window-top: calc(var(--visible-top, 0px) + 5rem);
   --window-height: max(
     var(--visible-top, 0px) + var(--visible-height, 100vh) - var(--window-top),
     20rem
