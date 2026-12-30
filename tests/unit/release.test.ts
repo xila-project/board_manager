@@ -5,11 +5,13 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 
 import {
+  checkConsole,
   checkStorageChange,
   copyRelease,
   describeRelease,
   describeUpdate,
   filesOfManifest,
+  identifyLayout,
   sha256,
   type Source,
 } from "../../scripts/release_files.ts";
@@ -31,6 +33,7 @@ const BOARD: SupportedBoard = {
   chip: "esp32",
   chipName: "ESP32",
   storageSince: "2026-12-28",
+  withoutConsole: true,
 };
 const LAYOUT = `[flash]
 size = "1 MiB"
@@ -148,6 +151,33 @@ test("a release with an older or unknown console protocol is refused", async () 
   await assert.rejects(
     describeFiles(content),
     /has no release\.json: its console protocol is unknown/,
+  );
+});
+
+test("the firmware image shows if a board has the console protocol", async (t) => {
+  const { withoutConsole, ...managed } = BOARD;
+  for (const text of [LAYOUT, UPDATE_LAYOUT]) {
+    const layout = await readLayout(text);
+    const firmware = encode(`code ${identifyLayout(layout)} code`);
+    checkConsole(managed, layout, firmware);
+    checkConsole(BOARD, layout, encode("code sha256: code"));
+    assert.throws(() => checkConsole(BOARD, layout, firmware), /must be false/);
+    assert.throws(
+      () => checkConsole(managed, layout, encode("code")),
+      /withoutConsole of Example .* must be true/,
+    );
+  }
+  // The pin and the build both compare the value.
+  await assert.rejects(describeFiles(files(), managed), /must be true/);
+  const content = files();
+  await assert.rejects(
+    copyRelease(
+      await describeFiles(content),
+      [managed],
+      sourceOf(content),
+      temporaryDirectory(t),
+    ),
+    /must be true/,
   );
 });
 
@@ -525,12 +555,12 @@ test("the page expects the table that Platforms names for the WT32-SC01 Plus", (
   assert.equal(table?.offset, 0x10000);
   const padded = Buffer.alloc(0xc00, 0xff);
   padded.set(table.bytes);
-  // Platforms identifies a layout by this digest (its decision record 0073).
+  // Platforms identifies a layout by this digest (its decision record 0117).
   assert.equal(
     sha256(padded),
-    "f94c1b07f70ca067fb498298c05bd118d1b2e4b3d4de1ccff9690266bb3bf244",
+    "e5cce13cacf3cbf5adbd58305a6194f54311a2aa9a7f512057eb69c1608d8ec6",
   );
-  assert.equal(downloadSize(plus, "update"), 3_596_368 + 613);
+  assert.equal(downloadSize(plus, "update"), 3_786_928 + 613);
 });
 
 test("the page asks for the build date of each board that needs it", () => {
@@ -540,7 +570,6 @@ test("the page asks for the build date of each board that needs it", () => {
       storageSince ? [[identifier, storageSince]] : [],
     ),
     [
-      ["wt32-sc01-plus", "2026-12-28"],
       ["wt32-sc01", "2026-12-28"],
       ["nano-33-ble", "2026-12-28"],
       ["esp32-generic", "2026-12-28"],

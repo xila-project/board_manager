@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 
 import {
+  asked,
   portRequests,
   readSessions,
   remainingEvents,
@@ -23,7 +24,7 @@ import {
 } from "./installation.ts";
 
 /** The boards on which nanoflash does not see an older storage. */
-const ASKED = ["wt32-sc01-plus", "wt32-sc01", "nano-33-ble", "esp32-generic"];
+const ASKED = ["wt32-sc01", "esp32-generic"];
 
 test("the view is accessible at each width in both themes", async ({
   page,
@@ -345,9 +346,9 @@ test("only a board with a microSD card keeps the files on a card", async ({
     "href",
     `https://github.com/xila-project/platforms/releases/tag/${RELEASE.tag}`,
   );
-  await expect(link("1fca2bf7b8")).toHaveAttribute(
+  await expect(link("f8cd411f24")).toHaveAttribute(
     "href",
-    "https://github.com/xila-project/platforms/commit/1fca2bf7b8",
+    "https://github.com/xila-project/platforms/commit/f8cd411f24",
   );
   await page.getByRole("radio", { name: "WT32-SC01 ESP32" }).check();
   await expect(card).toHaveCount(0);
@@ -476,7 +477,10 @@ for (const variant of ["install", "update"] as const)
       // A generic board has a USB-to-UART bridge.
       const bridge = { vendor: 0x10c4, product: 0xea60 };
       const device = entries[0]?.["application-devices"]?.[0] ?? bridge;
-      return { ...device, events: [{ kind: "disconnect" }] };
+      const session: Session = { ...device, events: [{ kind: "disconnect" }] };
+      return variant === "update" && !board.withoutConsole
+        ? asked(session)
+        : session;
     });
     await page.clock.install();
     await useSessions(page, lost);
@@ -490,12 +494,15 @@ for (const variant of ["install", "update"] as const)
       } else {
         const button = { name: "Update the firmware" };
         await page.getByRole("button", button).click();
-        // The table shows the build of the other boards.
-        const condition = dialog.getByRole("checkbox");
-        const isAsked = ASKED.includes(identifier);
-        await expect(condition).toHaveCount(isAsked ? 1 : 0);
-        if (isAsked) await condition.check();
+        // The page cannot ask this board, so it asks the user first.
+        if (identifier === "nano-33-ble")
+          await dialog.getByRole("checkbox").check();
         await dialog.getByRole("button", button).click();
+        // The table shows the build of the other boards.
+        if (ASKED.includes(identifier)) {
+          await dialog.getByRole("checkbox").check();
+          await dialog.getByRole("button", button).click();
+        }
       }
       const message =
         identifier === "nano-33-ble"

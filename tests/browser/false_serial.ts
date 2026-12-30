@@ -23,7 +23,17 @@ export interface Session {
   readonly events: readonly PortEvent[];
   /** Another program uses the port. */
   readonly busy?: boolean;
+  /**
+   * The page first asks the firmware on this port for its storage format, and
+   * gets no answer. The events start after that.
+   */
+  readonly isAsked?: boolean;
 }
+
+export const asked = (session: Session): Session => ({
+  ...session,
+  isAsked: true,
+});
 
 function readTokens(text: string): Token[] {
   return (text.match(/"[^"]*"|\S+/g) ?? []).flatMap((word): Token[] => {
@@ -99,7 +109,8 @@ export function portRequests(page: Page): Promise<SerialPortFilter[][]> {
 function playSessions(sessions: readonly (Session | null)[]): void {
   const lost = () => new DOMException("The device is lost.", "NetworkError");
 
-  function createPort({ vendor, product, events, busy }: Session) {
+  function createPort({ vendor, product, events, busy, isAsked }: Session) {
+    let isFirmware = isAsked;
     let next = 0;
     let position = 0;
     let taken = 0;
@@ -154,6 +165,8 @@ function playSessions(sessions: readonly (Session | null)[]): void {
           return Promise.reject(
             new DOMException("Failed to open serial port.", "NetworkError"),
           );
+        // Without a stream, the connection is lost.
+        if (isFirmware) return Promise.resolve();
         port.readable = new ReadableStream({
           start: (controller) => void (input = controller),
           cancel: () => void (input = undefined),
@@ -170,10 +183,12 @@ function playSessions(sessions: readonly (Session | null)[]): void {
       close() {
         port.readable = port.writable = null;
         input = output = undefined;
+        isFirmware = false;
         return Promise.resolve();
       },
       async setSignals(signals: SerialOutputSignals) {
         if (!present) throw lost();
+        if (isFirmware) return;
         const event = events[next];
         if (
           event?.kind !== "signals" ||

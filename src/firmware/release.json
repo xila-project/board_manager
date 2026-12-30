@@ -1,17 +1,23 @@
 {
   "repository": "xila-project/platforms",
-  "tag": "development-2026-12-28-1fca2bf7b8",
+  "tag": "development-2026-12-30-f8cd411f24",
+  "storageFormat": 1,
+  "facts": {
+    "name": "release.json",
+    "size": 51,
+    "sha256": "21a76f85d9d25bc8467283be81ad5b14b4b56455a93728e9961313fd087a9779"
+  },
   "boards": {
     "wt32-sc01-plus": [
       {
         "name": "wt32-sc01-plus-install.json",
         "size": 1042,
-        "sha256": "83cfaa94b092a99baf5227b0cd5231bf7866fb501a137d27fbb02abf162d4fd2"
+        "sha256": "a7601d38ad11210292f9d27a610c1312c47c8377e97c3c89cb9e2ab4152c9480"
       },
       {
         "name": "wt32-sc01-plus-layout.toml",
-        "size": 1946,
-        "sha256": "29b749b6d5a5dff0363e4765d807d4af80c4f3c900b8b491e68ddcf583435fb3"
+        "size": 2447,
+        "sha256": "94ef5f8b399bfcad13d25e293f4f646b0866949e34d3a56435789977825f0279"
       },
       {
         "name": "wt32-sc01-plus-bootloader.bin",
@@ -20,20 +26,20 @@
       },
       {
         "name": "wt32-sc01-plus.bin",
-        "size": 3596368,
-        "sha256": "0c4bb4f7a81bee911c07d05c4836d2b65b647037f5d2cd837156b4447afe2ebd"
+        "size": 3786928,
+        "sha256": "12cb6b5fd7dcd83ca06742fa80808158648228a156aaf2152b17cc30196f6b7a"
       },
       {
         "name": "wt32-sc01-plus-storage.img",
         "size": 4063232,
-        "sha256": "02dbd8dc3607511f933c47d136c77ffa881f49222c7f67a1f29a2c45d0293eeb"
+        "sha256": "bf4a2c899491f722f5a4daabfcf98562c0550949396b7f0f5ed87d9065d2d82f"
       }
     ],
     "wt32-sc01": [
       {
         "name": "wt32-sc01-install.json",
         "size": 802,
-        "sha256": "a8dbc851fcb522379b36322df6bba0864b467ae728ad53372b1561dcc7cf20c2"
+        "sha256": "802d6ef34605fc8db556acf5499dd5a014c8b71049df7c9732b8c8aa166cfafb"
       },
       {
         "name": "wt32-sc01-layout.toml",
@@ -47,20 +53,20 @@
       },
       {
         "name": "wt32-sc01.bin",
-        "size": 2010848,
-        "sha256": "373266703ba032852d8bf9c867dc2d42a3a0161d66479545c1e6189895586965"
+        "size": 2052192,
+        "sha256": "8ba284ac82f238541d73c5ce99508ba1769c6bfa97ac52ee87eb1a08f27e74e9"
       },
       {
         "name": "wt32-sc01-storage.img",
         "size": 851968,
-        "sha256": "c425c89afee5411b3870efb58a5eff567b17f6f4da1a52e2e796011dff51e515"
+        "sha256": "f5958d6e31de729086eb920a407028b0d86a34c3edd92ae18f2476e532bca534"
       }
     ],
     "nano-33-ble": [
       {
         "name": "nano-33-ble-install.json",
         "size": 921,
-        "sha256": "ee5a1a3cdc0524b6618fa2e8b827534b002bc1c9e19d7ffb25cade001b07848b"
+        "sha256": "e6a14dffd73deeb2c21bcb646d3a3bc567e78123181d581fdc22b47cb80d38eb"
       },
       {
         "name": "nano-33-ble-layout.toml",
@@ -69,24 +75,24 @@
       },
       {
         "name": "nano-33-ble.bin",
-        "size": 371228,
-        "sha256": "5f00e2c847dfa01c142fab58537c297ace2bb1ab10e177a6e09586f834fa29ef",
+        "size": 360908,
+        "sha256": "5f3c02bd5ae3f9f2a1fedb6e797c7811bda4e578e143f0ded8ba50991d44d1ab",
         "filled": {
           "size": 524288,
-          "sha256": "4163dde34c7a220b173ad43400ff5bd7d12a165259e31f450b773ea27e5a4c67"
+          "sha256": "a2384302a3dc811a4231a008238ce46fdf3c2ff8368e596a3c215ea99cdc70dd"
         }
       },
       {
         "name": "nano-33-ble-storage.img",
         "size": 458752,
-        "sha256": "127b780657f84e3653b832821be44cb38927f1ec389da038b42e40990294490f"
+        "sha256": "8427a7a89dcf70073635766008652ad2fb4ba4a821bd1241aaceabaa4b8747a8"
       }
     ],
     "esp32-generic": [
       {
         "name": "esp32-generic-install.json",
         "size": 836,
-        "sha256": "b1fd7a42047f59db641ecae38d87f9b0212f3e60a9d61008ea17e193fff16f26"
+        "sha256": "69cc0bed20f76476c68a924f5d49d6cfa485a9e1985b8530a027de0692869e89"
       },
       {
         "name": "esp32-generic-layout.toml",
@@ -100,20 +106,20 @@
       },
       {
         "name": "esp32-generic.bin",
-        "size": 1169888,
-        "sha256": "515f0bc3d3615f64fcce2b90ce589011bce8801ae48f381dbb41fb4e412b52bb"
+        "size": 1169552,
+        "sha256": "a80f2b913d1f98f6859b5161df797c80aa81304d1117bb7958905dd254bf4994"
       },
       {
         "name": "esp32-generic-storage.img",
         "size": 2031616,
-        "sha256": "eac159ff8fefe80161b99b74d4553b53de7938455daaae07a8966194e3e69d47"
+        "sha256": "46d4993cc57d992328ad9ed08314cf08d9cb137c37ee3de485c4bbe52b915881"
       }
     ],
     "esp32-s3-generic": [
       {
         "name": "esp32-s3-generic-install.json",
         "size": 857,
-        "sha256": "757de36c63b0597106c97253901934feb121783233d49f6d212e51b7badb0c74"
+        "sha256": "779f9d9b9e9453f778fdf318d8218ffc27c17442858d584af56a8db696e3ea70"
       },
       {
         "name": "esp32-s3-generic-layout.toml",
@@ -127,20 +133,20 @@
       },
       {
         "name": "esp32-s3-generic.bin",
-        "size": 1684896,
-        "sha256": "7d89182debf898bc1d61e5f340c90e14a01e10309eca4ef9ebe9733bd0192249"
+        "size": 1680224,
+        "sha256": "2365309a5b918822d759051c269a29df4255ea3b0a2951049cad7696b31d96f2"
       },
       {
         "name": "esp32-s3-generic-storage.img",
         "size": 983040,
-        "sha256": "80b90c594eb03abf8673b22f6c6e0c3b4a052411f29f13e3a241776f903430e2"
+        "sha256": "4e6cbeb9896d65e14d293a4984717c79f12d855bbff8380f066798cc0d3667ea"
       }
     ],
     "esp32-c3-generic": [
       {
         "name": "esp32-c3-generic-install.json",
         "size": 857,
-        "sha256": "7e996ecee93cf8c9d70636a8e3de21b6ad837e4b3c3e36c8c9bfbe00f6740f35"
+        "sha256": "2c0ba2e97d4d496cf1d89ccfbaf3780645f7dc22e8f14a9471db0a421bef55c6"
       },
       {
         "name": "esp32-c3-generic-layout.toml",
@@ -154,20 +160,20 @@
       },
       {
         "name": "esp32-c3-generic.bin",
-        "size": 1201488,
-        "sha256": "118e75cdc13908106d6a6409f934ad607fe6b486ab9f35121c90ba0e87638ae1"
+        "size": 1186880,
+        "sha256": "81ee1a6a80fd554a46ab017ef09c864863875fc6d500f1b21ccf2aeafa13caba"
       },
       {
         "name": "esp32-c3-generic-storage.img",
         "size": 2031616,
-        "sha256": "eac159ff8fefe80161b99b74d4553b53de7938455daaae07a8966194e3e69d47"
+        "sha256": "46d4993cc57d992328ad9ed08314cf08d9cb137c37ee3de485c4bbe52b915881"
       }
     ],
     "esp32-c6-generic": [
       {
         "name": "esp32-c6-generic-install.json",
         "size": 857,
-        "sha256": "6bbbbe543a8e447fcda3a8459aaa552ae574f5092f932f043db7f2a66db57b47"
+        "sha256": "e73c07bba65f7ddcb369281a68b8d6a3ba55de320afa5f0c8d9b87b1edd09cce"
       },
       {
         "name": "esp32-c6-generic-layout.toml",
@@ -181,13 +187,13 @@
       },
       {
         "name": "esp32-c6-generic.bin",
-        "size": 1656528,
-        "sha256": "a298aa6e924ac1cbe0aa3796d05a430d8d91d4bcb69f0bbe7a63c138fe21d0d4"
+        "size": 1657392,
+        "sha256": "42aee53b67bfd39cc8b6ffc98232517f5f340c7b6a036c69e592c4fe4299b7ba"
       },
       {
         "name": "esp32-c6-generic-storage.img",
         "size": 1507328,
-        "sha256": "b9ba0ea41a715a54b87320195f88ade2b44430f24867d294ca3d756e646615d8"
+        "sha256": "a7e08cdf3f05777a2fc1df65fd58f9770e41db01de2dfb71579105865bdd41a3"
       }
     ]
   },
@@ -196,7 +202,7 @@
       "manifest": {
         "name": "wt32-sc01-plus-update.json",
         "size": 613,
-        "sha256": "26f3e94ff3a0ca7feb211341aa76143e79739b7a66ae5572d3baf57e2f4ef4fb"
+        "sha256": "49c4369b9c69d07a23d51579da0a92b5a0a5c2fc0096e525ef84f4312abb8a49"
       },
       "image": "wt32-sc01-plus.bin",
       "partitionTable": {
@@ -204,10 +210,11 @@
         "rows": [
           "aa50010000100100002000007570646174652d73746174650000000000000000",
           "aa50400000300100002000007570646174652d666c6f6f727300000000000000",
-          "aa50001000000200000060006669726d776172652d6100000000000000000000",
-          "aa50001100006200000060006669726d776172652d6200000000000000000000",
+          "aa50001000000200000058006669726d776172652d6100000000000000000000",
+          "aa50001100005a00000058006669726d776172652d6200000000000000000000",
+          "aa5040010000b20000001000636f64652d73746f726500000000000000000000",
           "aa5001830000c20000003e0073746f7261676500000000000000000000000000",
-          "ebebffffffffffffffffffffffffffffe321847d3dcc06b56b2238f902d656ac"
+          "ebebffffffffffffffffffffffffffff9c293b49dd8bba65b4f1c41c684d31f0"
         ]
       }
     },
@@ -215,7 +222,7 @@
       "manifest": {
         "name": "wt32-sc01-update.json",
         "size": 377,
-        "sha256": "dcf6a939aeb6e654195b04b4b34528c095f42510d57c1727d43e055058d3523a"
+        "sha256": "0cf7a628a2b1892d0553b935254ec3d7de67dac4fbf74d19aa8c01cf2ef2351e"
       },
       "image": "wt32-sc01.bin",
       "partitionTable": {
@@ -231,7 +238,7 @@
       "manifest": {
         "name": "nano-33-ble-update.json",
         "size": 734,
-        "sha256": "fca5186a0a7f1adb7429e1583e9fc99fdf17bcf75f2e10fc762226a7005d80cc"
+        "sha256": "7d8e968d17fff3a789493e94516064cce3bbbb55e6fe0cdf0e7aef1e57436652"
       },
       "image": "nano-33-ble.bin",
       "flashLayout": "sha256:bbd222ba18bda9c9e8ea098065535a3ebff6ece0c1969410b3b8116151d8c066"
@@ -240,7 +247,7 @@
       "manifest": {
         "name": "esp32-generic-update.json",
         "size": 399,
-        "sha256": "dfecea867a3e294c0249ba6b9724d79b79ccb0496ef8f6df93bbea512fe0f6d1"
+        "sha256": "47fbcacae704997be3c77664bc9b5dd80a2188a97dd16c3d1667fbb96b0aa95a"
       },
       "image": "esp32-generic.bin",
       "partitionTable": {
@@ -256,7 +263,7 @@
       "manifest": {
         "name": "esp32-s3-generic-update.json",
         "size": 412,
-        "sha256": "ff40eaa3dbb124f5e2a3724a17e61fcd06e783f884541776f67b184ff6790bba"
+        "sha256": "63bf5bbf55dc0466d1c49272efbf4a4e52ec0ac86a36b47a8a676f26b11a5318"
       },
       "image": "esp32-s3-generic.bin",
       "partitionTable": {
@@ -272,7 +279,7 @@
       "manifest": {
         "name": "esp32-c3-generic-update.json",
         "size": 412,
-        "sha256": "36a7bc4dedf1e7e297288c00edde1786951667b373bffed8acd22077f0f3045b"
+        "sha256": "938bd6c97325bac971b1e27cd5aee3eb4f57e8aef4941bde8817319189d5bbd5"
       },
       "image": "esp32-c3-generic.bin",
       "partitionTable": {
@@ -288,7 +295,7 @@
       "manifest": {
         "name": "esp32-c6-generic-update.json",
         "size": 412,
-        "sha256": "b363551c6105239eaf46cd66f2782f430c83b9b060b1063bd0dccebb9db1de2f"
+        "sha256": "25b95a1dec7267a046c24eb057d5eb6d1f7281fefd311dd8fc2c2def9787d946"
       },
       "image": "esp32-c6-generic.bin",
       "partitionTable": {

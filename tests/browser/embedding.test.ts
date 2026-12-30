@@ -350,10 +350,9 @@ test("a window that the user closes at a second step is a cancelled try", async 
   await frame.getByRole("button", { name: "Update the firmware" }).click();
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Update the firmware" }).click();
-  await expect(dialog.getByRole("listitem").nth(1)).toHaveAttribute(
-    "aria-current",
-    "step",
-  );
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: /^Connect to the board$/ }),
+  ).toHaveAttribute("aria-current", "step");
   await page.clock.runFor(16_000);
   await page.clock.resume();
   await expect(dialog).toContainText("now in its boot loader");

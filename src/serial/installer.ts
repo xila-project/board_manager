@@ -168,7 +168,8 @@ export class Installer {
    * ports that fit the board, or all ports: a board can have another bridge.
    */
   async install(
-    progress: (step: InstallationStep, completed: number) => void,
+    /** The time of a step without `completed` is not known. */
+    progress: (step: InstallationStep, completed?: number) => void,
     {
       allPorts = false,
       log,
@@ -197,7 +198,7 @@ export class Installer {
         (await library.requestPort(allPorts ? [] : this.#filtersOf(manifest)));
       // The page asked the firmware before the board went to its boot loader.
       if (this.#storage && !uncheckedPort && !this.#inBootloader) {
-        progress("storage", 0);
+        progress("storage");
         const storage = await this.#storage(port);
         if (storage === "unknown") {
           this.#uncheckedPort = port;

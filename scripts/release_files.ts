@@ -161,16 +161,31 @@ const ROW_SIZE = 32;
 const DIGEST_ROW = "ebeb";
 
 /**
- * The value that the firmware of a board without a partition table gives for its
- * layout: the digest of one line for each partition (decision record 0118 of
- * Platforms).
+ * The value that a firmware with the console protocol gives for its layout: the
+ * digest of the partition table with its padding or, without a table, of one
+ * line for each partition (decision record 0118 of Platforms).
  */
-function identifyLayout(partitions: Layout["partitions"]): string {
+export function identifyLayout({ partitions, table }: Layout): string {
   const lines = partitions.map(
     ({ name, offset, size }) =>
       `${name} 0x${offset.toString(16)} 0x${size.toString(16)}\n`,
   );
-  return `sha256:${sha256(new TextEncoder().encode(lines.join("")))}`;
+  return `sha256:${sha256(table ?? new TextEncoder().encode(lines.join("")))}`;
+}
+
+/**
+ * Compares `withoutConsole` with the firmware image. Only a firmware with the
+ * console protocol holds the text that identifies its layout.
+ */
+export function checkConsole(
+  { name, withoutConsole = false }: SupportedBoard,
+  layout: Layout,
+  firmware: Uint8Array,
+): void {
+  if (Buffer.from(firmware).includes(identifyLayout(layout)) === withoutConsole)
+    throw new Error(
+      `withoutConsole of ${name} in src/firmware/boards.ts must be ${!withoutConsole}: the firmware image shows it`,
+    );
 }
 
 /**
@@ -201,7 +216,10 @@ export function describeUpdate(
     if (firmware.partition !== FIRMWARE || firmware.offset !== undefined)
       throw new Error(`${name} writes the firmware at another place`);
     if (erase.length > 0) throw new Error(`${name} erases a region`);
-    return { image: firmware.path, flashLayout: identifyLayout(partitions) };
+    return {
+      image: firmware.path,
+      flashLayout: identifyLayout({ partitions, table }),
+    };
   }
   // With a layout, nanoflash would also write a partition table.
   if (layout !== undefined) throw new Error(`${name} has a layout`);
@@ -284,8 +302,10 @@ export async function describeRelease(
     const { bytes, file } = await read(layoutFile.name);
     const layout = await readLayout(text.decode(bytes));
     const files: ReleaseFile[] = [manifest.file, file];
+    const contents = new Map<string, Uint8Array>();
     for (const image of images) {
       const { bytes, file } = await read(image.name, image.sha256);
+      contents.set(image.name, bytes);
       const place = partitionOf(layout, image, bytes.length);
       if (!board.fillFirmware || image.partition !== FIRMWARE) {
         files.push(file);
@@ -299,10 +319,18 @@ export async function describeRelease(
     }
     entries[board.identifier] = files;
     const update = await read(manifestName(board, "update"));
-    updates[board.identifier] = {
-      manifest: update.file,
-      ...describeUpdate(board, text.decode(update.bytes), layout, installation),
-    };
+    const description = describeUpdate(
+      board,
+      text.decode(update.bytes),
+      layout,
+      installation,
+    );
+    checkConsole(
+      board,
+      layout,
+      contents.get(description.image) ?? new Uint8Array(),
+    );
+    updates[board.identifier] = { manifest: update.file, ...description };
   }
   return {
     repository,
@@ -429,7 +457,7 @@ export function checkStorageChange(
 
 /**
  * Checks that each image fits in its partition, and compares the updates and the
- * storage format in release.json with the copied files.
+ * storage format in release.json, and `withoutConsole`, with the copied files.
  */
 async function checkRelease(
   { updates, storageFormat, facts }: Release,
@@ -463,5 +491,10 @@ async function checkRelease(
     );
     if (!isDeepStrictEqual(present, correct))
       throw new Error(`the update of ${board.name} differs from its layout`);
+    checkConsole(
+      board,
+      layout,
+      fs.readFileSync(path.join(directory, correct.image)),
+    );
   }
 }

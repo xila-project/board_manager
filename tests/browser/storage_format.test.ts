@@ -18,11 +18,9 @@ import {
   updateSession,
 } from "./installation.ts";
 
-// The release of the page with the test double has the storage format 2
-// (`configuration/console_module.ts`).
-const SAME = { identity: { board: "wt32-sc01-plus", storageFormat: 2 } };
-const OTHER = { identity: { board: "wt32-sc01-plus", storageFormat: 1 } };
-const OLDER = { identity: { board: "wt32-sc01-plus" } };
+const SAME = { identity: { board: "wt32-sc01-plus", storageFormat: 1 } };
+const OTHER = { identity: { board: "wt32-sc01-plus", storageFormat: 2 } };
+const OLDER = { identity: { board: "wt32-sc01" } };
 
 const session = () => updateSession(digestAnswer(partitionTable()));
 
@@ -110,22 +108,54 @@ test("a board with another storage format is not changed", async ({ page }) => {
 test("a board without a storage format needs the answer of the user", async ({
   page,
 }) => {
-  const dialog = await openUpdate(page, OLDER);
+  const board = "wt32-sc01";
+  const session = updateSession(digestAnswer(partitionTable(board)), { board });
+  const dialog = await openUpdate(page, OLDER, [session], "WT32-SC01 ESP32");
+  await expect(dialog).not.toContainText("was built before");
   await dialog.getByRole("button", update).click();
   await expect(dialog.getByRole("alert")).toContainText(
-    /did not say which storage format it has\. Nothing is changed yet\..*was built before 28 December 2026/,
+    /did not say which storage format it has\. Nothing is changed yet\..*was built before 28 December 2026.*open Settings, then About/,
   );
   await expect(dialog).toBeFocused();
   const button = dialog.getByRole("button", update);
+  // The page cannot see the build of the board, so the user must confirm it.
   await expect(button).toBeDisabled();
   await checkView(page);
-  expect(await remainingEvents(page)).toEqual([session().events.length]);
-  await dialog.getByRole("checkbox").check();
+  expect(await remainingEvents(page)).toEqual([session.events.length]);
+  const condition = dialog.getByRole("checkbox", {
+    name: "The build date of my board is 28 December 2026 or later.",
+  });
+  await condition.check();
+  await expect(button).toBeEnabled();
+  await condition.uncheck();
+  await expect(button).toBeDisabled();
+  await condition.check();
   await button.click();
   await expect(result(page)).toBeFocused();
+  // "Install" on this page would erase the files that the user wants to keep.
+  await expect(page.getByText("Do not use Erase and install")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Recovery steps" }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.xila.dev/how-to/install-on-a-board/#xila-does-not-start-after-an-update",
+  );
+  await checkView(page);
   // The user selected the port one time.
   expect(await portRequests(page)).toHaveLength(1);
   expect(await remainingEvents(page)).toEqual([0]);
+});
+
+test("the wait for the answer of a board shows its reason, and no bar", async ({
+  page,
+}) => {
+  const dialog = await openUpdate(page, { ...OLDER, startTime: 3_600_000 });
+  await dialog.getByRole("button", update).click();
+  await expect(dialog.getByRole("listitem").first()).toHaveText(
+    /An older Xila does not answer, so this can take 40 seconds$/,
+  );
+  await expect(dialog.getByRole("progressbar")).toHaveCount(0);
+  await checkView(page);
 });
 
 test("after a failure, the page asks the board again", async ({ page }) => {
@@ -147,27 +177,3 @@ test("a port that another program uses gives no question", async ({ page }) => {
     "The browser cannot open the port.",
   );
 });
-
-for (const [identity, message] of [
-  [
-    { storageFormat: 2, flashLayout: "sha256:02" },
-    "An update would delete the accounts and the files, so the page stopped. Nothing is changed on the board.",
-  ],
-  [{ storageFormat: 2 }, "the page cannot find a wrong answer"],
-] as const)
-  test(`the Arduino needs the layout of the release: ${message}`, async ({
-    page,
-  }) => {
-    const dialog = await openUpdate(
-      page,
-      { identity },
-      [session()],
-      "Arduino Nano 33 BLE",
-    );
-    // The page asks the board first, so there is no answer of the user yet.
-    await expect(dialog).not.toContainText("wrong answer");
-    await dialog.getByRole("button", update).click();
-    await expect(dialog.getByRole("alert")).toContainText(message);
-    await checkView(page);
-    expect(await remainingEvents(page)).toEqual([session().events.length]);
-  });
