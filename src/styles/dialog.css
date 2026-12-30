@@ -92,7 +92,7 @@ progress::-moz-progress-bar {
   margin-top: 1rem;
 }
 
-.log summary {
+summary {
   /* The smallest target for a finger. */
   padding-block: 0.625rem;
   cursor: pointer;

@@ -29,7 +29,7 @@ import {
 } from "../serial/connection.ts";
 import type { Identity, Status } from "../serial/console_module.ts";
 import { SerialBoard } from "../serial/serial_board.ts";
-import { hasWebSerial } from "../serial/support.ts";
+import { hasWebSerial } from "../web_serial.ts";
 import { ManagedBoard } from "./managed_board.tsx";
 import { describeError } from "./operations.tsx";
 
