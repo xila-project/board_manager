@@ -1,3 +1,5 @@
+import { buttonVariants } from "xila-web-interface/ui/button";
+
 import { WEBSITE } from "../environment.ts";
 import { english as text } from "../locales/english.ts";
 import { addressOf } from "../route.ts";
@@ -6,11 +8,14 @@ import { addressOf } from "../route.ts";
 export function Unsupported() {
   const { message, link } = text.unsupported;
   return (
-    <div class="warning stack">
+    <div className="xila-callout stack" data-kind="caution">
       <p>
         {message} <a href={`${WEBSITE}${link.path}`}>{link.name}</a>
       </p>
-      <a class="button secondary" href={addressOf("board")}>
+      <a
+        className={buttonVariants({ variant: "outline" })}
+        href={addressOf("board")}
+      >
         {text.start.explore}
       </a>
     </div>

@@ -300,10 +300,14 @@ export function digestAnswer(content: Buffer): number[] {
 
 /** The height below the buttons in which the hidden text of a window shows. */
 export const spaceBelowButtons = (dialog: Locator): Promise<number> =>
-  dialog.evaluate((dialog) => {
+  dialog.evaluate(async (dialog) => {
+    // The window opens with a movement.
+    await Promise.all(dialog.getAnimations().map(({ finished }) => finished));
     const { scrollTop, scrollHeight, clientHeight, clientTop } = dialog;
     if (scrollTop + clientHeight >= scrollHeight - 1) return 0;
-    const buttons = dialog.querySelector(".row")?.getBoundingClientRect();
+    const buttons = dialog
+      .querySelector("[data-slot=dialog-footer]")
+      ?.getBoundingClientRect();
     const end = dialog.getBoundingClientRect().top + clientTop + clientHeight;
     return Math.round(end - (buttons?.bottom ?? 0));
   });

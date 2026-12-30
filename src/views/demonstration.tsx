@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "preact/hooks";
+import { useCallback, useMemo } from "react";
 
 import { SimulatedBoard } from "../board/simulated/simulated_board.ts";
 import { readApplications } from "../board/state.ts";

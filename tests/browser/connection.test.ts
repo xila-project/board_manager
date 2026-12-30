@@ -464,7 +464,7 @@ test("a view that closes as soon as it is connected closes the port", async ({
   // have not run.
   await page.evaluate(() => {
     const observer = new MutationObserver(() => {
-      if (!document.querySelector("form")) return;
+      if (!document.querySelector("main form")) return;
       observer.disconnect();
       history.replaceState(null, "", "#firmware");
       dispatchEvent(new HashChangeEvent("hashchange"));

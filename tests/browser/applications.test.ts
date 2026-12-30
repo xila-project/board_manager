@@ -250,7 +250,7 @@ test("a long name stays in a narrow window", async ({ page }) => {
   const overflow = () =>
     page.evaluate(() => {
       const element =
-        document.querySelector("dialog") ?? document.documentElement;
+        document.querySelector("[role=dialog]") ?? document.documentElement;
       return element.scrollWidth - element.clientWidth;
     });
   await page.getByRole("button", { name: `Remove ${name}` }).click();

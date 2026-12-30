@@ -184,7 +184,7 @@ test("a refused update starts no installation when the user closes the window", 
   await update(dialog);
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Update the firmware" }),
   ).toBeFocused();

@@ -132,7 +132,9 @@ test("an open network needs a clear choice", async ({ page }) => {
   await open(page);
   await page.getByLabel("Name of the network").fill("Cafe");
   await page.getByLabel("Password of the network").fill(PASSWORD);
-  await page.getByLabel("This network has no password").check();
+  await page
+    .getByRole("checkbox", { name: "This network has no password" })
+    .check();
   await expect(page.getByLabel("Password of the network")).toHaveCount(0);
   await page.getByRole("button", { name: "Save the network" }).click();
   await expect(page.getByRole("dialog")).toContainText("with an open one?");

@@ -1,4 +1,4 @@
-// Compares the built page with its size limits (decision record 0002).
+// Compares the built page with its size limits (decision record 0004).
 import fs from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
@@ -40,7 +40,7 @@ const GROUPS: readonly Group[] = [
   },
   {
     name: "page and styles",
-    limit: 60_000,
+    limit: 180_000,
     holds: isCompressed,
   },
 ];

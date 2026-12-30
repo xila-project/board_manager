@@ -1,5 +1,11 @@
-import { render, type ComponentType } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ComponentType,
+} from "react";
+import { createRoot } from "react-dom/client";
+import { PolicyProvider } from "xila-web-interface/parts/policy_provider";
 
 import { Page } from "./components/frame.tsx";
 import type { Mode } from "./environment.ts";
@@ -73,5 +79,9 @@ function Application({
 export function start(mode: Mode, views: SerialViews = {}): void {
   const root = document.getElementById("application");
   if (root === null) throw new Error("the page has no application element");
-  render(<Application mode={mode} {...views} />, root);
+  createRoot(root).render(
+    <PolicyProvider>
+      <Application mode={mode} {...views} />
+    </PolicyProvider>,
+  );
 }

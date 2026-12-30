@@ -24,6 +24,12 @@ export default defineConfig({
     // The policy permits no `data:` address, so each file stays a file.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    rolldownOptions: {
+      // Base UI marks its files for a server that draws React. This page has none.
+      onLog(level, log, write) {
+        if (log.code !== "MODULE_LEVEL_DIRECTIVE") write(level, log);
+      },
+    },
   },
   // GitHub Pages sends the same header. A frame with a sandbox needs it.
   preview: { headers: { "Access-Control-Allow-Origin": "*" } },

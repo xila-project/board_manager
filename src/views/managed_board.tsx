@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useCallback } from "preact/hooks";
+import type { ReactNode } from "react";
+import { useCallback } from "react";
 
 import type { Board } from "../board/board.ts";
 import { readApplications } from "../board/state.ts";
@@ -17,7 +17,7 @@ export function ManagedBoard({
 }: {
   board: Board;
   view: Exclude<View, "board">;
-  renderError?: (error: unknown) => ComponentChildren;
+  renderError?: (error: unknown) => ReactNode;
 }) {
   const readList = useCallback(() => readApplications(board), [board]);
   const readSettings = useCallback(() => board.settings(), [board]);

@@ -1,0 +1,1 @@
+../node_modules/xila-web-interface/src/page.js

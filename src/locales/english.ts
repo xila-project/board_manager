@@ -44,6 +44,14 @@ export const english = {
   header: {
     home: "Xila board manager, start",
     theme: { light: "Use the light theme", dark: "Use the dark theme" },
+    navigation: "Pages",
+    menu: "Menu",
+    close: "Close the menu",
+    pages: {
+      firmware: "Firmware",
+      connection: "Your board",
+      demonstration: "Demonstration",
+    },
   },
   footer: {
     page: "Page",

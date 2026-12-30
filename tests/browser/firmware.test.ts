@@ -306,8 +306,7 @@ test("a failed installation removes the result of an earlier one", async ({
   await install(dialog, "WT32-SC01 Plus");
   await expect(dialog.getByRole("alert")).toContainText("does not start");
   await dialog.getByRole("button", { name: "Close" }).click();
-  // The element leaves the page together with the drawing of the result.
-  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(result).toHaveCount(0);
 });
 
@@ -417,7 +416,7 @@ test("a selection keeps the question that opens directly after it", async ({
       addEventListener("hashchange", resolve),
     );
     element("label:nth-of-type(3) input")?.click();
-    element(".danger")?.click();
+    element(".part button")?.click();
     await changed;
     // The view draws the new address.
     await new Promise((resolve) => setTimeout(resolve, 200));

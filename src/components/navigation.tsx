@@ -1,15 +1,16 @@
 import { english as text } from "../locales/english.ts";
 import { addressOf, VIEWS, type BoardPage, type View } from "../route.ts";
 
+/** The views of a board. */
 export function Navigation({
   current,
-  page = "demonstration",
+  page,
 }: {
   current: View;
-  page?: BoardPage;
+  page: BoardPage;
 }) {
   return (
-    <nav class="tabs" aria-label={text.navigation}>
+    <nav className="xila-navigation views" aria-label={text.navigation}>
       {VIEWS.map((view) => (
         <a
           key={view}

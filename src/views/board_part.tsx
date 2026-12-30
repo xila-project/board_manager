@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Button } from "xila-web-interface/ui/button";
 
 import {
   OperationDialog,
@@ -13,8 +13,8 @@ const NOTICE_MILLISECONDS = 5000;
 
 /**
  * Reads one part of a board, shows it, and does the operations of its view. The
- * part is read again after each operation, also after one that failed. `renderError` shows a failure of the
- * read.
+ * part is read again after each operation, also after one that failed.
+ * `renderError` shows a failure of the read.
  */
 export function BoardPart<State>({
   title,
@@ -24,12 +24,8 @@ export function BoardPart<State>({
 }: {
   title: string;
   read: () => Promise<State>;
-  renderError?: (error: unknown) => ComponentChildren;
-  children: (
-    state: State,
-    open: Open,
-    readAgain: () => void,
-  ) => ComponentChildren;
+  renderError?: (error: unknown) => ReactNode;
+  children: (state: State, open: Open, readAgain: () => void) => ReactNode;
 }) {
   const [state, setState] = useState<{ value: State } | { error: unknown }>();
   const [operation, setOperation] = useState<Operation>();
@@ -68,21 +64,19 @@ export function BoardPart<State>({
       {state && "value" in state ? (
         children(state.value, setOperation, () => void readAgain())
       ) : (
-        <div class="stack">
+        <div className="stack">
           <Title>{title}</Title>
           {state ? (
             <>
               {renderError?.(state.error)}
-              <button
-                type="button"
-                class="button"
+              <Button
                 onClick={() => {
                   setState(undefined);
                   void readAgain();
                 }}
               >
                 {text.again}
-              </button>
+              </Button>
             </>
           ) : (
             <p role="status">{text.reading}</p>
@@ -104,7 +98,7 @@ export function BoardPart<State>({
           }}
         />
       )}
-      <div class="notice" role="status">
+      <div className="notice" role="status">
         {notice && <p>{notice}</p>}
       </div>
     </>

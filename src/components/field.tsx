@@ -1,45 +1,76 @@
-/** An input whose value stays in the browser, and not in the state of the page. */
-export function Field({
+import type { ComponentProps, ReactNode } from "react";
+import { Checkbox } from "xila-web-interface/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "xila-web-interface/ui/field";
+import { Input } from "xila-web-interface/ui/input";
+
+/** A label, an input with the same `id`, and the rule for its value. */
+export function Labelled({
   id,
   label,
-  value = "",
-  type = "text",
-  autocomplete = "off",
-  required = true,
   rule,
+  children,
 }: {
   id: string;
   label: string;
-  /** The first value. */
-  value?: string;
-  rule?: string;
-  type?: "text" | "password";
-  autocomplete?: "off" | "new-password";
-  required?: boolean;
+  rule?: string | undefined;
+  children: ReactNode;
 }) {
-  const properties = {
-    id,
-    name: id,
-    autocomplete,
-    autocapitalize: "none",
-    spellcheck: false,
-    required,
-    ...(rule && { "aria-describedby": `${id}-rule` }),
-  } as const;
   return (
-    <div class="field">
-      <label for={id}>{label}</label>
-      {type === "password" ? (
-        <input type="password" {...properties} />
-      ) : (
-        <input defaultValue={value} {...properties} />
-      )}
-      {rule && (
-        <p id={`${id}-rule`} class="small dim">
-          {rule}
-        </p>
-      )}
-    </div>
+    <Field className="field">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {children}
+      {rule && <FieldDescription id={`${id}-rule`}>{rule}</FieldDescription>}
+    </Field>
+  );
+}
+
+/**
+ * An input whose value stays in the browser, and not in the state of the page
+ * (decision record 0010). `Field.Root` and `Form` of Base UI would copy it into
+ * their state, so do not put a password in one of them.
+ */
+export function TextField({
+  id,
+  label,
+  rule,
+  ...properties
+}: {
+  id: string;
+  label: string;
+  rule?: string;
+} & Pick<ComponentProps<"input">, "type" | "defaultValue" | "autoComplete">) {
+  return (
+    <Labelled id={id} label={label} rule={rule}>
+      <Input
+        id={id}
+        name={id}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        aria-describedby={rule && `${id}-rule`}
+        {...properties}
+      />
+    </Labelled>
+  );
+}
+
+export function CheckField({
+  label,
+  onChange,
+}: {
+  label: string;
+  onChange: (isChecked: boolean) => void;
+}) {
+  return (
+    <label className="condition">
+      <Checkbox onCheckedChange={onChange} />
+      <span>{label}</span>
+    </label>
   );
 }
 
