@@ -365,7 +365,8 @@ export const english = {
     connect: "Connect",
     again: "Connect again",
     port: "The browser asks which port this page can use.",
-    waiting: "The page waits for the board. This can take 30 seconds.",
+    waiting:
+      "The page waits for the board. This can take 30 seconds. A build from before 30 December 2026 does not answer.",
     restarting:
       "The board restarts, and the page connects to it again. This can take one minute.",
     restarted: "The board started again. Sign in to continue.",
@@ -589,9 +590,9 @@ export const english = {
       "The firmware of the board does not have this function. Update the firmware.",
     failed: "The board refused this. It gives this reason:",
     "no-answer":
-      "The board does not answer. Check the cable and the port. A board without Xila, or with an older build of Xila, does not answer.",
+      "The board does not answer. Check the cable and the port. A board does not answer if it has no Xila, a build from before 30 December 2026, or a firmware with only a shell. Select Install or update Xila to see what is possible for your board.",
     "board-older":
-      "The firmware of the board is too old for this page. Update the firmware.",
+      "The firmware of the board is too old for this page. Select Install or update Xila to see what is possible for your board.",
     "module-older":
       "The firmware of the board is newer than this page. Load this page again.",
     "not-available":
