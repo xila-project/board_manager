@@ -12,7 +12,7 @@ The browser must read the firmware from the address of the page. The answers of 
 ## Decision
 
 - `src/firmware/release.json` pins one release: its tag, and the name, the size and the SHA-256 digest of each file that the page needs. A reviewer sees each changed digest.
-- `scripts/pin_release.ts` writes this file for a new tag. It compares each file with `SHA256SUMS` of the release and with the manifest of the board.
+- `scripts/pin_release.ts` writes this file for a new tag. It compares each file with `SHA256SUMS` of the release and with the manifest of the board. It refuses a release whose console protocol is older than the one of the browser module (`CONSOLE_PROTOCOL` in `src/serial/console_module.ts`), or that does not name it (`console-protocol` in the file `release.json` of the release). The page can thus manage a board after it installed the release.
 - `npm run build` runs `scripts/copy_release.ts` first. This script copies the files to `public/boards/<tag>/` and stops the build if a size or a digest is different. A replaced release file thus cannot reach the page.
 - The script fills the firmware image of the Arduino Nano 33 BLE with `0xFF` up to the end of its partition, after the check of its digest. It writes the digest of the filled image into the manifests of the installation and of the update. The builds of 15 to 22 December 2026 had the storage at `0x80000`, and the firmware image of this release ends at `0x6b000`. Without the filling, the first 64 KiB of an old storage stay in the flash memory, with accounts and password hashes. `release.json` holds both digests.
 - The tag is a part of the address. A page that is open during a publication does not mix the files of two releases.
