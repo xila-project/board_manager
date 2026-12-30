@@ -1,9 +1,12 @@
 /* The window of an operation, and the notice after it. */
 dialog {
+  --padding: clamp(1.25rem, 4vw, 2rem);
   width: min(36rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
-  padding: clamp(1.25rem, 4vw, 2rem);
+  /* A field with the focus stays above the buttons. */
+  scroll-padding-block-end: 9rem;
+  padding: var(--padding);
   border: 1px solid var(--border);
   border-radius: var(--xila-radius-large);
   background: var(--background);
@@ -24,9 +27,18 @@ dialog form,
   width: 100%;
 }
 
+/*
+ * The buttons stay visible when the content is higher than the window. Their
+ * background covers the padding of the window, so no text shows below them.
+ */
 dialog .row {
+  position: sticky;
+  inset-block-end: calc(-1 * var(--padding));
   justify-content: end;
   width: 100%;
+  margin-block-end: calc(0.75rem - var(--padding));
+  padding-block: 0.75rem var(--padding);
+  background: var(--background);
 }
 
 .capture {

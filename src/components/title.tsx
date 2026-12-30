@@ -12,7 +12,7 @@ addEventListener("hashchange", () => {
 export function focusTitle(title: HTMLElement | null): void {
   scrollTo(0, 0);
   // The page around the frame of the website scrolls too.
-  if (isEmbedded()) title?.scrollIntoView();
+  if (isEmbedded()) document.body.scrollIntoView();
   title?.focus({ preventScroll: true });
 }
 

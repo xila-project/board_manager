@@ -37,5 +37,6 @@ Each side sends with the exact origin of the other side. Each side ignores a mes
 
 - The frame has no page header, footer, theme button or outer margin. It keeps 6 pixels at each side for the outline of the focus. The background has the same colour as the website.
 - The title of a view is a heading of level 2, because the website has the main title.
-- An operation opens its window in the part of the frame that the user sees. It leaves up to 80 pixels free for a header that covers the frame.
+- An operation first moves its button to the lower edge of the view, then opens its window in the part of the frame that the user sees. It leaves up to 80 pixels free for a header that covers the frame.
+- A new view moves the page to the start of the frame.
 - The link "Open in a full page" keeps the view and the board. A link to another site opens in the place of the website.

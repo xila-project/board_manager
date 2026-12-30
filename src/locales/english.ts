@@ -62,7 +62,7 @@ export const english = {
   frame: {
     complete: "Open the complete page",
     full: "Open in a full page",
-    start: "Start",
+    overview: "Overview",
   },
   demonstration: {
     name: "Demonstration",

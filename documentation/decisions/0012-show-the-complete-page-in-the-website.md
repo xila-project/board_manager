@@ -32,7 +32,7 @@ The complete board manager must be a part of `https://www.xila.dev/board-flasher
 - The origin is a constant. The tests answer in the place of `https://www.xila.dev`, so they test the published build, and no build accepts another origin.
 - The check of the build for the demonstration stays (`configuration/frame_isolation.ts`). `src/entry.ts` imports no other code: a module that it shares with the demonstration makes this check fail.
 - Two messages exist: the height and the theme ([embedding.md](../embedding.md)). The fragment selects the view and the board.
-- The frame is as high as its content, so the middle of the frame is possibly not visible. Before a window opens, an `IntersectionObserver` gives the part of the frame that the user sees. The page places the window there, without a message.
+- The frame is as high as its content, so the middle of the frame is possibly not visible. Before a window opens, the button that the user selected moves to the lower edge of the view. Then an `IntersectionObserver` gives the part of the frame that the user sees, and the page places the window there. This needs no message.
 
 ### Conditions for the website
 
@@ -49,6 +49,7 @@ The complete board manager must be a part of `https://www.xila.dev/board-flasher
 ## Limits
 
 - The page trusts the website that shows it, and its separate origin does not replace this trust. An installation needs the typed name of the board. An update of the firmware, and each change of the applications or the settings, needs a click and a confirmation in the frame.
+- An open window is part of the frame. It moves when the user scrolls the website, only the frame becomes dark, and the Tab key can leave the frame.
 - The permission for the port was read in the source of Chromium. No test with a real board in a frame exists.
 - The browser tests use Chromium only.
 

@@ -93,13 +93,14 @@ function Footer() {
   );
 }
 
-/** In the place of the header: the way to the start and to the complete page. */
+/** In the place of the header: the ways to the other views and pages. */
 function EmbeddedBar({ route }: { route: Route }) {
   return (
     <div class="embedded-bar small">
       {(route.page === "firmware" || route.page === "connection") && (
-        <a href="#">{text.frame.start}</a>
+        <a href="#">{text.frame.overview}</a>
       )}
+      <a href={REPOSITORY}>{text.footer.source}</a>
       <a href={location.href} target="_blank" rel="noopener noreferrer">
         {text.frame.full}
       </a>

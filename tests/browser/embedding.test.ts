@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { portRequests, readSessions, useSessions } from "./false_serial.ts";
 import { checkView, collectErrors } from "./helpers.ts";
-import { install, useRelease } from "./installation.ts";
+import { install, spaceBelowButtons, useRelease } from "./installation.ts";
 
 /** The tests answer in the place of the website: no request leaves the computer. */
 const WEBSITE = "https://www.xila.dev";
@@ -59,6 +59,11 @@ async function openIn(
  * frame and the position of the page, and a click in this moment is lost.
  */
 async function click(page: Page, target: Locator) {
+  await still(page, target);
+  await target.click();
+}
+
+async function still(page: Page, target: Locator) {
   await expect(target).toBeVisible();
   await page.evaluate(
     () =>
@@ -75,7 +80,6 @@ async function click(page: Page, target: Locator) {
         compare();
       }),
   );
-  await target.click();
 }
 
 const messages = (page: Page) =>
@@ -90,6 +94,14 @@ function frameOf(page: Page, baseURL: string | undefined) {
   return frame;
 }
 
+/** The hidden width and height of the page in the frame. */
+const overflowOf = (page: Page, baseURL: string | undefined) =>
+  frameOf(page, baseURL).evaluate(() => {
+    const { scrollWidth, clientWidth, scrollHeight, clientHeight } =
+      document.documentElement;
+    return [scrollWidth - clientWidth, scrollHeight - clientHeight];
+  });
+
 test("the website shows the complete page without a second header", async ({
   page,
   baseURL,
@@ -103,7 +115,7 @@ test("the website shows the complete page without a second header", async ({
   for (const role of ["banner", "contentinfo"] as const)
     await expect(frame.getByRole(role)).toHaveCount(0);
   await expect(frame.locator("h1")).toHaveCount(0);
-  await expect(frame.getByRole("link", { name: "Start" })).toHaveCount(0);
+  await expect(frame.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await click(
     page,
     frame.getByRole("link", { name: "Install or update Xila" }),
@@ -116,12 +128,12 @@ test("the website shows the complete page without a second header", async ({
   await expect(complete).toHaveURL(`${baseURL}#firmware/nano-33-ble`);
   await expect(complete.getByRole("banner")).toBeVisible();
   await complete.close();
-  await click(page, frame.getByRole("link", { name: "Start" }));
+  await click(page, frame.getByRole("link", { name: "Overview" }));
   await click(
     page,
     frame.getByRole("link", { name: "Explore the demonstration" }),
   );
-  await expect(frame.getByText("No board is connected.")).toBeVisible();
+  await expect(frame.getByText("No board is connected.")).toBeInViewport();
   await click(page, frame.getByRole("link", { name: "Settings", exact: true }));
   await expect(
     frame.getByRole("heading", { level: 2, name: "Settings" }),
@@ -143,6 +155,8 @@ for (const fragment of [
     const frame = await openIn(page, `${baseURL}${fragment}`);
     await expect(frame.locator(".title")).toBeVisible();
     await checkView(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => overflowOf(page, baseURL)).toEqual([0, 0]);
   });
 
 test("the frame sends its height, and does not scroll itself", async ({
@@ -151,21 +165,16 @@ test("the frame sends its height, and does not scroll itself", async ({
 }) => {
   await useSessions(page, []);
   const frame = await openIn(page, `${baseURL}#firmware`);
-  const overflow = () =>
-    frameOf(page, baseURL).evaluate(() => {
-      const { scrollHeight, clientHeight } = document.documentElement;
-      return scrollHeight - clientHeight;
-    });
   await expect(
     frame.getByRole("heading", { name: "Install or update Xila" }),
   ).toBeVisible();
-  await expect.poll(overflow).toBe(0);
+  await expect.poll(() => overflowOf(page, baseURL)).toEqual([0, 0]);
   await frame.getByRole("radio", { name: "WT32-SC01 Plus" }).check();
   const last = async () => (await messages(page)).at(-1)?.data;
   await expect
     .poll(async () => ((await last()) as { height: number }).height)
     .toBeGreaterThan(900);
-  await expect.poll(overflow).toBe(0);
+  await expect.poll(() => overflowOf(page, baseURL)).toEqual([0, 0]);
   const heights = (await messages(page)).map(({ data, origin }) => {
     expect(origin).toBe(new URL(`${baseURL}`).origin);
     const { height, ...rest } = data as { height: number };
@@ -174,7 +183,7 @@ test("the frame sends its height, and does not scroll itself", async ({
   });
   expect(heights.every((height) => Number.isInteger(height))).toBe(true);
   // A short view gives the smallest height, not the height of the frame.
-  await click(page, frame.getByRole("link", { name: "Start" }));
+  await click(page, frame.getByRole("link", { name: "Overview" }));
   await expect.poll(last).toEqual({ type: HEIGHT, height: 640 });
 });
 
@@ -260,14 +269,9 @@ test("an installation in the frame shows its window in the visible part", async 
   const frame = await openIn(page, `${baseURL}#firmware/wt32-sc01-plus`);
   const dialog = frame.getByRole("dialog");
   const erase = frame.getByRole("button", { name: "Erase and install" });
-  const scroll = () => page.evaluate(() => scrollY);
   // The first click is a click of the user in the frame.
-  await erase.hover();
-  const before = await scroll();
   await click(page, erase);
   await expect(dialog).toBeInViewport({ ratio: 1 });
-  // The focus moves the page only as far as its header covers the window.
-  expect(Math.abs((await scroll()) - before)).toBeLessThanOrEqual(80);
   const place = await dialog.boundingBox();
   expect(place?.y).toBeGreaterThanOrEqual(64);
   await install(dialog, "WT32-SC01 Plus");
@@ -284,30 +288,38 @@ test("an installation in the frame shows its window in the visible part", async 
   await expect(result).toBeVisible();
 });
 
-for (const visible of ["the first lines", "the last lines"] as const)
-  test(`a window opens completely when the user sees only ${visible}`, async ({
-    page,
-    baseURL,
-  }) => {
-    await useRelease(page, []);
-    await page.setViewportSize({ width: 390, height: 700 });
-    const frame = await openIn(page, `${baseURL}#firmware/wt32-sc01-plus`);
-    const erase = frame.getByRole("button", { name: "Erase and install" });
-    await expect(erase).toBeVisible();
-    await page.locator("iframe").evaluate((frame, isFirst) => {
-      const { top, bottom } = frame.getBoundingClientRect();
-      scrollBy(0, isFirst ? top - 600 : bottom - 100);
-    }, visible === "the first lines");
-    // A key of the user starts it, also when its button is not visible.
-    await erase.evaluate((button) => (button as HTMLElement).click());
-    const dialog = frame.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    const inside = await dialog.evaluate((dialog) => {
-      const { top, bottom } = dialog.getBoundingClientRect();
-      return top >= 0 && bottom <= innerHeight && bottom - top >= 300;
+for (const [width, height, positions] of [
+  [1440, 900, [270, 450, 630, 855]],
+  [390, 844, [253, 422, 591, 802]],
+  [720, 450, [135, 225, 315, 425]],
+] as const)
+  for (const position of positions)
+    test(`a window shows its title and its action with the button at ${position} of ${height} pixels`, async ({
+      page,
+      baseURL,
+    }) => {
+      await useRelease(page, []);
+      await page.setViewportSize({ width, height });
+      const frame = await openIn(page, `${baseURL}#firmware/wt32-sc01-plus`);
+      const name = "Erase and install";
+      const erase = frame.getByRole("button", { name });
+      await still(page, erase);
+      const box = await erase.boundingBox();
+      await page.evaluate((way) => scrollBy(0, way), (box?.y ?? 0) - position);
+      await click(page, erase);
+      const dialog = frame.getByRole("dialog");
+      const title = dialog.getByRole("heading", { level: 2 });
+      await expect(title).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole("button", { name })).toBeInViewport({
+        ratio: 1,
+      });
+      expect(await spaceBelowButtons(dialog)).toBeLessThanOrEqual(0);
+      // The header of the website does not cover the title.
+      expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(64);
+      await expect(dialog.getByRole("textbox")).not.toBeFocused();
+      await dialog.getByRole("textbox").focus();
+      await expect(dialog.getByRole("textbox")).toBeInViewport({ ratio: 1 });
     });
-    expect(inside).toBe(true);
-  });
 
 test("the notice after an operation shows in the visible part", async ({
   page,

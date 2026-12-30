@@ -9,7 +9,7 @@
   );
   --window-height: max(
     var(--visible-top, 0px) + var(--visible-height, 100vh) - var(--window-top),
-    30rem
+    20rem
   );
   --window-start: max(
     min(var(--window-top), 100vh - var(--window-height)),
@@ -33,6 +33,12 @@
     padding-inline: 6px;
   }
 
+  /* The tabs end at the edges of the frame. */
+  .tabs {
+    width: auto;
+    margin-inline: -6px;
+  }
+
   .banner > .wrap {
     padding-inline: 1rem;
   }
@@ -47,7 +53,9 @@
   }
 
   .notice p {
-    inset-block-end: calc(var(--window-end) + 1.25rem);
+    inset-block-end: calc(
+      100vh - var(--visible-top, 0px) - var(--visible-height, 100vh) + 1.25rem
+    );
   }
 }
 
@@ -63,6 +71,6 @@
   min-height: 2.75rem;
 }
 
-.embedded-bar a:last-child {
+.embedded-bar a:nth-last-child(2) {
   margin-inline-start: auto;
 }

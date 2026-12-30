@@ -430,6 +430,8 @@ export function FirmwareView({ route }: { route: FirmwareRoute }) {
   const [open, setOpen] = useState<Variant>();
   const [written, setWritten] = useState<Written>();
   useEffect(() => {
+    // A selection already changed the board, then its address comes here.
+    if (boardOf(route) === board) return;
     // An open question is for the board before it.
     setOpen(undefined);
     setBoard(boardOf(route));
