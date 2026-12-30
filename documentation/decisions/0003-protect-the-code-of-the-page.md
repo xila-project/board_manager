@@ -13,14 +13,14 @@ GitHub Pages publishes the page. It cannot send HTTP headers that a repository s
 
 ## Decision
 
-| Threat                                | Protection                                                                                                                                 |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| A foreign script in the page          | The policy below. No script, font, image or analytics from another site                                                                    |
-| A malicious dependency                | Only Preact and nanoflash at run time. Exact versions, a lockfile, no installation scripts, and a review of each update                    |
-| A malicious publication               | A workflow publishes only from `main`, with actions pinned by commit. The page shows the commit of its build                               |
-| Text from a hostile board or registry | Text nodes only. Trusted Types refuse markup, and the policy permits no Trusted Types policy                                               |
-| Another site puts the page in a frame | In a frame, only the demonstration loads. [Record 0012](0012-show-the-complete-page-in-the-website.md) adds one exception, for the website |
-| A link that starts an action          | A link can select a view. It never connects, installs or erases                                                                            |
+| Threat                                | Protection                                                                                                                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A foreign script in the page          | The policy below. No script, font, image or analytics from another site                                                                                                                                                          |
+| A malicious dependency                | Only React, `xila-web-interface` with its dependencies, and nanoflash at run time ([record 0013](0013-use-react-and-the-shared-components.md)). Exact versions, a lockfile, no installation scripts, and a review of each update |
+| A malicious publication               | A workflow publishes only from `main`, with actions pinned by commit. The page shows the commit of its build                                                                                                                     |
+| Text from a hostile board or registry | Text nodes only. Trusted Types refuse markup, and the policy permits no Trusted Types policy                                                                                                                                     |
+| Another site puts the page in a frame | In a frame, only the demonstration loads. [Record 0012](0012-show-the-complete-page-in-the-website.md) adds one exception, for the website                                                                                       |
+| A link that starts an action          | A link can select a view. It never connects, installs or erases                                                                                                                                                                  |
 
 The build writes this policy into a `<meta>` element (`configuration/content_security_policy.ts`):
 

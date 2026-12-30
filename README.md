@@ -40,8 +40,10 @@ The build downloads the files of the pinned release from GitHub. The variable `X
 
 The browser tests need a build and Chromium. They build the page a second time into `dist-test-double/`, with a test double of the browser module. `npx playwright install chromium --only-shell` downloads the version that the tests pin. The variable `XILA_CHROMIUM_PATH` selects an installed Chromium instead.
 
+The colours, the fonts and the components come from [xila-project/web_interface](https://github.com/xila-project/web_interface), at the commit in `package.json`.
+
 The [decision records](documentation/decisions/README.md) explain the design.
 
 ## License
 
-[Apache License 2.0](LICENSE). The fonts have the [SIL Open Font License](src/assets/fonts/).
+[Apache License 2.0](LICENSE). The fonts have the [SIL Open Font License](https://github.com/xila-project/web_interface/tree/main/src/fonts).
