@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 
 import {
   createFalseBoard,
@@ -6,6 +6,7 @@ import {
   type FalseBoardOptions,
 } from "../console/false_board.ts";
 import { checkView, collectErrors } from "./helpers.ts";
+import { click, openIn } from "./host_page.ts";
 
 const PASSWORD = "a secret of the test";
 const BOARD: FalseBoardOptions = {
@@ -25,14 +26,19 @@ const BOARD: FalseBoardOptions = {
 
 type ControlledWindow = Window & { board: FalseBoardControls };
 
-/** Opens the view with a false board on the port. */
-async function open(page: Page, options: FalseBoardOptions = {}) {
+/** Puts a false board on the port of the next page, also of a page in a frame. */
+async function useBoard(page: Page, options: FalseBoardOptions = {}) {
   const board = JSON.stringify({ ...BOARD, ...options });
   await page.addInitScript(`{
     const { serial, controls } = (${createFalseBoard.toString()})(${board});
     Object.defineProperty(navigator, "serial", { value: serial });
     window.board = controls;
   }`);
+}
+
+/** Opens the view with a false board on the port. */
+async function open(page: Page, options: FalseBoardOptions = {}) {
+  await useBoard(page, options);
   await page.goto("/#connection");
 }
 
@@ -41,7 +47,11 @@ async function connect(page: Page, options: FalseBoardOptions = {}) {
   await page.getByRole("button", { name: "Connect", exact: true }).click();
 }
 
-async function signIn(page: Page, name = "alix", password = PASSWORD) {
+async function signIn(
+  page: Page | FrameLocator,
+  name = "alix",
+  password = PASSWORD,
+) {
   await page.getByLabel("User name").fill(name);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -478,6 +488,7 @@ test("the page asks before another view ends the session", async ({ page }) => {
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   // Without a session, there is nothing to lose.
   await page.getByRole("link", { name: "Demonstration" }).click();
+  await expect(page.getByText("No board is connected.")).toBeVisible();
   await page.goBack();
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await signIn(page);
@@ -508,6 +519,38 @@ test("the page asks before another view ends the session", async ({ page }) => {
   await page.goto("/#connection");
   await expect(heading(page, "Your board")).toBeVisible();
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+  [720, 450],
+] as const)
+  test(`the question shows completely in the website at ${width} pixels`, async ({
+    page,
+    baseURL,
+  }) => {
+    await useBoard(page);
+    await page.setViewportSize({ width, height });
+    const frame = await openIn(page, `${baseURL}`);
+    await click(page, frame.getByRole("link", { name: "Connect a board" }));
+    const connect = { name: "Connect", exact: true };
+    await click(page, frame.getByRole("button", connect));
+    await signIn(frame);
+    await expect(
+      frame.getByRole("heading", { name: "Signed in as alix" }),
+    ).toBeVisible();
+    const overview = frame.getByRole("link", { name: "Overview" });
+    const dialog = frame.getByRole("dialog", { name: "Disconnect the board?" });
+    const goBack = () => page.evaluate(() => history.back());
+    for (const leave of [() => click(page, overview), goBack]) {
+      await leave();
+      await expect(dialog).toBeInViewport({ ratio: 1 });
+      // The header of the website does not cover it.
+      expect((await dialog.boundingBox())?.y).toBeGreaterThanOrEqual(64);
+      await click(page, dialog.getByRole("button", { name: "Cancel" }));
+      await expect(dialog).toHaveCount(0);
+    }
+  });
 
 test("the browser asks before the page closes with a session", async ({
   page,
