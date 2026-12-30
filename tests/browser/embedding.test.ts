@@ -2,13 +2,19 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { portRequests, readSessions, useSessions } from "./false_serial.ts";
 import { checkView, collectErrors } from "./helpers.ts";
-import { install, spaceBelowButtons, useRelease } from "./installation.ts";
+import {
+  install,
+  spaceBelowButtons,
+  stoppedSession,
+  useRelease,
+} from "./installation.ts";
 
 /** The tests answer in the place of the website: no request leaves the computer. */
 const WEBSITE = "https://www.xila.dev";
 const HOST = `${WEBSITE}/board-flasher/`;
 
 const HEIGHT = "xila-board-manager-height";
+const RESULT = "xila-board-manager-result";
 const THEME = "xila-board-manager-theme";
 
 type Host = Window & { messages: { data: unknown; origin: string }[] };
@@ -33,7 +39,7 @@ const hostPage = (source: string, sandbox?: string) => `<!doctype html>
     addEventListener("message", ({ data, origin, source }) => {
       if (source !== frame.contentWindow) return;
       window.messages.push({ data, origin });
-      frame.style.height = data.height + "px";
+      if (data.height) frame.style.height = data.height + "px";
     });
   </script></html>`;
 
@@ -288,6 +294,99 @@ test("an installation in the frame shows its window in the visible part", async 
   await expect(result).toBeVisible();
 });
 
+/** The messages that are not a height. */
+const results = async (page: Page) =>
+  (await messages(page))
+    .map(({ data }) => data as { type: string })
+    .filter(({ type }) => type !== HEIGHT);
+
+test("the frame sends the result of each try, and nothing else about it", async ({
+  page,
+  baseURL,
+}) => {
+  await useRelease(page, [
+    null,
+    stoppedSession(20),
+    ...readSessions("esp32-s3"),
+  ]);
+  const frame = await openIn(page, `${baseURL}#firmware/wt32-sc01-plus`);
+  const dialog = frame.getByRole("dialog");
+  const erase = frame.getByRole("button", { name: "Erase and install" });
+  const message = {
+    type: RESULT,
+    action: "install",
+    board: "wt32-sc01-plus",
+  };
+  // A question that the user closes is not a try.
+  await click(page, erase.first());
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await results(page)).toEqual([]);
+  await click(page, erase);
+  await install(dialog, "WT32-SC01 Plus");
+  const expected: unknown[] = [];
+  for (const [text, result] of [
+    ["No port is selected.", "cancelled"],
+    ["The connection to the board stopped.", "failure"],
+  ] as const) {
+    await expect(dialog.getByRole("alert")).toContainText(text);
+    expected.push({ ...message, result });
+    await expect.poll(() => results(page)).toEqual(expected);
+    await dialog.getByRole("button", { name: "Try again" }).click();
+  }
+  await expect(frame.locator("#result")).toBeFocused();
+  expected.push({ ...message, result: "success" });
+  await expect.poll(() => results(page)).toEqual(expected);
+});
+
+test("a window that the user closes at a second step is a cancelled try", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  await useRelease(page, readSessions("nano-33-ble"));
+  const frame = await openIn(page, `${baseURL}#firmware/nano-33-ble`);
+  const dialog = frame.getByRole("dialog");
+  await frame.getByRole("button", { name: "Update the firmware" }).click();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Update the firmware" }).click();
+  await expect(dialog.getByRole("listitem").nth(1)).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+  await page.clock.runFor(16_000);
+  await page.clock.resume();
+  await expect(dialog).toContainText("now in its boot loader");
+  expect(await results(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect
+    .poll(() => results(page))
+    .toEqual([
+      {
+        type: RESULT,
+        action: "update",
+        board: "nano-33-ble",
+        result: "cancelled",
+      },
+    ]);
+});
+
+test("the page outside a frame sends no result", async ({ page }) => {
+  await useRelease(page, readSessions("esp32-s3"));
+  await page.addInitScript(() => {
+    const host = window as unknown as Host;
+    host.messages = [];
+    addEventListener("message", ({ data, origin }) =>
+      host.messages.push({ data, origin }),
+    );
+  });
+  await page.goto("/#firmware/wt32-sc01-plus");
+  await page.getByRole("button", { name: "Erase and install" }).click();
+  await install(page.getByRole("dialog"), "WT32-SC01 Plus");
+  await expect(page.locator("#result")).toBeFocused();
+  expect(await messages(page)).toEqual([]);
+});
+
 for (const [width, height, positions] of [
   [1440, 900, [270, 450, 630, 855]],
   [390, 844, [253, 422, 591, 802]],
@@ -334,6 +433,8 @@ test("the notice after an operation shows in the visible part", async ({
   );
   const notice = frame.getByRole("status").getByText("removed");
   await expect(notice).toBeInViewport({ ratio: 1 });
+  // The demonstration has no result for the website.
+  expect(await results(page)).toEqual([]);
 });
 
 /** The page asks for no serial code, and shows the demonstration. */
@@ -351,6 +452,8 @@ async function expectDemonstration(
     frame.getByRole("link", { name: "Open the complete page" }),
   ).toBeVisible();
   expect(files.filter((file) => /complete|nanoflash/.test(file))).toEqual([]);
+  // The frame of another site sends no message at all.
+  expect((await messages(page)) ?? []).toEqual([]);
 }
 
 for (const host of [

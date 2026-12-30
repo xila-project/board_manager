@@ -31,7 +31,8 @@ The complete board manager must be a part of `https://www.xila.dev/board-flasher
 - The referrer, a parameter or a message never decides this.
 - The origin is a constant. The tests answer in the place of `https://www.xila.dev`, so they test the published build, and no build accepts another origin.
 - The check of the build for the demonstration stays (`configuration/frame_isolation.ts`). `src/entry.ts` imports no other code: a module that it shares with the demonstration makes this check fail.
-- Two messages exist: the height and the theme ([embedding.md](../embedding.md)). The fragment selects the view and the board.
+- Three messages exist: the height, the theme, and the result of an installation or an update ([embedding.md](../embedding.md)). The fragment selects the view and the board.
+- The website counts the results. The message has the action, the model of the board and the result, each from a fixed list. The board manager itself contacts no server for this, and sends nothing outside the frame of the website.
 - The frame is as high as its content, so the middle of the frame is possibly not visible. Before a window opens, the button that the user selected moves to the lower edge of the view. Then an `IntersectionObserver` gives the part of the frame that the user sees, and the page places the window there. This needs no message.
 
 ### Conditions for the website
@@ -44,7 +45,7 @@ The complete board manager must be a part of `https://www.xila.dev/board-flasher
 
 - RAM, flash memory and CPU time of the device: none.
 - Security: the website becomes a part of what must be correct. See the limits.
-- Maintainability: one more layout, one style file and two messages.
+- Maintainability: one more layout, one style file and three messages.
 
 ## Limits
 
