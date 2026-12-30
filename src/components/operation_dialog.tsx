@@ -33,7 +33,7 @@ export interface Operation {
    * for a report of a problem.
    */
   run(
-    progress: (step: string, completed: number) => void,
+    progress: (step: string, completed?: number) => void,
     isOtherWay: boolean,
     log: (line: string) => void,
   ): Promise<UserStep | undefined>;
@@ -103,7 +103,11 @@ export interface Alternative {
 
 type State =
   | { readonly name: "question" }
-  | { readonly name: "work"; readonly step: number; readonly completed: number }
+  | {
+      readonly name: "work";
+      readonly step: number;
+      readonly completed: number | undefined;
+    }
   | ({ readonly name: "user" } & UserStep)
   | ({ readonly name: "failure" } & Failure);
 
@@ -119,16 +123,19 @@ function Steps({
 }: {
   operation: Operation;
   step: number;
-  completed: number;
+  /** Without it, a bar would stand still. */
+  completed: number | undefined;
 }) {
   const names = Object.values(steps);
   return (
     <>
-      <progress
-        max={1}
-        value={(step + completed) / names.length}
-        aria-label={title}
-      />
+      {completed !== undefined && (
+        <progress
+          max={1}
+          value={(step + completed) / names.length}
+          aria-label={title}
+        />
+      )}
       <ol class="steps">
         {names.map((name, index) => (
           <li

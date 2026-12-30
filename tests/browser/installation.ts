@@ -61,6 +61,20 @@ export const FILES: Record<string, Buffer | string> = {
       },
     ],
   }),
+  // The recorded session is the one of an ESP32-S3, so this board has its chip.
+  "wt32-sc01-update.json": JSON.stringify({
+    board: [
+      {
+        identifier: "wt32-sc01",
+        protocol: "espressif",
+        chip: "esp32-s3",
+        reset: "espressif-usb-serial-jtag",
+        "application-devices": [{ vendor: 0x303a, product: 0x1001 }],
+        erase: [SELECTION],
+        image: [{ offset: 0x20000, path: "application.bin" }],
+      },
+    ],
+  }),
   // Both write the same file, because the recorded session has one image.
   "nano-33-ble-install.json": NANO_MANIFEST,
   "nano-33-ble-update.json": NANO_MANIFEST,
@@ -208,9 +222,9 @@ function placesOf(events: Events, command: number): number[] {
 const little = (value: number) =>
   [0, 8, 16, 24].map((shift) => (value >> shift) & 0xff);
 
-/** The bytes that the WT32-SC01 Plus of the release has as its partition table. */
-export function partitionTable(): Buffer {
-  const rows = RELEASE.updates["wt32-sc01-plus"]?.partitionTable?.rows ?? [];
+/** The bytes that a board of the release has as its partition table. */
+export function partitionTable(board = "wt32-sc01-plus"): Buffer {
+  const rows = RELEASE.updates[board]?.partitionTable?.rows ?? [];
   return Buffer.concat([
     Buffer.from(rows.join(""), "hex"),
     Buffer.alloc(32, 255),
@@ -225,7 +239,7 @@ export function partitionTable(): Buffer {
  */
 export function updateSession(
   answer: readonly number[],
-  { refused = false }: { refused?: boolean } = {},
+  { refused = false, board = "wt32-sc01-plus" } = {},
 ): Session {
   const session = recordedSession();
   const { events } = session;
@@ -257,7 +271,10 @@ export function updateSession(
       ...events.slice(0, firstWrite),
       {
         kind: "host",
-        tokens: digest(0x10000, partitionTable().length),
+        tokens: digest(
+          RELEASE.updates[board]?.partitionTable?.offset ?? 0,
+          partitionTable(board).length,
+        ),
       },
       { kind: "device", bytes: answer },
       ...(refused

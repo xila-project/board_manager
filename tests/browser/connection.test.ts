@@ -425,9 +425,24 @@ test("the user stops the wait for a silent board", async ({ page }) => {
 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.clock.runFor(31_000);
-  await expect(page.getByRole("alert")).toContainText(
-    "The board does not answer.",
-  );
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("The board does not answer.");
+  // An old firmware does not answer at its sign-in prompt.
+  await expect(alert).toContainText("a build from before 30 December 2026");
+  await expect(
+    alert.getByRole("link", { name: "Install or update Xila" }),
+  ).toBeVisible();
+});
+
+test("a board with an older protocol gets the way to the update", async ({
+  page,
+}) => {
+  await connect(page, { protocol: 4 });
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("too old for this page");
+  await checkView(page);
+  await alert.getByRole("link", { name: "Install or update Xila" }).click();
+  await expect(heading(page, "Install or update Xila")).toBeFocused();
 });
 
 test("another view ends the session and closes the port", async ({ page }) => {

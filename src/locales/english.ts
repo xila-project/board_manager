@@ -27,7 +27,7 @@ const NO_APPLICATION: Note = {
   installation: true,
 };
 const SHELL_ONLY: Note = {
-  text: "This firmware has only a shell. It cannot run applications.",
+  text: "This firmware has only a shell. It cannot run applications, and this page cannot connect to it.",
 };
 
 /** The path of the installation guide on the website. */
@@ -191,7 +191,8 @@ export const english = {
     select:
       "Select your board to see what an update and an installation change.",
     steps: {
-      storage: "Ask the board for its storage format. This can take 40 seconds",
+      storage:
+        "Ask the board for its storage format. An older Xila does not answer, so this can take 40 seconds",
       download: "Read the files",
       verification: "Compare the content of the board",
       restart: "Restart the board",
@@ -288,8 +289,20 @@ export const english = {
         "The board did not say which storage format it has. Nothing is changed yet.",
       copy: {
         "wt32-sc01-plus":
-          'To keep your files, close this window and copy the complete flash memory first. The link is under "If the board already has Xila".',
+          'To keep your files, close this window and read the text under "Update" first.',
       } as Partial<Record<string, string>>,
+      /** What an update cannot do on a board. */
+      notes: {
+        "wt32-sc01-plus": [
+          {
+            text: "This page cannot update a board that has Xila from before 30 December 2026, because the layout of the flash memory changed. You can install this Xila, but the installation erases your data. If the board has the release of 28 December 2026, you can keep your files with the command line: see the board guide. The new Xila cannot read the files of an earlier release. If you write only the firmware with nanoflash, the board keeps its old layout, and this page cannot update it.",
+            link: {
+              name: "Migration from layout revision 2",
+              path: "https://github.com/xila-project/platforms/blob/main/examples/boards/README.md#build-and-flash-the-wt32-sc01-plus-firmware:~:text=Migration%20from%20layout%20revision%202",
+            },
+          },
+        ],
+      } as Partial<Record<string, readonly Note[]>>,
     },
     port: "After you continue, the browser asks which port this page can use.",
     allPorts: {
@@ -352,7 +365,8 @@ export const english = {
     connect: "Connect",
     again: "Connect again",
     port: "The browser asks which port this page can use.",
-    waiting: "The page waits for the board. This can take 30 seconds.",
+    waiting:
+      "The page waits for the board. This can take 30 seconds. A build from before 30 December 2026 does not answer.",
     restarting:
       "The board restarts, and the page connects to it again. This can take one minute.",
     restarted: "The board started again. Sign in to continue.",
@@ -576,9 +590,9 @@ export const english = {
       "The firmware of the board does not have this function. Update the firmware.",
     failed: "The board refused this. It gives this reason:",
     "no-answer":
-      "The board does not answer. Check the cable and the port. A board without Xila, or with an older build of Xila, does not answer.",
+      "The board does not answer. Check the cable and the port. A board does not answer if it has no Xila, a build from before 30 December 2026, or a firmware with only a shell. Select Install or update Xila to see what is possible for your board.",
     "board-older":
-      "The firmware of the board is too old for this page. Update the firmware.",
+      "The firmware of the board is too old for this page. Select Install or update Xila to see what is possible for your board.",
     "module-older":
       "The firmware of the board is newer than this page. Load this page again.",
     "not-available":

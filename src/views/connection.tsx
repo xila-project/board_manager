@@ -37,9 +37,10 @@ const text = english.connection;
 
 type Texts = Partial<Record<string, string>>;
 
-/** The errors that an update of the firmware corrects. */
+/** The errors that another firmware can correct. An old one can be silent. */
 const OLD_FIRMWARE: ReadonlySet<string> = new Set([
   "board-older",
+  "no-answer",
   "unsupported",
 ]);
 
@@ -60,7 +61,7 @@ function Failure({
       {error.detail && <p class="mono dim detail">{error.detail}</p>}
       {OLD_FIRMWARE.has(code) && (
         <a class="button secondary" href={FIRMWARE_ADDRESS}>
-          {english.operations.firmware.action}
+          {english.firmware.title}
         </a>
       )}
     </div>

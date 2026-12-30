@@ -49,7 +49,7 @@ test("the steps follow nanoflash, with the bytes of all images", async () => {
       options?.onProgress?.({ stage, offset, done, total: 0 });
     return Promise.resolve(report());
   });
-  const steps: [string, number][] = [];
+  const steps: [string, number | undefined][] = [];
   const installer = new Installer("manifest", 100, { load });
   assert.deepEqual(
     await installer.install((step, completed) => steps.push([step, completed])),

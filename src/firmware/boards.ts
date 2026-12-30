@@ -13,8 +13,11 @@ export interface SupportedBoard {
    * manifest.
    */
   readonly bridges?: readonly number[];
-  /** The image mounts a microSD card, which an installation does not erase. */
-  readonly memoryCard?: boolean;
+  /**
+   * The image mounts a microSD card, which an installation does not erase. The
+   * value is the day of the first release whose cards this release can read.
+   */
+  readonly memoryCard?: string;
   /**
    * The build fills the firmware image with 0xFF up to the end of its partition.
    * An installation then also erases the data that earlier releases stored there
@@ -35,6 +38,12 @@ export interface SupportedBoard {
    * new place, so an update deletes the old storage.
    */
   readonly storageMoved?: boolean;
+  /**
+   * The firmware of the release has no console protocol, so the page can write
+   * it, but not connect to the board. The build compares this value with the
+   * firmware image.
+   */
+  readonly withoutConsole?: boolean;
   /** Remove it after a test of the pinned release on a real board. */
   readonly untested?: boolean;
   /**
@@ -65,8 +74,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32-s3",
     chipName: "ESP32-S3",
     screen: true,
-    memoryCard: true,
-    storageSince: "2026-12-28",
+    memoryCard: "2026-12-28",
   },
   {
     identifier: "wt32-sc01",
@@ -85,6 +93,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     fillFirmware: true,
     storageSince: "2026-12-28",
     storageMoved: true,
+    withoutConsole: true,
     untested: true,
   },
   {
@@ -108,6 +117,7 @@ export const BOARDS: readonly SupportedBoard[] = [
     chip: "esp32-c3",
     chipName: "ESP32-C3",
     generic: true,
+    withoutConsole: true,
   },
   {
     identifier: "esp32-c6-generic",

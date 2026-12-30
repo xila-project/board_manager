@@ -48,10 +48,10 @@ const REPOSITORY = `https://github.com/${RELEASE.repository}`;
 
 /**
  * Compares the storage of a board with the release. Missing for a release that
- * does not name its storage format.
+ * does not name its storage format, and for a board that cannot answer.
  */
-function storageCheckOf({ identifier }: SupportedBoard) {
-  if (RELEASE.storageFormat === undefined) return undefined;
+function storageCheckOf({ identifier, withoutConsole }: SupportedBoard) {
+  if (RELEASE.storageFormat === undefined || withoutConsole) return undefined;
   return createStorageCheck(
     loadConsole,
     RELEASE.storageFormat,
@@ -212,7 +212,7 @@ function writing(
         show(line);
       };
       let current: InstallationStep | undefined;
-      const report = (step: InstallationStep, completed: number) => {
+      const report = (step: InstallationStep, completed?: number) => {
         if (step !== current) log(names[step]);
         current = step;
         progress(step, completed);
@@ -370,9 +370,7 @@ function BoardDetails({
     ...(board.untested ? [text.untested] : []),
     ...(board.generic ? text.generic : []),
     ...(text.notes[board.identifier] ?? []),
-    ...(board.memoryCard && board.storageSince
-      ? [text.memoryCard(formatDay(board.storageSince))]
-      : []),
+    ...(board.memoryCard ? [text.memoryCard(formatDay(board.memoryCard))] : []),
   ];
   return (
     <div class="stack">
@@ -399,7 +397,12 @@ function BoardDetails({
         notes={notes.filter(({ installation }) => installation)}
         onStart={() => onStart("install")}
       />
-      <Way board={board} variant="update" onStart={() => onStart("update")} />
+      <Way
+        board={board}
+        variant="update"
+        notes={text.update.notes[board.identifier] ?? []}
+        onStart={() => onStart("update")}
+      />
       <p class="small">
         <a href={`${WEBSITE}${GUIDE}`}>{text.guide}</a>
       </p>
@@ -435,9 +438,11 @@ function Result({
       {variant === "update" && board.storageSince && !board.storageMoved && (
         <Notes notes={[text.update.notStarted]} />
       )}
-      <p>
-        {text.limits} <a href={CONNECTION_ADDRESS}>{english.start.connect}</a>
-      </p>
+      {!board.withoutConsole && (
+        <p>
+          {text.limits} <a href={CONNECTION_ADDRESS}>{english.start.connect}</a>
+        </p>
+      )}
       <Log lines={log} />
     </div>
   );
